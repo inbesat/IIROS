@@ -1,0 +1,85 @@
+{
+  "scanId": "00000000-0000-4000-8000-000000000012",
+  "scannedAt": "2026-04-01T00:00:00Z",
+  "target": {
+    "label": "SAMPLE · REPLAY · synthetic release",
+    "sourceType": "preset",
+    "ecosystems": [
+      "npm"
+    ],
+    "totalDependenciesScanned": 1,
+    "deepInspectedCount": 1,
+    "notChecked": 0
+  },
+  "summary": {
+    "knownAdvisoryPackages": 0,
+    "suspiciousReleases": 1,
+    "noSignalPackages": 0,
+    "incompletePackages": 0,
+    "brief": "REPLAY · Advisory checks disabled. 1 entries, 0 incomplete. SAMPLE data only."
+  },
+  "produckTelemetry": {
+    "mcpToolsLoaded": 2,
+    "servicesDynamicallyUsed": [],
+    "totalSearchCalls": 0,
+    "totalExecuteCalls": 0,
+    "quirksSelfHealedCount": 0,
+    "estimatedTokensSavedInSandbox": null,
+    "directServicesUsed": []
+  },
+  "packages": [
+    {
+      "name": "phantom-demo",
+      "ecosystem": "npm",
+      "currentVersion": "1.0.1",
+      "declaredRange": "1.0.1",
+      "versionSource": "replay",
+      "verdict": "ORANGE_SUSPICIOUS_RELEASE",
+      "takeoverRiskScore": 65,
+      "vulnerabilities": [],
+      "behavioralSignals": [
+        {
+          "signalId": "LOST_TRUSTED_PUBLISHING",
+          "weight": 40,
+          "evidence": "SAMPLE evidence for this signal.",
+          "sourceUrl": "https://example.invalid/sample/release",
+          "before": "Trusted publisher",
+          "after": "Personal token"
+        },
+        {
+          "signalId": "NEW_INSTALL_SCRIPT",
+          "weight": 25,
+          "evidence": "SAMPLE evidence for this signal.",
+          "sourceUrl": "https://example.invalid/sample/release",
+          "before": "None",
+          "after": "postinstall"
+        }
+      ],
+      "repoMetadata": {
+        "repoUrl": null,
+        "lastReleaseDate": null,
+        "dormancyGapDays": null,
+        "latestAuthor": null,
+        "isArchived": null,
+        "maintainerCount": null
+      },
+      "remediation": {
+        "action": "AUDIT_BEFORE_MERGE",
+        "recommendedVersion": null,
+        "rationale": "SAMPLE replay. Review the release before merging.",
+        "patchDiff": ""
+      },
+      "checkCoverage": "full",
+      "couldNotCheck": [],
+      "checksRun": [
+        "REPLAY cutoff 2026-03-31T12:00:00Z",
+        "Advisory checks disabled",
+        "Offline comparison"
+      ]
+    }
+  ],
+  "combinedPatchDiff": "",
+  "isReplay": true,
+  "replayCutoff": "2026-03-31T12:00:00Z",
+  "incompleteReasons": []
+}

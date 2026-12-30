@@ -73,9 +73,12 @@ test("byte-split partial SSE, fake detection, skipped stage and sanitized ordere
   assert.equal(report.payload.produckTelemetry.totalSearchCalls, 1);
 });
 
-test("production POST fails closed without P2, never uses a sample", async () => {
+test("production POST handles an empty manifest without inventing findings", async () => {
   const events = await frames(await POST(request()));
-  assert.deepEqual(events.map(e => e.type), ["phase_update","error"]);
+  const final = events.at(-2);
+  assert.ok(final?.type === "final_report");
+  assert.deepEqual(final.payload.packages, []);
+  assert.match(final.payload.summary.brief, /No supported dependencies found/);
   assert.ok(!JSON.stringify(events).includes("SAMPLE"));
 });
 

@@ -27,7 +27,16 @@ export function metadataURL(input: MetadataRequest) {
   return "https://registry.npmjs.org/" + name + suffix;
 }
 
+// A last check on outgoing data, in case an adapter accidentally returns a configured secret.
+export function containsSecret(data: string) {
+  return ["PRODUCK_API_KEY", "OPENAI_API_KEY", "ANTHROPIC_API_KEY", "DISCORD_WEBHOOK_URL"].some(name => {
+    const secret = process.env[name]?.trim();
+    return secret && secret.length >= 8 && data.includes(JSON.stringify(secret).slice(1, -1));
+  });
+}
+
 // Limit decoded bytes as well as Content-Length (chunked or compressed responses).
+export class Oversized extends Error {}
 export async function readText(message: Request | Response, limit: number, signal: AbortSignal) {
   if (!message.body) throw Error();
   const reader = message.body.getReader();
@@ -35,7 +44,7 @@ export async function readText(message: Request | Response, limit: number, signa
   signal.addEventListener("abort", cancel, { once: true });
   try {
     signal.throwIfAborted();
-    if (Number(message.headers.get("content-length")) > limit) throw Error();
+    if (Number(message.headers.get("content-length")) > limit) throw new Oversized();
     const decoder = new TextDecoder("utf-8", { fatal: true });
     let text = "";
     while (true) {
@@ -43,7 +52,7 @@ export async function readText(message: Request | Response, limit: number, signa
       signal.throwIfAborted();
       if (done) return text + decoder.decode();
       limit -= value.byteLength;
-      if (limit < 0) throw Error();
+      if (limit < 0) throw new Oversized();
       text += decoder.decode(value, { stream: true });
     }
   } catch (error) {
