@@ -1,0 +1,128 @@
+import "server-only";
+import { z } from "zod";
+import type { DiscoveryRequest } from "../schemas/ports.ts";
+import { Ecosystem, VersionSource } from "../schemas/scan.ts";
+import { packageName, segment, version } from "./io.ts";
+
+const dependency = z.strictObject({
+  ecosystem: Ecosystem, name: packageName, version: version.nullable(),
+  declaredRange: z.string().max(512).nullable(), sourceFile: z.string().max(512),
+  isDirect: z.boolean(), versionSource: VersionSource,
+});
+const request = z.discriminatedUnion("goal", [
+  z.strictObject({ goal: z.literal("advisories"), dependency,
+    filter: z.enum(["reviewed", "malware"]).optional(),
+    pageToken: z.string().max(1024).regex(/^[\w+/=-]+$/).optional() }),
+  z.strictObject({ goal: z.enum(["tags","releases","repository","issues","commits"]),
+    owner: segment, repo: segment }),
+  z.strictObject({ goal: z.enum(["web","discussion"]), dependency }),
+]);
+
+type Arguments = {
+  path_params?: Record<string, string>;
+  query?: Record<string, string | number>;
+  body?: Record<string, unknown>;
+};
+export type Plan = {
+  goal: string;
+  provider: "osv" | "github" | "hackernews" | "exa";
+  route: string | null;
+  args: Arguments;
+};
+
+const descriptions = {
+  tags: "list version tags of a repository",
+  releases: "list software releases of a repository",
+  repository: "get public repository metadata",
+  issues: "list public issues of a repository",
+  commits: "list recent commits of a repository",
+};
+
+export function plan(input: DiscoveryRequest): Plan {
+  const r = request.parse(input);
+  if (r.goal === "advisories") {
+    const { ecosystem, name, version: exact, versionSource } = r.dependency;
+    if (!exact || versionSource === "range" || (r.filter && r.pageToken)) throw Error();
+    if (ecosystem === "PyPI") segment.parse(name);
+    if (r.filter) return {
+      goal: "list global security advisories affecting a package version",
+      provider: "github", route: "github:get:/advisories",
+      args: { query: { type: r.filter, ecosystem: ecosystem.toLowerCase(), affects: name + "@" + exact } },
+    };
+    return {
+      goal: "known vulnerabilities for a package version", provider: "osv", route: "osv:post:/v1/query",
+      args: { body: { package: { ecosystem, name }, version: exact,
+        ...(r.pageToken ? { page_token: r.pageToken } : {}) } },
+    };
+  }
+  if ("dependency" in r) {
+    // Discovery only. No approved keyword or paid search execution in this phase.
+    return { goal: r.goal === "web" ? "search the web for package evidence" : "search stories by keyword",
+      provider: r.goal === "web" ? "exa" : "hackernews", route: null, args: {} };
+  }
+  const list = r.goal !== "repository";
+  return { goal: descriptions[r.goal], provider: "github",
+    route: "github:get:/repos/{owner}/{repo}" + (list ? "/" + r.goal : ""),
+    args: { path_params: { owner: r.owner, repo: r.repo }, ...(list ? { query: { per_page: 10 } } : {}) } };
+}
+
+export function searchTemplate({ goal, provider, route }: Plan) {
+  // No repository names, manifest contents or dependency fields enter discovery.
+  return `async () => {
+    const {goal,provider,route} = ${JSON.stringify({ goal, provider, route })};
+    const {candidates} = await produck.search(goal, {provider});
+    const matches = candidates.filter(c => c.providerId === provider);
+    const found = matches.find(c => c.routeId === route);
+    if (!found) return {count:matches.length};
+    const d = await produck.getRoute(route);
+    return {count:matches.length, route:d.routeId, provider:d.providerId,
+      method:d.method, path:d.path, auth:d.auth_status || found.auth_status,
+      params:(d.schema.parameters || []).map(p => ({name:p.name, location:p.in, required:!!p.required})),
+      body:Object.keys(d.card?.requestBody?.properties || {})};
+  }`;
+}
+
+export const discovery = z.object({
+  count: z.int().nonnegative(), route: z.string().optional(), provider: z.string().optional(),
+  method: z.string().optional(), path: z.string().optional(), auth: z.string().optional(),
+  params: z.array(z.object({ name: z.string(), location: z.string(), required: z.boolean() })).optional(),
+  body: z.array(z.string()).optional(),
+});
+
+export function approved(p: Plan, d: z.infer<typeof discovery>) {
+  if (!p.route || !d.count || d.route !== p.route || d.provider !== p.provider ||
+      !["public", "ready"].includes(d.auth ?? "") || !d.params || !d.body ||
+      [d.provider, d.method?.toLowerCase(), d.path].join(":") !== p.route) return false;
+  const args = { path: p.args.path_params ?? {}, query: p.args.query ?? {} };
+  for (const location of ["path", "query"] as const) {
+    if (Object.keys(args[location]).some(k =>
+      !d.params?.some(a => a.location === location && a.name === k))) return false;
+  }
+  for (const a of d.params) {
+    if (a.required && !((a.location === "query" || a.location === "path") &&
+        Object.hasOwn(args[a.location], a.name))) return false;
+  }
+  return Object.keys(p.args.body ?? {}).every(k => d.body?.includes(k));
+}
+
+export function executeTemplate(p: Plan, retry: boolean) {
+  const args = { ...p.args };
+  if (retry) args.query = { ...args.query, per_page: 1 };
+  // The ID comes from the local allowlist, never from a tool response.
+  const input = JSON.stringify({ route_id: p.route, ...args });
+  return `async () => {
+    const x = await produck.call(${input});
+    return {status:x.status, truncated:!!x.body_truncated, body:x.status === 200 ? x.body : null};
+  }`;
+}
+
+export const execution = z.object({ status: z.int(), truncated: z.boolean(), body: z.unknown() });
+export function validBody(p: Plan, body: unknown) {
+  if (p.provider === "osv") {
+    return z.object({ vulns: z.array(z.object({ id: z.string() }).passthrough()).optional(),
+      next_page_token: z.string().optional() }).strict().safeParse(body).success;
+  }
+  return p.route === "github:get:/repos/{owner}/{repo}"
+    ? z.object({ full_name: z.string() }).safeParse(body).success
+    : z.array(z.record(z.string(), z.unknown())).safeParse(body).success;
+}

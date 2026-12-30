@@ -1,0 +1,72 @@
+import "server-only";
+import { z } from "zod";
+import { ManifestFilename } from "../schemas/scan.ts";
+import type { MetadataRequest } from "../schemas/ports.ts";
+
+export const segment = z.string().max(128).regex(/^[a-zA-Z0-9_][\w.-]*$/);
+export const packageName = z.string().max(214).regex(/^(?:@[\w-]+\/)?[\w-][\w.-]*$/);
+export const version = z.string().max(100).regex(/^[0-9][\w.+!-]*$/);
+const registry = z.strictObject({
+  source: z.enum(["npm registry", "PyPI"]), name: packageName, version: version.optional(),
+});
+const raw = z.strictObject({
+  source: z.literal("raw.githubusercontent.com"), owner: segment, repo: segment, ref: segment,
+  filename: ManifestFilename,
+});
+
+export function metadataURL(input: MetadataRequest) {
+  const r = z.union([registry, raw]).parse(input);
+  if (r.source === "raw.githubusercontent.com")
+    return "https://raw.githubusercontent.com/" + [r.owner, r.repo, r.ref, r.filename].join("/");
+  const name = encodeURIComponent(r.name);
+  const suffix = r.version ? "/" + encodeURIComponent(r.version) : "";
+  if (r.source === "PyPI") {
+    segment.parse(r.name);
+    return "https://pypi.org/pypi/" + name + suffix + "/json";
+  }
+  return "https://registry.npmjs.org/" + name + suffix;
+}
+
+// Limit decoded bytes as well as Content-Length (chunked or compressed responses).
+export async function readText(message: Request | Response, limit: number, signal: AbortSignal) {
+  if (!message.body) throw Error();
+  const reader = message.body.getReader();
+  const cancel = () => { void reader.cancel().catch(() => {}); };
+  signal.addEventListener("abort", cancel, { once: true });
+  try {
+    signal.throwIfAborted();
+    if (Number(message.headers.get("content-length")) > limit) throw Error();
+    const decoder = new TextDecoder("utf-8", { fatal: true });
+    let text = "";
+    while (true) {
+      const { value, done } = await reader.read();
+      signal.throwIfAborted();
+      if (done) return text + decoder.decode();
+      limit -= value.byteLength;
+      if (limit < 0) throw Error();
+      text += decoder.decode(value, { stream: true });
+    }
+  } catch (error) {
+    cancel();
+    throw error;
+  } finally {
+    signal.removeEventListener("abort", cancel);
+    reader.releaseLock();
+  }
+}
+
+export async function readDirect(input: MetadataRequest, signal: AbortSignal, get: typeof fetch) {
+  const url = metadataURL(input);
+  const response = await get(url, {
+    signal, redirect: "error", cache: "no-store", credentials: "omit",
+    headers: { Accept: input.source === "raw.githubusercontent.com" ? "text/plain" : "application/json" },
+  });
+  const raw = input.source === "raw.githubusercontent.com";
+  const mime = response.headers.get("content-type")?.split(";")[0].trim().toLowerCase();
+  if (response.status !== 200 || !(mime === "application/json" || (raw && mime === "text/plain"))) {
+    await response.body?.cancel();
+    throw Error();
+  }
+  const text = await readText(response, raw ? 1048576 : 4194304, signal);
+  return raw ? text : z.record(z.string(), z.unknown()).parse(JSON.parse(text));
+}

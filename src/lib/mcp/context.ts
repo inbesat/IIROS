@@ -1,0 +1,186 @@
+import "server-only";
+import type { Failure, ScanContext } from "../schemas/ports.ts";
+import { ProduckTraceExport, TraceEvent, type SSEStreamEvent } from "../schemas/scan.ts";
+import { createSession, endpoint, type Session } from "./client.ts";
+import { metadataURL, readDirect } from "./io.ts";
+import { approved, discovery, execution, executeTemplate, plan, searchTemplate, validBody, type Plan } from "./routes.ts";
+
+// Count attempts, including rejected calls and retries. No paid search or LLM
+// path is enabled. This guard is local to one process, not durable accounting.
+let day = "";
+let attempts = 0;
+function reserveTool() {
+  const today = now().slice(0, 10);
+  if (today !== day) {
+    day = today;
+    attempts = 0;
+  }
+  return ++attempts <= 1000;
+}
+
+export type Dependencies = { open?: () => Session; get?: typeof fetch };
+export const now = () => new Date().toISOString();
+const duration = (start: number) => Math.round(performance.now() - start);
+const failure = (reason: Failure["reason"]): Failure =>
+  ({ ok: false, reason, message: "Metadata check unavailable (" + reason + ")" });
+
+export function createContext(signal: AbortSignal, send: (event: SSEStreamEvent) => void,
+  offline: boolean, deps: Dependencies = {}) {
+  const start = performance.now();
+  const events: TraceEvent[] = [];
+  const stop = new AbortController();
+  const lifetime = AbortSignal.any([signal, stop.signal]);
+  let session: Session | undefined;
+  let remaining = 80;
+  const cache = new Map<string, ReturnType<typeof discovery.parse>>();
+  function permitTool() {
+    return remaining-- > 0 && reserveTool();
+  }
+  const closeSession = async () => {
+    const active = session;
+    session = undefined;
+    await active?.close().catch(() => {});
+  };
+  lifetime.addEventListener("abort", () => { void closeSession(); }, { once: true });
+
+  function record(event: TraceEvent) {
+    lifetime.throwIfAborted();
+    if (events.length >= 256) throw Error();
+    const safe = TraceEvent.parse(event);
+    events.push(safe);
+    send(safe);
+  }
+
+  // Only transport-owned labels and counters enter traces. Ignore free-form port text.
+  function phase(stage: number, status: "running" | "completed" | "warning", detail: string) {
+    const labels = ["Manifest", "Discovery", "Advisories", "Release metadata", "Investigation", "Report"];
+    record({ type: "phase_update", payload: { stage, label: labels[stage], status, detail, timestamp: now() } });
+  }
+
+  async function call(name: "search" | "execute", code: string) {
+    const deadline = AbortSignal.any([lifetime, AbortSignal.timeout(10000)]);
+    session ??= (deps.open ?? createSession)();
+    try {
+      return await session.call(name, code, deadline);
+    } catch {
+      await closeSession();
+      throw Error();
+    }
+  }
+
+  async function discover(p: Plan) {
+    const cached = cache.get(p.goal);
+    if (cached) return approved(p, cached);
+    const started = performance.now();
+    let count = 0;
+    let selected = false;
+    try {
+      const d = discovery.parse(await call("search", searchTemplate(p)));
+      count = d.count;
+      selected = approved(p, d);
+      cache.set(p.goal, d);
+      return selected;
+    } finally {
+      record({ type: "mcp_search", payload: {
+        id: crypto.randomUUID(), goal: p.goal, routesFound: count,
+        discoveredServices: count ? [p.provider] : [], selectedService: selected ? p.provider : null,
+        durationMs: duration(started), quirksSurfaced: [], status: count ? "success" : "failed",
+      } });
+    }
+  }
+
+  async function execute(p: Plan, retry: boolean) {
+    const started = performance.now();
+    let ok = false;
+    try {
+      const result = execution.parse(await call("execute", executeTemplate(p, retry)));
+      ok = result.status === 200 && !result.truncated && validBody(p, result.body);
+      return { ok, status: result.status, data: result.body };
+    } finally {
+      record({ type: "mcp_execute", payload: {
+        id: crypto.randomUUID(), purpose: p.goal, servicesCalled: [p.provider], via: "produck",
+        rawPayloadBytes: null, compactPayloadBytes: null, estimatedTokensSaved: null,
+        durationMs: duration(started), status: ok ? (retry ? "error_retried" : "success") : "failed",
+      } });
+    }
+  }
+
+  const ctx: ScanContext = {
+    signal: lifetime,
+    emit(event) {
+      if (event.type === "phase_update") phase(event.payload.stage, event.payload.status, "Stage update");
+      else if (event.type === "error" && event.payload.recoverable)
+        send({ type: "error", payload: { message: "A check was unavailable.", recoverable: true } });
+      else throw Error();
+    },
+    async readMetadata(input) {
+      lifetime.throwIfAborted();
+      if (offline) return failure("denied");
+      try { metadataURL(input); } catch { return failure("invalid"); }
+      if (remaining-- <= 0) return failure("budget");
+      const started = performance.now();
+      const deadline = AbortSignal.any([lifetime, AbortSignal.timeout(8000)]);
+      let ok = false;
+      try {
+        const data = await readDirect(input, deadline, deps.get ?? fetch);
+        ok = true;
+        return { ok: true, data };
+      } catch {
+        return failure(deadline.aborted ? "timeout" : "unavailable");
+      } finally {
+        record({ type: "direct_call", payload: {
+          id: crypto.randomUUID(), service: input.source, purpose: "Read public metadata",
+          durationMs: duration(started), via: "direct", status: ok ? "success" : "failed",
+        } });
+      }
+    },
+    async callDiscovered(input) {
+      lifetime.throwIfAborted();
+      if (offline) return failure("denied");
+      let p: Plan;
+      try { p = plan(input); } catch { return failure("invalid"); }
+      try {
+        if (!cache.has(p.goal) && !permitTool()) return failure("budget");
+        if (!await discover(p)) return failure("denied");
+        lifetime.throwIfAborted();
+        if (!permitTool()) return failure("budget");
+        let result = await execute(p, false);
+        if (result.status === 422 && p.args.query?.per_page === 10) {
+          if (!permitTool()) return failure("budget");
+          result = await execute(p, true);
+          if (result.ok) record({ type: "quirk_healed", payload: {
+            id: crypto.randomUUID(), provider: p.provider, httpStatus: 422,
+            originalError: "Page request rejected", appliedFix: "Reduced page size to one",
+            retrySucceeded: true, timestamp: now(),
+          } });
+        }
+        if (result.ok) return { ok: true, data: result.data };
+        await closeSession();
+        return failure("unavailable");
+      } catch {
+        await closeSession();
+        lifetime.throwIfAborted();
+        return failure("unavailable");
+      }
+    },
+  };
+
+  function trace(scanId: string) {
+    const searches = events.filter(e => e.type === "mcp_search");
+    return ProduckTraceExport.parse({
+      schemaVersion: "1.2", project: "PhantomSBOM", mcpServerUrl: endpoint, scanId, timestamp: now(),
+      summaryMetrics: {
+        toolsExposed: ["search", "execute"],
+        servicesDiscovered: [...new Set(searches.flatMap(e => e.payload.discoveredServices))],
+        searchCalls: searches.length, executeCalls: events.filter(e => e.type === "mcp_execute").length,
+        quirksHealed: events.filter(e => e.type === "quirk_healed").length,
+        tokensSavedEstimate: null, totalDurationMs: duration(start),
+      }, events,
+    });
+  }
+  return { ctx, phase, trace, async close() {
+    const closing = closeSession();
+    stop.abort();
+    await closing;
+  } };
+}
