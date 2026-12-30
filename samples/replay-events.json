@@ -1,0 +1,139 @@
+[
+  {
+    "type": "phase_update",
+    "payload": {
+      "stage": 0,
+      "label": "SAMPLE",
+      "status": "running",
+      "detail": "Reading synthetic metadata",
+      "timestamp": "2026-04-01T00:00:00Z"
+    }
+  },
+  {
+    "type": "phase_update",
+    "payload": {
+      "stage": 5,
+      "label": "SAMPLE",
+      "status": "warning",
+      "detail": "REPLAY · advisory checks disabled",
+      "timestamp": "2026-04-01T00:00:00Z"
+    }
+  },
+  {
+    "type": "final_report",
+    "payload": {
+      "scanId": "00000000-0000-4000-8000-000000000002",
+      "scannedAt": "2026-04-01T00:00:00Z",
+      "target": {
+        "label": "SAMPLE · REPLAY · synthetic package",
+        "sourceType": "preset",
+        "ecosystems": [
+          "npm"
+        ],
+        "totalDependenciesScanned": 1,
+        "deepInspectedCount": 1,
+        "notChecked": 0
+      },
+      "summary": {
+        "knownAdvisoryPackages": 0,
+        "suspiciousReleases": 0,
+        "noSignalPackages": 0,
+        "incompletePackages": 1,
+        "brief": "Source metadata unavailable at cutoff. Review remains incomplete."
+      },
+      "produckTelemetry": {
+        "mcpToolsLoaded": 2,
+        "servicesDynamicallyUsed": [],
+        "totalSearchCalls": 0,
+        "totalExecuteCalls": 0,
+        "quirksSelfHealedCount": 0,
+        "estimatedTokensSavedInSandbox": null,
+        "directServicesUsed": []
+      },
+      "packages": [
+        {
+          "name": "phantom-demo",
+          "ecosystem": "npm",
+          "currentVersion": "1.0.0",
+          "declaredRange": "1.0.0",
+          "versionSource": "replay",
+          "verdict": "GREY_INCOMPLETE",
+          "takeoverRiskScore": 0,
+          "vulnerabilities": [],
+          "behavioralSignals": [],
+          "repoMetadata": {
+            "repoUrl": null,
+            "lastReleaseDate": null,
+            "dormancyGapDays": null,
+            "latestAuthor": null,
+            "isArchived": null,
+            "maintainerCount": null
+          },
+          "remediation": {
+            "action": "AUDIT_BEFORE_MERGE",
+            "recommendedVersion": null,
+            "rationale": "Source metadata unavailable at cutoff",
+            "patchDiff": ""
+          },
+          "checkCoverage": "limited",
+          "couldNotCheck": [
+            "Source metadata unavailable at cutoff"
+          ],
+          "checksRun": [
+            "Offline metadata comparison"
+          ]
+        }
+      ],
+      "combinedPatchDiff": "",
+      "isReplay": true,
+      "replayCutoff": "2026-03-31T12:00:00Z",
+      "incompleteReasons": [
+        "Source metadata unavailable at cutoff"
+      ]
+    }
+  },
+  {
+    "type": "trace_ready",
+    "payload": {
+      "schemaVersion": "1.2",
+      "project": "PhantomSBOM",
+      "mcpServerUrl": "https://agentic.tryproduck.com/mcp",
+      "scanId": "00000000-0000-4000-8000-000000000002",
+      "timestamp": "2026-04-01T00:00:00Z",
+      "summaryMetrics": {
+        "toolsExposed": [
+          "search",
+          "execute"
+        ],
+        "servicesDiscovered": [],
+        "searchCalls": 0,
+        "executeCalls": 0,
+        "quirksHealed": 0,
+        "tokensSavedEstimate": null,
+        "totalDurationMs": 0
+      },
+      "events": [
+        {
+          "type": "phase_update",
+          "payload": {
+            "stage": 0,
+            "label": "SAMPLE",
+            "status": "running",
+            "detail": "Reading synthetic metadata",
+            "timestamp": "2026-04-01T00:00:00Z"
+          }
+        },
+        {
+          "type": "phase_update",
+          "payload": {
+            "stage": 5,
+            "label": "SAMPLE",
+            "status": "warning",
+            "detail": "REPLAY · advisory checks disabled",
+            "timestamp": "2026-04-01T00:00:00Z"
+          }
+        }
+      ]
+    }
+  }
+]

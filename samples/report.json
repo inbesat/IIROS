@@ -1,0 +1,66 @@
+{
+  "scanId": "00000000-0000-4000-8000-000000000000",
+  "scannedAt": "2026-04-01T00:00:00Z",
+  "target": {
+    "label": "SAMPLE · synthetic package",
+    "sourceType": "manifest_text",
+    "ecosystems": [
+      "npm"
+    ],
+    "totalDependenciesScanned": 1,
+    "deepInspectedCount": 1,
+    "notChecked": 0
+  },
+  "summary": {
+    "knownAdvisoryPackages": 0,
+    "suspiciousReleases": 0,
+    "noSignalPackages": 1,
+    "incompletePackages": 0,
+    "brief": "One synthetic release was compared. No signals were found."
+  },
+  "produckTelemetry": {
+    "mcpToolsLoaded": 2,
+    "servicesDynamicallyUsed": [],
+    "totalSearchCalls": 0,
+    "totalExecuteCalls": 0,
+    "quirksSelfHealedCount": 0,
+    "estimatedTokensSavedInSandbox": null,
+    "directServicesUsed": []
+  },
+  "packages": [
+    {
+      "name": "phantom-demo",
+      "ecosystem": "npm",
+      "currentVersion": "1.0.0",
+      "declaredRange": "1.0.0",
+      "versionSource": "exact",
+      "verdict": "GREEN_NO_SIGNALS",
+      "takeoverRiskScore": 0,
+      "vulnerabilities": [],
+      "behavioralSignals": [],
+      "repoMetadata": {
+        "repoUrl": null,
+        "lastReleaseDate": null,
+        "dormancyGapDays": null,
+        "latestAuthor": null,
+        "isArchived": null,
+        "maintainerCount": null
+      },
+      "remediation": {
+        "action": "NO_ACTION",
+        "recommendedVersion": null,
+        "rationale": "No action in this synthetic example.",
+        "patchDiff": ""
+      },
+      "checkCoverage": "full",
+      "couldNotCheck": [],
+      "checksRun": [
+        "Synthetic baseline comparison"
+      ]
+    }
+  ],
+  "combinedPatchDiff": "",
+  "isReplay": false,
+  "replayCutoff": null,
+  "incompleteReasons": []
+}

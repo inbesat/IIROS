@@ -1,0 +1,70 @@
+{
+  "scanId": "00000000-0000-4000-8000-000000000001",
+  "scannedAt": "2026-04-01T00:00:00Z",
+  "target": {
+    "label": "SAMPLE · synthetic package",
+    "sourceType": "manifest_text",
+    "ecosystems": [
+      "npm"
+    ],
+    "totalDependenciesScanned": 1,
+    "deepInspectedCount": 0,
+    "notChecked": 1
+  },
+  "summary": {
+    "knownAdvisoryPackages": 0,
+    "suspiciousReleases": 0,
+    "noSignalPackages": 0,
+    "incompletePackages": 1,
+    "brief": "No exact version in manifest. Review remains incomplete."
+  },
+  "produckTelemetry": {
+    "mcpToolsLoaded": 2,
+    "servicesDynamicallyUsed": [],
+    "totalSearchCalls": 0,
+    "totalExecuteCalls": 0,
+    "quirksSelfHealedCount": 0,
+    "estimatedTokensSavedInSandbox": null,
+    "directServicesUsed": []
+  },
+  "packages": [
+    {
+      "name": "phantom-demo",
+      "ecosystem": "npm",
+      "currentVersion": null,
+      "declaredRange": "^1.0.0",
+      "versionSource": "range",
+      "verdict": "GREY_INCOMPLETE",
+      "takeoverRiskScore": 0,
+      "vulnerabilities": [],
+      "behavioralSignals": [],
+      "repoMetadata": {
+        "repoUrl": null,
+        "lastReleaseDate": null,
+        "dormancyGapDays": null,
+        "latestAuthor": null,
+        "isArchived": null,
+        "maintainerCount": null
+      },
+      "remediation": {
+        "action": "AUDIT_BEFORE_MERGE",
+        "recommendedVersion": null,
+        "rationale": "No exact version in manifest",
+        "patchDiff": ""
+      },
+      "checkCoverage": "limited",
+      "couldNotCheck": [
+        "No exact version in manifest"
+      ],
+      "checksRun": [
+        "Manifest parsing"
+      ]
+    }
+  ],
+  "combinedPatchDiff": "",
+  "isReplay": false,
+  "replayCutoff": null,
+  "incompleteReasons": [
+    "No exact version in manifest"
+  ]
+}
