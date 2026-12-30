@@ -73,7 +73,7 @@ export type ReplayCase = {
   evidence: ReleaseEvidence;
   sources: { url: string; kind: "contemporary" | "reconstruction"; publishedAt: string | null }[];
 };
-export type Preset = Extract<ScanRequest, { inputType: "manifest_text" }> |
+export type Preset = Extract<ScanRequest, { inputType: "manifest_text" | "github_url" }> |
   { inputType: "replay"; cases: ReplayCase[] };
 
 export interface DetectionPorts {

@@ -3,7 +3,7 @@ import test from "node:test";
 import { readdirSync } from "node:fs";
 import { loadSample } from "../../samples/index.ts";
 import { fakeContext, fakeDetection, fakeReview } from "../../samples/fakes.ts";
-import { packageKey } from "../../src/lib/schemas/ports.ts";
+import { packageKey, type Preset } from "../../src/lib/schemas/ports.ts";
 import {
   AlertApproval, AlertPreview, AlertRequest, ApiError, DependencyRiskReport, InvestigationRequest,
   InvestigationResponse, PackageFinding, ScanRequest, ScanTranscript, SSEStreamEvent, TraceEvent,
@@ -30,6 +30,16 @@ for (const name of names) {
 
 const manifest = { inputType: "manifest_text", manifestContent: " {}", manifestFilename: "package.json" };
 const repo = { inputType: "github_url", githubUrl: "https://github.com/lodash/lodash" };
+test("GitHub presets preserve scan options and repository validation", () => {
+  const preset = {
+    inputType: "github_url", githubUrl: repo.githubUrl,
+    options: { maxForensicPackages: 8, maxInvestigations: 0 },
+  } satisfies Preset;
+  assert.deepEqual(ScanRequest.parse(preset), preset);
+  assert.equal(ScanRequest.safeParse({ ...preset, githubUrl: "https://example.invalid/a/b" }).success, false);
+  assert.equal(ScanRequest.safeParse({ ...preset, options: { maxInvestigations: 6 } }).success, false);
+});
+
 test("valid discriminants, defaults and boundary limits", () => {
   for (const input of [manifest, repo, { inputType: "preset", presetId: "preset-live-repo" }]) {
     assert.deepEqual(ScanRequest.parse({ ...input, options: {} }).options,
