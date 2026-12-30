@@ -10,3 +10,4 @@ coverage/
 private/
 *.pem
 *.key
+next-env.d.ts
