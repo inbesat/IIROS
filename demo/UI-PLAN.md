@@ -14,7 +14,7 @@ A card never says "safe", "compromised" or "malicious". The score is a triage ai
 
 ## Direction
 
-Reading this as: a release review tool for developers checking a lockfile, in a restrained dark, evidence-first style, dial ENERGY 1 / RHYTHM 2 / MOTION 1.
+Reading this as: a release review tool for developers checking a lockfile, in a restrained dark, evidence-first style, dial ENERGY 2 / RHYTHM 2 / MOTION 2. Energy and motion were raised from 1 during Phase 2 at the user's request.
 
 | Decision | Reason |
 | --- | --- |
@@ -23,7 +23,9 @@ Reading this as: a release review tool for developers checking a lockfile, in a 
 | System sans font, system monospace for versions, hashes and diffs | No font download at build or run time. Monospace helps compare version strings |
 | No green anywhere | Green reads as "safe", which the metadata cannot support |
 | One accent, for the primary action, links and focus ring | Keeps attention on verdicts |
-| Flat panels, small radius, no glow or gradients | Only the evidence drawer sits above the page, so only it has a shadow |
+| Scroll effects use native CSS, with no package | Each finding's After value opens beside its Before value. Browsers without support, reduced motion and print show the finished page |
+| Liquid glass on the header and evidence drawer only | They are the two surfaces that float above the page, so only they have blur, large corners and shadows. Report content stays flat |
+| One WebGL glass block per listed package beside the headline | Core colors match the verdicts, and scrolling opens the blocks as the evidence comes into view. It repeats the counts, so it is hidden from screen readers and removed when WebGL is unavailable. No three.js package |
 
 Proposed colours, with contrast against page `#14171A` and panel `#1E2327`:
 
@@ -181,7 +183,7 @@ This is a normal result and gets the same care as a flagged one.
 ```text
 No releases reached the alert threshold
 12 packages: 9 no signals found, 3 below alert threshold
-3 not deep-checked
+0 not deep-checked
 
 This covers the metadata checks listed below. It does not prove
 the packages are safe.
@@ -190,7 +192,7 @@ the packages are safe.
 ```
 
 - The numbers above are layout examples. The build uses report values only.
-- If any package is incomplete, the heading becomes "No alerts, but the review is incomplete".
+- If any package has limited or failed checks, or any dependency was not deep-checked or listed, the heading becomes "No alerts, but the review is incomplete".
 - With zero dependencies it reads "No dependencies found in this manifest".
 - Nothing is investigated automatically. The investigate button appears only for a completed live scan.
 
