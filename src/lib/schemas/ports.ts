@@ -14,7 +14,7 @@ export type Dependency = {
   versionSource: PackageFinding["versionSource"];
 };
 
-export function packageKey(d: Dependency): string {
+export function packageKey(d: Pick<Dependency, "ecosystem" | "name" | "version" | "declaredRange">): string {
   return JSON.stringify([d.ecosystem, d.name, d.version ?? d.declaredRange]);
 }
 

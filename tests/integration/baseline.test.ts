@@ -3,13 +3,13 @@ import test from "node:test";
 import { readdirSync } from "node:fs";
 import { loadSample } from "../../samples/index.ts";
 import { fakeContext, fakeDetection, fakeReview } from "../../samples/fakes.ts";
-import { packageKey, type Preset } from "../../src/lib/schemas/ports.ts";
+import { packageKey, type Dependency, type Preset } from "../../src/lib/schemas/ports.ts";
 import {
   AlertApproval, AlertPreview, AlertRequest, ApiError, DependencyRiskReport, InvestigationRequest,
   InvestigationResponse, PackageFinding, ScanRequest, ScanTranscript, SSEStreamEvent, TraceEvent,
 } from "../../src/lib/schemas/scan.ts";
 
-const names = ["complete", "incomplete", "replay"] as const;
+const names = ["complete", "incomplete", "replay", "mixed", "empty", "replay-suspicious"] as const;
 test("all JSON samples have a loader and a paired transcript", () => {
   const expected = names.flatMap(n => ["events.json","report.json"].map(file =>
     n === "complete" ? file : n + "-" + file));
@@ -22,7 +22,8 @@ for (const name of names) {
     assert.equal(exportEnabled || alertsEnabled, false);
     assert.deepEqual(events.at(-2), { type: "final_report", payload: report });
     assert.equal(events.at(-1)?.type, "trace_ready");
-    assert.equal(report.isReplay, name === "replay");
+    assert.equal(report.isReplay, name.startsWith("replay"));
+    assert.match(report.target.label, /SAMPLE/);
     assert.equal(events.some(e => e.type === "error"), name === "incomplete");
     assert.deepEqual(report.produckTelemetry.servicesDynamicallyUsed, []);
   });
@@ -155,4 +156,57 @@ test("approval is separate from preview and investigation, with no live sender",
   assert.equal((await fakeReview.preview(preview, ctx)).ok, false);
   assert.equal((await fakeReview.approve(approve, ctx)).ok, false);
   assert.equal((await fakeReview.investigate(selection, ctx)).ok, false);
+});
+
+test("mixed sample covers every verdict and the display cases P3 listed", () => {
+  const { packages, target, combinedPatchDiff } = loadSample("mixed").report;
+  assert.deepEqual([target.totalDependenciesScanned, target.deepInspectedCount, target.notChecked, packages.length],
+    [42, 8, 34, 10]);
+  assert.deepEqual(packages.map(p => [p.verdict, p.takeoverRiskScore, p.checkCoverage]), [
+    ["RED_KNOWN_ADVISORY", 0, "full"], ["RED_KNOWN_ADVISORY", 10, "limited"],
+    ["ORANGE_SUSPICIOUS_RELEASE", 65, "full"], ["ORANGE_SUSPICIOUS_RELEASE", 40, "limited"],
+    ["GREEN_NO_SIGNALS", 25, "full"], ["GREEN_NO_SIGNALS", 0, "full"], ["GREEN_NO_SIGNALS", 0, "limited"],
+    ["GREY_INCOMPLETE", 20, "limited"], ["GREY_INCOMPLETE", 0, "failed"], ["GREY_INCOMPLETE", 0, "limited"],
+  ]);
+  const [known, unfixed, suspicious, threshold, below, clean, python, , failed, range] = packages;
+  assert.equal(known.remediation.action, "UPGRADE");
+  assert.ok(known.vulnerabilities[0].fixedVersion && known.remediation.patchDiff);
+  assert.equal(combinedPatchDiff, known.remediation.patchDiff);
+  assert.equal(unfixed.vulnerabilities[0].fixedVersion, null);
+  assert.match(unfixed.vulnerabilities[0].summary, /<img /);
+  assert.ok(suspicious.behavioralSignals.some(s => s.before === ""));
+  assert.ok(suspicious.behavioralSignals.some(s => s.sourceUrl === null));
+  assert.ok(suspicious.investigation!.evidenceFor.length && suspicious.investigation!.notFound.length);
+  assert.notEqual(threshold.remediation.action, "REVIEW_PREVIOUS");
+  assert.equal(below.name, clean.name);
+  assert.notEqual(below.currentVersion, clean.currentVersion);
+  assert.equal(python.ecosystem, "PyPI");
+  assert.equal(failed.name.length, 214);
+  assert.ok(failed.couldNotCheck.length > 1);
+  assert.deepEqual([range.currentVersion, range.declaredRange], [null, "^3.0.0"]);
+  for (const p of packages)
+    assert.equal(p.takeoverRiskScore, p.behavioralSignals.reduce((sum, s) => sum + s.weight, 0), p.name);
+});
+
+test("empty sample is complete and the suspicious replay has its advisory check disabled", () => {
+  const empty = loadSample("empty").report;
+  assert.deepEqual([empty.packages, empty.incompleteReasons, empty.target.totalDependenciesScanned], [[], [], 0]);
+  const [p] = loadSample("replay-suspicious").report.packages;
+  assert.equal(p.verdict, "ORANGE_SUSPICIOUS_RELEASE");
+  assert.ok(p.checksRun.includes("Advisory checks disabled"));
+  assert.ok(!p.couldNotCheck.some(g => /advisor/i.test(g)));
+});
+
+test("a finding gives the same package key as its dependency, for exact versions and ranges", () => {
+  const { packages } = loadSample("mixed").report;
+  const keys = packages.map(p => packageKey({ ...p, version: p.currentVersion }));
+  assert.equal(new Set(keys).size, packages.length);
+  for (const p of [packages[4], packages[9]]) {
+    // Listing only the four fields is the type check. The full dependency must agree.
+    const fields = { ecosystem: p.ecosystem, name: p.name, version: p.currentVersion, declaredRange: p.declaredRange };
+    const dependency: Dependency = { ...fields, sourceFile: "package.json", isDirect: true, versionSource: p.versionSource };
+    assert.equal(packageKey(fields), packageKey(dependency));
+  }
+  assert.equal(keys[4], '["npm","sample-two-versions","2.0.0"]');
+  assert.equal(keys[9], '["npm","sample-range-only","^3.0.0"]');
 });

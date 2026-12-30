@@ -1,0 +1,30 @@
+import { defineConfig, devices } from "@playwright/test";
+
+const url = "http://127.0.0.1:3100";
+
+// Browser tests end in .spec.ts. npm test only picks up .test.ts, so the two never overlap.
+export default defineConfig({
+  testDir: "tests/ui",
+  testMatch: "**/*.spec.ts",
+  forbidOnly: !!process.env.CI,
+  reporter: "list",
+  use: {
+    baseURL: url,
+    // Set PLAYWRIGHT_CHANNEL to msedge or chrome to use an installed browser instead of a download.
+    channel: process.env.PLAYWRIGHT_CHANNEL,
+  },
+  projects: [{ name: "chromium", use: devices["Desktop Chrome"] }],
+  webServer: {
+    command: "npm run build && npm run start -- --hostname 127.0.0.1 --port 3100",
+    url,
+    // Covers a full production build on a slow machine.
+    timeout: 240000,
+    // Never test against a server somebody started with real credentials.
+    reuseExistingServer: false,
+    // Empty values also stop Next from loading them from .env.local.
+    env: {
+      PHANTOM_SINGLE_PROCESS: "1", ALERTS_ENABLED: "false",
+      PRODUCK_API_KEY: "", OPENAI_API_KEY: "", ANTHROPIC_API_KEY: "", MODEL_ID: "", DISCORD_WEBHOOK_URL: "",
+    },
+  },
+});
