@@ -1,0 +1,33 @@
+{
+  "scanId": "00000000-0000-4000-8000-000000000011",
+  "scannedAt": "2026-04-01T00:00:00Z",
+  "target": {
+    "label": "SAMPLE · empty manifest",
+    "sourceType": "manifest_text",
+    "ecosystems": [],
+    "totalDependenciesScanned": 0,
+    "deepInspectedCount": 0,
+    "notChecked": 0
+  },
+  "summary": {
+    "knownAdvisoryPackages": 0,
+    "suspiciousReleases": 0,
+    "noSignalPackages": 0,
+    "incompletePackages": 0,
+    "brief": "No supported dependencies found. No safety conclusion is possible."
+  },
+  "produckTelemetry": {
+    "mcpToolsLoaded": 2,
+    "servicesDynamicallyUsed": [],
+    "totalSearchCalls": 0,
+    "totalExecuteCalls": 0,
+    "quirksSelfHealedCount": 0,
+    "estimatedTokensSavedInSandbox": null,
+    "directServicesUsed": []
+  },
+  "packages": [],
+  "combinedPatchDiff": "",
+  "isReplay": false,
+  "replayCutoff": null,
+  "incompleteReasons": []
+}

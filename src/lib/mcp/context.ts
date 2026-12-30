@@ -2,7 +2,7 @@ import "server-only";
 import type { Failure, ScanContext } from "../schemas/ports.ts";
 import { ProduckTraceExport, TraceEvent, type SSEStreamEvent } from "../schemas/scan.ts";
 import { createSession, endpoint, type Session } from "./client.ts";
-import { metadataURL, readDirect } from "./io.ts";
+import { metadataURL, readDirect, Oversized } from "./io.ts";
 import { approved, discovery, execution, executeTemplate, plan, searchTemplate, validBody, type Plan } from "./routes.ts";
 
 // Count attempts, including rejected calls and retries. No paid search or LLM
@@ -18,7 +18,7 @@ function reserveTool() {
   return ++attempts <= 1000;
 }
 
-export type Dependencies = { open?: () => Session; get?: typeof fetch };
+export type Dependencies = { open?: () => Session; get?: typeof fetch; budget?: { remaining: number }; softMs?: number };
 export const now = () => new Date().toISOString();
 const duration = (start: number) => Math.round(performance.now() - start);
 const failure = (reason: Failure["reason"]): Failure =>
@@ -31,10 +31,30 @@ export function createContext(signal: AbortSignal, send: (event: SSEStreamEvent)
   const stop = new AbortController();
   const lifetime = AbortSignal.any([signal, stop.signal]);
   let session: Session | undefined;
-  let remaining = 80;
+  const budget = deps.budget ?? { remaining: 80 };
+  let allowance = { remaining: Infinity };
+  const outOfTime = () => performance.now() - start >= (deps.softMs ?? Infinity);
+  const gaps = new Set<string>();
+  function reserve() {
+    // Stop starting work early enough for a partial report to finish.
+    if (outOfTime()) {
+      gaps.add("Scan time budget exhausted");
+      return false;
+    }
+    if (budget.remaining <= 0 || allowance.remaining <= 0) {
+      gaps.add("Attempt budget exhausted");
+      return false;
+    }
+    budget.remaining--;
+    allowance.remaining--;
+    return true;
+  }
   const cache = new Map<string, ReturnType<typeof discovery.parse>>();
   function permitTool() {
-    return remaining-- > 0 && reserveTool();
+    if (!reserve()) return false;
+    if (reserveTool()) return true;
+    gaps.add("Tool budget exhausted");
+    return false;
   }
   const closeSession = async () => {
     const active = session;
@@ -105,6 +125,7 @@ export function createContext(signal: AbortSignal, send: (event: SSEStreamEvent)
     }
   }
 
+  const hasProvider = () => !!deps.open || !!process.env.PRODUCK_API_KEY?.trim();
   const ctx: ScanContext = {
     signal: lifetime,
     emit(event) {
@@ -117,7 +138,7 @@ export function createContext(signal: AbortSignal, send: (event: SSEStreamEvent)
       lifetime.throwIfAborted();
       if (offline) return failure("denied");
       try { metadataURL(input); } catch { return failure("invalid"); }
-      if (remaining-- <= 0) return failure("budget");
+      if (!reserve()) return failure("budget");
       const started = performance.now();
       const deadline = AbortSignal.any([lifetime, AbortSignal.timeout(8000)]);
       let ok = false;
@@ -125,7 +146,13 @@ export function createContext(signal: AbortSignal, send: (event: SSEStreamEvent)
         const data = await readDirect(input, deadline, deps.get ?? fetch);
         ok = true;
         return { ok: true, data };
-      } catch {
+      } catch (error) {
+        if (error instanceof Oversized) {
+          const message = input.source === "raw.githubusercontent.com" ?
+            "Manifest exceeds 1 MiB" : "Metadata exceeds 4 MiB";
+          gaps.add(message);
+          return { ...failure("unavailable"), message };
+        }
         return failure(deadline.aborted ? "timeout" : "unavailable");
       } finally {
         record({ type: "direct_call", payload: {
@@ -139,6 +166,10 @@ export function createContext(signal: AbortSignal, send: (event: SSEStreamEvent)
       if (offline) return failure("denied");
       let p: Plan;
       try { p = plan(input); } catch { return failure("invalid"); }
+      if (!hasProvider()) {
+        gaps.add("Produck credentials unavailable");
+        return failure("unavailable");
+      }
       try {
         if (!cache.has(p.goal) && !permitTool()) return failure("budget");
         if (!await discover(p)) return failure("denied");
@@ -178,7 +209,20 @@ export function createContext(signal: AbortSignal, send: (event: SSEStreamEvent)
       }, events,
     });
   }
-  return { ctx, phase, trace, async close() {
+  return { ctx, phase, trace, gaps, budget, hasProvider,
+    budgetExhausted: () => budget.remaining <= 0 || outOfTime(),
+    reserveExplanation: reserve,
+    recordExplanation(started: number, ok: boolean) {
+      record({ type: "direct_call", payload: { id: crypto.randomUUID(), service: "other",
+        purpose: "Model explanation", durationMs: duration(started), via: "direct", status: ok ? "success" : "failed" } });
+    },
+    // The caller may keep the allowance object to share it between retries.
+    async bounded<T>(limit: { remaining: number }, run: () => Promise<T>) {
+      if (allowance.remaining !== Infinity) throw Error();
+      allowance = limit;
+      try { return await run(); } finally { allowance = { remaining: Infinity }; }
+    },
+    async close() {
     const closing = closeSession();
     stop.abort();
     await closing;

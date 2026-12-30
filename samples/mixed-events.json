@@ -1,0 +1,557 @@
+[
+  {
+    "type": "phase_update",
+    "payload": {
+      "stage": 0,
+      "label": "SAMPLE",
+      "status": "running",
+      "detail": "Reading synthetic metadata",
+      "timestamp": "2026-04-01T00:00:00Z"
+    }
+  },
+  {
+    "type": "phase_update",
+    "payload": {
+      "stage": 5,
+      "label": "SAMPLE",
+      "status": "completed",
+      "detail": "Sample complete",
+      "timestamp": "2026-04-01T00:00:00Z"
+    }
+  },
+  {
+    "type": "package_flagged",
+    "payload": {
+      "packageName": "sample-known",
+      "ecosystem": "npm",
+      "version": "2.0.0",
+      "verdict": "RED_KNOWN_ADVISORY",
+      "headline": "Matching advisory"
+    }
+  },
+  {
+    "type": "package_flagged",
+    "payload": {
+      "packageName": "sample-known-unfixed",
+      "ecosystem": "npm",
+      "version": "2.0.0",
+      "verdict": "RED_KNOWN_ADVISORY",
+      "headline": "Matching advisory"
+    }
+  },
+  {
+    "type": "package_flagged",
+    "payload": {
+      "packageName": "sample-suspicious",
+      "ecosystem": "npm",
+      "version": "2.0.0",
+      "verdict": "ORANGE_SUSPICIOUS_RELEASE",
+      "headline": "Release signals warrant review"
+    }
+  },
+  {
+    "type": "package_flagged",
+    "payload": {
+      "packageName": "sample-threshold",
+      "ecosystem": "npm",
+      "version": "2.0.0",
+      "verdict": "ORANGE_SUSPICIOUS_RELEASE",
+      "headline": "Release signals warrant review"
+    }
+  },
+  {
+    "type": "final_report",
+    "payload": {
+      "scanId": "00000000-0000-4000-8000-000000000010",
+      "scannedAt": "2026-04-01T00:00:00Z",
+      "target": {
+        "label": "SAMPLE · mixed synthetic report",
+        "sourceType": "manifest_text",
+        "ecosystems": [
+          "npm",
+          "PyPI"
+        ],
+        "totalDependenciesScanned": 42,
+        "deepInspectedCount": 8,
+        "notChecked": 34
+      },
+      "summary": {
+        "knownAdvisoryPackages": 2,
+        "suspiciousReleases": 2,
+        "noSignalPackages": 3,
+        "incompletePackages": 3,
+        "brief": "SAMPLE report with every verdict. 10 of 42 synthetic entries are listed."
+      },
+      "produckTelemetry": {
+        "mcpToolsLoaded": 2,
+        "servicesDynamicallyUsed": [],
+        "totalSearchCalls": 0,
+        "totalExecuteCalls": 0,
+        "quirksSelfHealedCount": 0,
+        "estimatedTokensSavedInSandbox": null,
+        "directServicesUsed": []
+      },
+      "packages": [
+        {
+          "name": "sample-known",
+          "ecosystem": "npm",
+          "currentVersion": "2.0.0",
+          "declaredRange": "2.0.0",
+          "versionSource": "lock",
+          "verdict": "RED_KNOWN_ADVISORY",
+          "takeoverRiskScore": 0,
+          "vulnerabilities": [
+            {
+              "id": "SAMPLE-0001",
+              "aliases": [],
+              "severity": "HIGH",
+              "summary": "SAMPLE advisory with a fixed version.",
+              "fixedVersion": "2.0.1",
+              "referenceUrl": "https://example.invalid/sample/advisory"
+            }
+          ],
+          "behavioralSignals": [],
+          "repoMetadata": {
+            "repoUrl": null,
+            "lastReleaseDate": null,
+            "dormancyGapDays": null,
+            "latestAuthor": null,
+            "isArchived": null,
+            "maintainerCount": null
+          },
+          "remediation": {
+            "action": "UPGRADE",
+            "recommendedVersion": "2.0.1",
+            "rationale": "SAMPLE advisory lists 2.0.1 as fixed. Review before upgrading.",
+            "patchDiff": "--- a/package.json\n+++ b/package.json\n@@ -1,1 +1,1 @@\n-    \"sample-known\": \"2.0.0\"\n+    \"sample-known\": \"2.0.1\"\n"
+          },
+          "checkCoverage": "full",
+          "couldNotCheck": [],
+          "checksRun": [
+            "Advisories",
+            "Release comparison"
+          ]
+        },
+        {
+          "name": "sample-known-unfixed",
+          "ecosystem": "npm",
+          "currentVersion": "2.0.0",
+          "declaredRange": "2.0.0",
+          "versionSource": "lock",
+          "verdict": "RED_KNOWN_ADVISORY",
+          "takeoverRiskScore": 10,
+          "vulnerabilities": [
+            {
+              "id": "SAMPLE-0002",
+              "aliases": [],
+              "severity": "UNKNOWN",
+              "summary": "SAMPLE text with markup <img src=x onerror=alert(1)> that must stay plain text.",
+              "fixedVersion": null,
+              "referenceUrl": "https://example.invalid/sample/advisory"
+            }
+          ],
+          "behavioralSignals": [
+            {
+              "signalId": "PATCH_BURST",
+              "weight": 10,
+              "evidence": "SAMPLE evidence for this signal.",
+              "sourceUrl": "https://example.invalid/sample/release",
+              "before": "1 release in 24 hours",
+              "after": "4 releases in 24 hours"
+            }
+          ],
+          "repoMetadata": {
+            "repoUrl": null,
+            "lastReleaseDate": null,
+            "dormancyGapDays": null,
+            "latestAuthor": null,
+            "isArchived": null,
+            "maintainerCount": null
+          },
+          "remediation": {
+            "action": "AUDIT_BEFORE_MERGE",
+            "recommendedVersion": null,
+            "rationale": "No fixed version is listed.",
+            "patchDiff": ""
+          },
+          "checkCoverage": "limited",
+          "couldNotCheck": [
+            "NO_MATCHING_SOURCE: source tags could not be checked completely"
+          ],
+          "checksRun": [
+            "Advisories",
+            "Release comparison"
+          ]
+        },
+        {
+          "name": "sample-suspicious",
+          "ecosystem": "npm",
+          "currentVersion": "2.0.0",
+          "declaredRange": "2.0.0",
+          "versionSource": "lock",
+          "verdict": "ORANGE_SUSPICIOUS_RELEASE",
+          "takeoverRiskScore": 65,
+          "vulnerabilities": [],
+          "behavioralSignals": [
+            {
+              "signalId": "LOST_TRUSTED_PUBLISHING",
+              "weight": 40,
+              "evidence": "SAMPLE evidence for this signal.",
+              "sourceUrl": "https://example.invalid/sample/release",
+              "before": "Trusted publisher",
+              "after": "Personal token"
+            },
+            {
+              "signalId": "PUBLISHER_CHANGED",
+              "weight": 25,
+              "evidence": "SAMPLE evidence for this signal.",
+              "sourceUrl": null,
+              "before": "",
+              "after": "sample-new <new@example.invalid>"
+            }
+          ],
+          "repoMetadata": {
+            "repoUrl": "https://example.invalid/sample/repo",
+            "lastReleaseDate": "2026-03-01T00:00:00Z",
+            "dormancyGapDays": 30,
+            "latestAuthor": "sample-new",
+            "isArchived": true,
+            "maintainerCount": 1
+          },
+          "remediation": {
+            "action": "REVIEW_PREVIOUS",
+            "recommendedVersion": "1.9.0",
+            "rationale": "Compare with the previous release before merging.",
+            "patchDiff": ""
+          },
+          "checkCoverage": "full",
+          "couldNotCheck": [],
+          "checksRun": [
+            "Advisories",
+            "Release comparison"
+          ],
+          "investigation": {
+            "innocentExplanation": "A planned publisher migration could explain the identity change. Confirm it with the maintainers.",
+            "evidenceFor": [
+              {
+                "text": "SAMPLE issue raises a concern. It is unverified.",
+                "url": "https://example.invalid/sample/issues/1"
+              }
+            ],
+            "evidenceAgainst": [
+              {
+                "text": "SAMPLE release matches the version. This does not verify its contents.",
+                "url": "https://example.invalid/sample/releases/2.0.0"
+              }
+            ],
+            "notFound": [
+              "Model unavailable. Explanation uses signal rules."
+            ]
+          }
+        },
+        {
+          "name": "sample-threshold",
+          "ecosystem": "npm",
+          "currentVersion": "2.0.0",
+          "declaredRange": "2.0.0",
+          "versionSource": "lock",
+          "verdict": "ORANGE_SUSPICIOUS_RELEASE",
+          "takeoverRiskScore": 40,
+          "vulnerabilities": [],
+          "behavioralSignals": [
+            {
+              "signalId": "LOST_TRUSTED_PUBLISHING",
+              "weight": 40,
+              "evidence": "SAMPLE evidence for this signal.",
+              "sourceUrl": "https://example.invalid/sample/release",
+              "before": "Trusted publisher",
+              "after": "Personal token"
+            }
+          ],
+          "repoMetadata": {
+            "repoUrl": null,
+            "lastReleaseDate": null,
+            "dormancyGapDays": null,
+            "latestAuthor": null,
+            "isArchived": null,
+            "maintainerCount": null
+          },
+          "remediation": {
+            "action": "AUDIT_BEFORE_MERGE",
+            "recommendedVersion": null,
+            "rationale": "Resolve missing evidence before choosing a version.",
+            "patchDiff": ""
+          },
+          "checkCoverage": "limited",
+          "couldNotCheck": [
+            "NO_MATCHING_SOURCE: source tags could not be checked completely"
+          ],
+          "checksRun": [
+            "Advisories",
+            "Release comparison"
+          ]
+        },
+        {
+          "name": "sample-two-versions",
+          "ecosystem": "npm",
+          "currentVersion": "2.0.0",
+          "declaredRange": "2.0.0",
+          "versionSource": "lock",
+          "verdict": "GREEN_NO_SIGNALS",
+          "takeoverRiskScore": 25,
+          "vulnerabilities": [],
+          "behavioralSignals": [
+            {
+              "signalId": "PUBLISHER_CHANGED",
+              "weight": 25,
+              "evidence": "SAMPLE evidence for this signal.",
+              "sourceUrl": "https://example.invalid/sample/release",
+              "before": "sample-old <old@example.invalid>",
+              "after": "sample-new <new@example.invalid>"
+            }
+          ],
+          "repoMetadata": {
+            "repoUrl": null,
+            "lastReleaseDate": null,
+            "dormancyGapDays": null,
+            "latestAuthor": null,
+            "isArchived": null,
+            "maintainerCount": null
+          },
+          "remediation": {
+            "action": "NO_ACTION",
+            "recommendedVersion": null,
+            "rationale": "No action in this synthetic example.",
+            "patchDiff": ""
+          },
+          "checkCoverage": "full",
+          "couldNotCheck": [],
+          "checksRun": [
+            "Advisories",
+            "Release comparison"
+          ]
+        },
+        {
+          "name": "sample-two-versions",
+          "ecosystem": "npm",
+          "currentVersion": "1.0.0",
+          "declaredRange": "1.0.0",
+          "versionSource": "lock",
+          "verdict": "GREEN_NO_SIGNALS",
+          "takeoverRiskScore": 0,
+          "vulnerabilities": [],
+          "behavioralSignals": [],
+          "repoMetadata": {
+            "repoUrl": null,
+            "lastReleaseDate": null,
+            "dormancyGapDays": null,
+            "latestAuthor": null,
+            "isArchived": null,
+            "maintainerCount": null
+          },
+          "remediation": {
+            "action": "NO_ACTION",
+            "recommendedVersion": null,
+            "rationale": "No action in this synthetic example.",
+            "patchDiff": ""
+          },
+          "checkCoverage": "full",
+          "couldNotCheck": [],
+          "checksRun": [
+            "Advisories",
+            "Release comparison"
+          ]
+        },
+        {
+          "name": "sample-python",
+          "ecosystem": "PyPI",
+          "currentVersion": "2.0.0",
+          "declaredRange": "2.0.0",
+          "versionSource": "exact",
+          "verdict": "GREEN_NO_SIGNALS",
+          "takeoverRiskScore": 0,
+          "vulnerabilities": [],
+          "behavioralSignals": [],
+          "repoMetadata": {
+            "repoUrl": null,
+            "lastReleaseDate": null,
+            "dormancyGapDays": null,
+            "latestAuthor": null,
+            "isArchived": null,
+            "maintainerCount": null
+          },
+          "remediation": {
+            "action": "NO_ACTION",
+            "recommendedVersion": null,
+            "rationale": "No action in this synthetic example.",
+            "patchDiff": ""
+          },
+          "checkCoverage": "limited",
+          "couldNotCheck": [
+            "PyPI does not show who uploaded a release, its source commit or its install scripts"
+          ],
+          "checksRun": [
+            "Advisories",
+            "Release comparison"
+          ]
+        },
+        {
+          "name": "sample-partial",
+          "ecosystem": "npm",
+          "currentVersion": "2.0.0",
+          "declaredRange": "2.0.0",
+          "versionSource": "lock",
+          "verdict": "GREY_INCOMPLETE",
+          "takeoverRiskScore": 20,
+          "vulnerabilities": [],
+          "behavioralSignals": [
+            {
+              "signalId": "NO_MATCHING_SOURCE",
+              "weight": 20,
+              "evidence": "SAMPLE evidence for this signal.",
+              "sourceUrl": "https://example.invalid/sample/release",
+              "before": "Source tag v1.9.0",
+              "after": "No matching source"
+            }
+          ],
+          "repoMetadata": {
+            "repoUrl": null,
+            "lastReleaseDate": null,
+            "dormancyGapDays": null,
+            "latestAuthor": null,
+            "isArchived": null,
+            "maintainerCount": null
+          },
+          "remediation": {
+            "action": "AUDIT_BEFORE_MERGE",
+            "recommendedVersion": null,
+            "rationale": "Resolve missing evidence before choosing a version.",
+            "patchDiff": ""
+          },
+          "checkCoverage": "limited",
+          "couldNotCheck": [
+            "NEW_INSTALL_SCRIPT: install scripts of a new dependency are unknown"
+          ],
+          "checksRun": [
+            "Advisories",
+            "Release comparison"
+          ]
+        },
+        {
+          "name": "sample-long-name-long-name-long-name-long-name-long-name-long-name-long-name-long-name-long-name-long-name-long-name-long-name-long-name-long-name-long-name-long-name-long-name-long-name-long-name-long-name-long-na",
+          "ecosystem": "npm",
+          "currentVersion": "2.0.0",
+          "declaredRange": "2.0.0",
+          "versionSource": "lock",
+          "verdict": "GREY_INCOMPLETE",
+          "takeoverRiskScore": 0,
+          "vulnerabilities": [],
+          "behavioralSignals": [],
+          "repoMetadata": {
+            "repoUrl": null,
+            "lastReleaseDate": null,
+            "dormancyGapDays": null,
+            "latestAuthor": null,
+            "isArchived": null,
+            "maintainerCount": null
+          },
+          "remediation": {
+            "action": "AUDIT_BEFORE_MERGE",
+            "recommendedVersion": null,
+            "rationale": "Resolve missing evidence before choosing a version.",
+            "patchDiff": ""
+          },
+          "checkCoverage": "failed",
+          "couldNotCheck": [
+            "Registry record could not be read (timeout)",
+            "Advisory lookup unavailable (budget)",
+            "Metadata exceeds 4 MiB"
+          ],
+          "checksRun": []
+        },
+        {
+          "name": "sample-range-only",
+          "ecosystem": "npm",
+          "currentVersion": null,
+          "declaredRange": "^3.0.0",
+          "versionSource": "range",
+          "verdict": "GREY_INCOMPLETE",
+          "takeoverRiskScore": 0,
+          "vulnerabilities": [],
+          "behavioralSignals": [],
+          "repoMetadata": {
+            "repoUrl": null,
+            "lastReleaseDate": null,
+            "dormancyGapDays": null,
+            "latestAuthor": null,
+            "isArchived": null,
+            "maintainerCount": null
+          },
+          "remediation": {
+            "action": "AUDIT_BEFORE_MERGE",
+            "recommendedVersion": null,
+            "rationale": "Resolve missing evidence before choosing a version.",
+            "patchDiff": ""
+          },
+          "checkCoverage": "limited",
+          "couldNotCheck": [
+            "Exact version unknown"
+          ],
+          "checksRun": []
+        }
+      ],
+      "combinedPatchDiff": "--- a/package.json\n+++ b/package.json\n@@ -1,1 +1,1 @@\n-    \"sample-known\": \"2.0.0\"\n+    \"sample-known\": \"2.0.1\"\n",
+      "isReplay": false,
+      "replayCutoff": null,
+      "incompleteReasons": [
+        "unsupported entries: 2",
+        "Entries without deep review: 34",
+        "Missing essential checks: 3"
+      ]
+    }
+  },
+  {
+    "type": "trace_ready",
+    "payload": {
+      "schemaVersion": "1.2",
+      "project": "PhantomSBOM",
+      "mcpServerUrl": "https://agentic.tryproduck.com/mcp",
+      "scanId": "00000000-0000-4000-8000-000000000010",
+      "timestamp": "2026-04-01T00:00:00Z",
+      "summaryMetrics": {
+        "toolsExposed": [
+          "search",
+          "execute"
+        ],
+        "servicesDiscovered": [],
+        "searchCalls": 0,
+        "executeCalls": 0,
+        "quirksHealed": 0,
+        "tokensSavedEstimate": null,
+        "totalDurationMs": 0
+      },
+      "events": [
+        {
+          "type": "phase_update",
+          "payload": {
+            "stage": 0,
+            "label": "SAMPLE",
+            "status": "running",
+            "detail": "Reading synthetic metadata",
+            "timestamp": "2026-04-01T00:00:00Z"
+          }
+        },
+        {
+          "type": "phase_update",
+          "payload": {
+            "stage": 5,
+            "label": "SAMPLE",
+            "status": "completed",
+            "detail": "Sample complete",
+            "timestamp": "2026-04-01T00:00:00Z"
+          }
+        }
+      ]
+    }
+  }
+]

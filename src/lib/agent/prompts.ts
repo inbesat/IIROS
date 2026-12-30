@@ -1,0 +1,115 @@
+import "server-only";
+import { readText } from "../mcp/io.ts";
+import type { createContext } from "../mcp/context.ts";
+import type { Investigation, PackageFinding } from "../schemas/scan.ts";
+
+let day = "";
+let calls = 0;
+
+// The model only ranks applicable hypotheses. No upload, URL, package name,
+// provider prose or secret enters the prompt. No generated text reaches the UI.
+export async function explain(p: PackageFinding, result: Investigation,
+  scope: ReturnType<typeof createContext>) {
+  const signals = p.behavioralSignals.map(s => s.signalId);
+  const choices = new Map<string, string>();
+  if (signals.some(id => id === "LOST_TRUSTED_PUBLISHING" || id === "PUBLISHER_CHANGED"))
+    choices.set("publisher", "A planned publisher migration could explain the identity change. Confirm it with the maintainers.");
+  if (signals.includes("NEW_INSTALL_SCRIPT") || signals.includes("NEW_YOUNG_DEPENDENCY"))
+    choices.set("build", "A build change could introduce a new dependency or installation hook. Review the release diff.");
+  if (signals.includes("PATCH_BURST") || signals.includes("DORMANT_AWAKENING"))
+    choices.set("timing", "A maintenance release could explain the timing. Check the release history.");
+  if (signals.includes("NO_MATCHING_SOURCE"))
+    choices.set("source", "Source tags can lag behind publication. Verify the build against a source commit.");
+  if (!choices.size) return;
+  result.innocentExplanation = choices.values().next().value ?? null;
+  const key = process.env.OPENAI_API_KEY?.trim();
+  const model = process.env.MODEL_ID?.trim();
+  if (!key || !model) {
+    result.notFound.push("Model unavailable. Explanation uses signal rules.");
+    return;
+  }
+  const today = new Date().toISOString().slice(0, 10);
+  if (day !== today) { day = today; calls = 0; }
+  if (calls >= 25 || !scope.reserveExplanation()) {
+    result.notFound.push("Model budget exhausted. Explanation uses signal rules.");
+    return;
+  }
+  calls++;
+  const signal = AbortSignal.any([scope.ctx.signal, AbortSignal.timeout(5000)]);
+  const started = performance.now();
+  let answered = false;
+  try {
+    const response = await fetch("https://api.openai.com/v1/chat/completions", {
+      method: "POST", redirect: "error", cache: "no-store", signal,
+      headers: { "Content-Type": "application/json", Authorization: "Bearer " + key },
+      body: JSON.stringify({ model, store: false, max_completion_tokens: 96, messages: [
+        { role: "system", content: "Choose one plausible benign hypothesis for review. Return only its exact key." },
+        { role: "user", content: JSON.stringify({ signals, options: Object.fromEntries(choices),
+          matchingRelease: result.evidenceAgainst.length > 0, reportedConcern: result.evidenceFor.length > 0 }) },
+      ] }),
+    });
+    if (!response.ok) { await response.body?.cancel(); throw Error(); }
+    const data = JSON.parse(await readText(response, 16384, signal));
+    answered = true;
+    const selected = choices.get(data.choices[0].message.content.trim());
+    if (!selected) throw Error();
+    result.innocentExplanation = selected;
+  } catch {
+    scope.ctx.signal.throwIfAborted();
+    result.notFound.push("Model explanation unavailable. Explanation uses signal rules.");
+  } finally {
+    if (!scope.ctx.signal.aborted) scope.recordExplanation(started, answered);
+  }
+}
+
+// Retrieved text is data. Only accept original links for the requested repository
+// and resource type. A list missing a particular version proves nothing.
+function link(value: unknown, base: string, type: "issues" | "releases") {
+  if (typeof value !== "string" || !value.startsWith(base + "/")) return null;
+  const path = value.slice(base.length);
+  if (type === "issues" ? !/^\/issues\/\d+$/.test(path) :
+      !/^\/releases\/tag\/[\w.+-]+$/.test(path)) return null;
+  return new URL(value).href === value ? value : null;
+}
+
+export async function investigate(p: PackageFinding, scope: ReturnType<typeof createContext>,
+  allowance = { remaining: 8 }): Promise<Investigation> {
+  const result: Investigation = { innocentExplanation: null, evidenceFor: [], evidenceAgainst: [], notFound: [] };
+  const base = p.repoMetadata.repoUrl;
+  const match = base?.match(/^https:\/\/github\.com\/([\w.-]+)\/([\w.-]+)$/);
+  if (!match || !base || !p.currentVersion) {
+    result.notFound.push("No verified repository and exact version for this review.");
+    await scope.bounded(allowance, () => explain(p, result, scope));
+    return result;
+  }
+  const [, owner, repo] = match;
+  const version = p.currentVersion;
+  return scope.bounded(allowance, async () => {
+    for (const goal of ["releases", "issues"] as const) {
+      const response = await scope.ctx.callDiscovered({ goal, owner, repo });
+      if (!response.ok || !Array.isArray(response.data)) {
+        result.notFound.push("GitHub " + goal + " unavailable" + (response.ok ? "." : " (" + response.reason + ")."));
+        continue;
+      }
+      let found = false;
+      for (const row of response.data.slice(0, 10)) {
+        const url = link(row?.html_url, base, goal);
+        if (!url) continue;
+        if (goal === "releases" && [version, "v" + version].includes(row.tag_name) &&
+            url.endsWith("/" + row.tag_name)) {
+          result.evidenceAgainst.push({ text: "A published release matches the version. This does not verify its contents.", url });
+          found = true;
+        }
+        if (goal === "issues" && typeof row.title === "string" && row.title.split(/[^\w.+-]+/).some(
+          (word: string) => word === version || word === "v" + version) &&
+          /malware|compromise|supply.chain|unauthori[sz]ed/i.test(row.title)) {
+          result.evidenceFor.push({ text: "A public issue raises a security concern about this version. It is unverified.", url });
+          found = true;
+        }
+      }
+      if (!found) result.notFound.push("No matching evidence in the returned " + goal + " page.");
+    }
+    await explain(p, result, scope);
+    return result;
+  });
+}
