@@ -40,7 +40,7 @@ In this data, `null` means unknown, with one exception: a `null` gitHead togethe
 ## Other presets
 
 - `preset-vulnerable-stack` returns a `package.json` with lodash 4.17.20, minimist 1.2.5, node-fetch 2.6.0 and qs 6.5.2. OSV listed advisories for all four on 2026-12-31. The Python half is missing, because a preset can hold only one manifest.
-- `preset-live-repo` throws an error, because the `Preset` type has no GitHub form. Until P1 changes it, scan `LIVE_REPO_URL` as a `github_url` request. It points to jsdom/jsdom, whose lockfile listed 218 entries on 2026-12-31.
+- `preset-live-repo` returns a `github_url` request for jsdom/jsdom, whose lockfile listed 218 entries on 2026-12-31.
 
 ## Fake reads for tests
 

@@ -5,7 +5,7 @@ import test from "node:test";
 import { axiosReplay } from "../../../fixtures/axios-replay.ts";
 import type { Release, ReplayCase } from "../schemas/ports.ts";
 import { RepoMetadata, ScanRequest } from "../schemas/scan.ts";
-import { LIVE_REPO_URL, loadPreset } from "./presets.ts";
+import { loadPreset } from "./presets.ts";
 import { isSuspicious, scoreRelease } from "./scoring.ts";
 
 function replayCases(): ReplayCase[] {
@@ -137,7 +137,7 @@ test("the old stack is a valid request with exact versions only", () => {
   assert.ok(versions.length >= 3);
   for (const v of versions) assert.match(v as string, /^\d+\.\d+\.\d+$/);
 });
-test("the live repository is a valid scan request, but loadPreset refuses to disguise it", () => {
-  ScanRequest.parse({ inputType: "github_url", githubUrl: LIVE_REPO_URL });
-  assert.throws(() => loadPreset("preset-live-repo"), /LIVE_REPO_URL/);
+test("the live repository is a valid GitHub scan request", () => {
+  const preset = loadPreset("preset-live-repo");
+  assert.deepEqual(ScanRequest.parse(preset), { inputType: "github_url", githubUrl: "https://github.com/jsdom/jsdom" });
 });

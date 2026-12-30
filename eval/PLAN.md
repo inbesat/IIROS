@@ -181,7 +181,7 @@ No shared file was changed. These need an answer, in order of urgency.
    ```
 
 2. **Which checks are essential?** DESIGN.md says a missing essential check means incomplete, but does not list them. Proposal: the exact version, the advisory lookup (except in replay), and the inputs for LOST_TRUSTED_PUBLISHING, NEW_YOUNG_DEPENDENCY and NEW_INSTALL_SCRIPT. A gap in any other check gives limited coverage but keeps the verdict. P1 assigns verdicts, so this must be agreed.
-3. **`preset-live-repo` cannot be expressed.** `Preset` allows a manifest or a replay, but not a GitHub URL. Proposed change to `ports.ts`:
+3. **`preset-live-repo` cannot be expressed.** Resolved: P1 added the GitHub form in `cb8ab1a`, and `loadPreset` now returns a `github_url` request. The original request was: `Preset` allows a manifest or a replay, but not a GitHub URL. Proposed change to `ports.ts`:
 
    ```diff
    -export type Preset = Extract<ScanRequest, { inputType: "manifest_text" }> |
@@ -209,3 +209,4 @@ No shared file was changed. These need an answer, in order of urgency.
 - 2026-12-31, Phase 2, before any real release was scored: DORMANT_AWAKENING measures from the most recently published baseline release, not the highest version. Otherwise a recent patch to an older minor line would be ignored. Every other "previous version" comparison still uses the highest version.
 - 2026-12-31, Phase 3: a closer reading of S2 and S3 settled some Case B fields. S3 shows its full dependency list and no install script change, and S2 says the 0.x line still used a long-lived token. Its email, provenance, gitHead and tag stay unknown. Both cases gave the signals predicted in section 3. No rule or weight changed.
 - 2026-12-31, Phase 4: items 1 and 3 of section 7 are answered on `main` (`cb8ab1a`). This branch has not merged them yet. A trial of the readers on public records gave lodash 4.17.20 a score of 25 for PUBLISHER_CHANGED. lodash is a Phase 5 comparison package, but this older version is not the one the version rule selects. No rule or weight changed.
+- 2026-12-31, after Phase 4: `main` is merged into this branch, and `loadPreset("preset-live-repo")` returns the jsdom/jsdom URL instead of an error. No rule or weight changed.

@@ -22,7 +22,6 @@ export function loadPreset(id: PresetId): Preset {
       return { inputType: "manifest_text", manifestFilename: "package.json",
         manifestContent: JSON.stringify(OLD_STACK, null, 2) };
     case "preset-live-repo":
-      // Preset has no GitHub form yet, so the caller must scan the URL itself.
-      throw new Error("preset-live-repo is a GitHub scan. Use LIVE_REPO_URL.");
+      return { inputType: "github_url", githubUrl: LIVE_REPO_URL };
   }
 }
