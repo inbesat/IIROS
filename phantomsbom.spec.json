@@ -1,0 +1,374 @@
+{
+  "spec_version": "1.2-team",
+  "project": "PhantomSBOM",
+  "scope": "Read-only defensive review of authorized dependency manifests. Release anomalies are clues, never proof of takeover.",
+  "stack": "Node 22+, Next.js App Router, TypeScript, Tailwind, Zod, server-side Produck MCP and one runtime LLM. Verify installed SDK types.",
+  "mcp": "https://agentic.tryproduck.com/mcp",
+  "presets": [
+    {
+      "id": "preset-axios-replay",
+      "label": "Replay: axios, 31 March 2026",
+      "description": "Reconstructed metadata, labelled as a replay. The advisory check is switched off, to show what a scanner would have seen that night. The bad versions were removed from npm, so this cannot be live."
+    },
+    {
+      "id": "preset-vulnerable-stack",
+      "label": "Old npm + Python stack",
+      "description": "Real old versions with published advisories. Read only. Nobody should install it."
+    },
+    {
+      "id": "preset-live-repo",
+      "label": "Live public repo",
+      "description": "A real, active repository scanned live"
+    }
+  ],
+  "multi_stage_agent_pipeline": {
+    "stages": [
+      {
+        "stage": 0,
+        "name": "Manifest Extraction & Canonicalization (Local Pre-flight)",
+        "runs_where": "Backend TypeScript before LLM loop (fast, zero tokens wasted)",
+        "actions": [
+          "Fetch or parse manifest file(s).",
+          "Extract normalized dependency list with canonical OSV ecosystem names.",
+          "Emit SSE event 'phase_update' with total dependency count and detected ecosystems."
+        ]
+      },
+      {
+        "stage": 1,
+        "name": "Service Discovery via Produck",
+        "tool": "search({ code })",
+        "actions": [
+          "Search by goal, not by service name: \"known vulnerabilities for a package version\", \"releases and tags of a repository\", \"recent developer discussion about a package\".",
+          "Keep the chosen route IDs for this scan. Show the search and the choice in the trace.",
+          "If discovery finds nothing suitable, say so. Do not fall back silently."
+        ]
+      },
+      {
+        "stage": 2,
+        "name": "Known Advisories",
+        "tool": "execute({ code })",
+        "actions": [
+          "Use available advisory lookups for exact versions via discovered read routes. Verify schema and access first.",
+          "If it returns IDs without details, get severity and fixed versions from GitHub global advisories through Produck. Query reviewed and malware types separately, because reviewed is the default.",
+          "Merge records that share a CVE or GHSA alias.",
+          "Follow OSV page tokens when present.",
+          "Return only compact fields."
+        ]
+      },
+      {
+        "stage": 3,
+        "name": "Release Forensics",
+        "tool": "Direct npm and PyPI reads, plus GitHub through Produck",
+        "target_selection": "Direct first, 15 by default, at most 40, then transitive if room. Count omitted rows.",
+        "actions": [
+          "Take the exact version in use and up to 10 earlier versions on the same major line as the baseline.",
+          "From npm read _npmUser, trustedPublisher, dist.attestations, gitHead, dependencies, install scripts and publish time.",
+          "Through Produck, check GitHub for a matching tag or release.",
+          "Score with plain code. The LLM never sets or changes a score.",
+          "PyPI does not show the uploader in its JSON, so mark PyPI results \"limited checks\"."
+        ],
+        "takeover_heuristics_rubric": [
+          {
+            "signal_id": "LOST_TRUSTED_PUBLISHING",
+            "weight": 40,
+            "condition": "At least 2 baseline versions were published by a trusted publisher or with provenance, and this one was not",
+            "note": "Moving from a person to a trusted publisher is an improvement and never scores"
+          },
+          {
+            "signal_id": "NEW_YOUNG_DEPENDENCY",
+            "weight": 30,
+            "condition": "Adds a dependency missing from the previous version, whose own package was first published less than 7 days before this release"
+          },
+          {
+            "signal_id": "PUBLISHER_CHANGED",
+            "weight": 25,
+            "condition": "The publisher name or email does not appear in the baseline, and it is not a trusted publisher"
+          },
+          {
+            "signal_id": "NEW_INSTALL_SCRIPT",
+            "weight": 25,
+            "condition": "A preinstall, install or postinstall script appears in this version, or in its newly added dependency, but not in the previous version"
+          },
+          {
+            "signal_id": "NO_MATCHING_SOURCE",
+            "weight": 20,
+            "condition": "At least 2 baseline versions have a gitHead or a matching GitHub tag, and this one has neither"
+          },
+          {
+            "signal_id": "DORMANT_AWAKENING",
+            "weight": 15,
+            "condition": "More than 365 days between the previous release and this one"
+          },
+          {
+            "signal_id": "PATCH_BURST",
+            "weight": 10,
+            "condition": "3 or more releases within 24 hours when the baseline never did that"
+          }
+        ],
+        "verdict_thresholds": {
+          "RED_KNOWN_ADVISORY": "A published advisory or malware record covers this version",
+          "ORANGE_SUSPICIOUS_RELEASE": "No advisory, and score >= 40",
+          "GREEN_NO_SIGNALS": "Legacy token for completed below-threshold checks. At zero show No signals found. At 1-39 show Below alert threshold.",
+          "GREY_INCOMPLETE": "The checks that matter could not run"
+        },
+        "score_rule": "Add the weights and cap at 100. A missing field scores 0 and is listed as \"could not check\".",
+        "context_only": [
+          "Single maintainer",
+          "Repository archived",
+          "Repository moved"
+        ]
+      },
+      {
+        "stage": 4,
+        "name": "Agent Investigation of Flagged Releases",
+        "tool": "search({ code }) and execute({ code })",
+        "actions": [
+          "Investigate up to five orange releases or a manually selected dependency within the same budget. Replay is offline.",
+          "The agent searches Produck by goal and picks its own services, such as GitHub issues and commits, Hacker News or web search.",
+          "At most 8 tool calls per release.",
+          "It returns evidence for, evidence against, and what it could not find, each with a link that really came from a tool result.",
+          "It may explain a verdict. It may not change one."
+        ]
+      },
+      {
+        "stage": 5,
+        "name": "Remediation Diff Synthesis, Report Finalization & Team Alert",
+        "actions": [
+          "Build report and trace per CONTRACTS.md. Only show candidate fixes backed by evidence, never auto-apply.",
+          "Discord preview and explicit approval are separate from the agent."
+        ]
+      }
+    ]
+  },
+  "data_contracts_and_schemas": {
+    "ScanRequest": {
+      "inputType": "github_url | manifest_text | preset",
+      "githubUrl": "string (optional)",
+      "manifestFilename": "package.json | package-lock.json | requirements.txt (optional)",
+      "manifestContent": "string (optional)",
+      "presetId": "preset-axios-replay | preset-vulnerable-stack | preset-live-repo (optional)",
+      "options": {
+        "maxForensicPackages": "integer default 15 max 40",
+        "maxInvestigations": "integer default 5 max 5"
+      }
+    },
+    "SSEStreamEvent": {
+      "event_types": [
+        {
+          "type": "phase_update",
+          "payload": {
+            "stage": "number (0-5)",
+            "label": "string",
+            "status": "running | completed | warning",
+            "detail": "string",
+            "timestamp": "ISO-8601"
+          }
+        },
+        {
+          "type": "mcp_search",
+          "payload": {
+            "id": "string",
+            "code": "optional sanitized template label only",
+            "discoveredServices": "string[]",
+            "routesFound": "number",
+            "quirksSurfaced": "string[]",
+            "durationMs": "number",
+            "goal": "string",
+            "selectedService": "string | null",
+            "status": "success | failed"
+          }
+        },
+        {
+          "type": "mcp_execute",
+          "payload": {
+            "id": "string",
+            "purpose": "string",
+            "servicesCalled": "string[]",
+            "code": "optional sanitized template label only",
+            "rawPayloadBytes": "number | null",
+            "compactPayloadBytes": "number | null",
+            "estimatedTokensSaved": "number | null",
+            "status": "success | error_retried | failed",
+            "durationMs": "number",
+            "via": "produck"
+          }
+        },
+        {
+          "type": "direct_call",
+          "payload": {
+            "id": "string",
+            "service": "npm registry | PyPI | raw.githubusercontent.com | other",
+            "purpose": "string",
+            "status": "success | failed",
+            "durationMs": "number",
+            "via": "direct"
+          }
+        },
+        {
+          "type": "quirk_healed",
+          "payload": {
+            "id": "string",
+            "provider": "string",
+            "httpStatus": "number (e.g. 400 or 403)",
+            "originalError": "string",
+            "appliedFix": "string",
+            "retrySucceeded": "boolean",
+            "timestamp": "ISO-8601"
+          }
+        },
+        {
+          "type": "package_flagged",
+          "payload": {
+            "packageName": "string",
+            "ecosystem": "string",
+            "verdict": "RED_KNOWN_ADVISORY | ORANGE_SUSPICIOUS_RELEASE | GREEN_NO_SIGNALS | GREY_INCOMPLETE",
+            "headline": "string",
+            "version": "string | null"
+          }
+        },
+        {
+          "type": "final_report",
+          "payload": "DependencyRiskReport"
+        },
+        {
+          "type": "trace_ready",
+          "payload": "ProduckTraceExport"
+        },
+        {
+          "type": "error",
+          "payload": {
+            "message": "string",
+            "recoverable": "boolean"
+          }
+        }
+      ]
+    },
+    "DependencyRiskReport": {
+      "scanId": "string (UUID)",
+      "scannedAt": "ISO-8601",
+      "target": {
+        "label": "string",
+        "sourceType": "github_url | manifest_text | preset",
+        "ecosystems": "string[]",
+        "totalDependenciesScanned": "number",
+        "deepInspectedCount": "number",
+        "notChecked": "number"
+      },
+      "summary": {
+        "knownAdvisoryPackages": "number",
+        "suspiciousReleases": "number",
+        "noSignalPackages": "number",
+        "incompletePackages": "number",
+        "brief": "string (2-3 sentences)"
+      },
+      "produckTelemetry": {
+        "mcpToolsLoaded": 2,
+        "servicesDynamicallyUsed": "string[] (Produck only)",
+        "totalSearchCalls": "number",
+        "totalExecuteCalls": "number",
+        "quirksSelfHealedCount": "number",
+        "estimatedTokensSavedInSandbox": "number | null",
+        "directServicesUsed": "string[]"
+      },
+      "packages": [
+        {
+          "name": "string",
+          "ecosystem": "npm | PyPI",
+          "currentVersion": "string | null",
+          "verdict": "RED_KNOWN_ADVISORY | ORANGE_SUSPICIOUS_RELEASE | GREEN_NO_SIGNALS | GREY_INCOMPLETE",
+          "takeoverRiskScore": "number (0-100, set by code)",
+          "vulnerabilities": [
+            {
+              "id": "string (OSV/GHSA/CVE)",
+              "aliases": "string[]",
+              "severity": "CRITICAL | HIGH | MEDIUM | LOW | UNKNOWN",
+              "summary": "string",
+              "fixedVersion": "string | null",
+              "referenceUrl": "string"
+            }
+          ],
+          "behavioralSignals": [
+            {
+              "signalId": "LOST_TRUSTED_PUBLISHING | NEW_YOUNG_DEPENDENCY | PUBLISHER_CHANGED | NEW_INSTALL_SCRIPT | NO_MATCHING_SOURCE | DORMANT_AWAKENING | PATCH_BURST",
+              "weight": "number",
+              "evidence": "string",
+              "sourceUrl": "string | null",
+              "before": "string",
+              "after": "string"
+            }
+          ],
+          "repoMetadata": {
+            "repoUrl": "string | null",
+            "lastReleaseDate": "string | null",
+            "dormancyGapDays": "number | null",
+            "latestAuthor": "string | null",
+            "isArchived": "boolean | null",
+            "maintainerCount": "number | null"
+          },
+          "remediation": {
+            "action": "UPGRADE | REVIEW_PREVIOUS | AUDIT_BEFORE_MERGE | NO_ACTION",
+            "recommendedVersion": "string | null",
+            "rationale": "string",
+            "patchDiff": "string (unified diff snippet)"
+          },
+          "checkCoverage": "full | limited | failed",
+          "couldNotCheck": "string[]",
+          "investigation": {
+            "innocentExplanation": "string | null",
+            "evidenceFor": [
+              {
+                "text": "string",
+                "url": "string"
+              }
+            ],
+            "evidenceAgainst": [
+              {
+                "text": "string",
+                "url": "string"
+              }
+            ],
+            "notFound": "string[]"
+          },
+          "declaredRange": "string | null",
+          "versionSource": "lock | exact | range | replay",
+          "checksRun": "string[]"
+        }
+      ],
+      "combinedPatchDiff": "string (full copy-pasteable manifest diff)",
+      "isReplay": "boolean (true for reconstructed data, always shown in the UI)",
+      "replayCutoff": "ISO-8601 | null",
+      "incompleteReasons": "string[]"
+    },
+    "ProduckTraceExport": {
+      "schemaVersion": "1.2",
+      "project": "PhantomSBOM",
+      "mcpServerUrl": "https://agentic.tryproduck.com/mcp",
+      "scanId": "string",
+      "timestamp": "ISO-8601",
+      "summaryMetrics": {
+        "toolsExposed": [
+          "search",
+          "execute"
+        ],
+        "servicesDiscovered": "string[]",
+        "searchCalls": "number",
+        "executeCalls": "number",
+        "quirksHealed": "number",
+        "tokensSavedEstimate": "number | null",
+        "totalDurationMs": "number"
+      },
+      "events": "Sanitized phase_update, mcp_search, mcp_execute, direct_call, quirk_healed records in order"
+    }
+  },
+  "sources_for_axios_fixture": [
+    "https://github.com/axios/axios/issues/10636",
+    "https://securitylabs.datadoghq.com/articles/axios-npm-supply-chain-compromise/",
+    "https://www.stepsecurity.io/blog/axios-compromised-on-npm-malicious-versions-drop-remote-access-trojan"
+  ],
+  "safety": [
+    "Read metadata only. Never download, unpack, install or run a scanned package.",
+    "Never run npm install on a preset or fixture.",
+    "Store no malicious code in the repo.",
+    "Limit public scans per IP and cap LLM spending per day."
+  ]
+}
