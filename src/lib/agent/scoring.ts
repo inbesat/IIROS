@@ -1,3 +1,4 @@
+import { selectBaseline, time } from "../registry/versions.ts";
 import type { Release, ReleaseEvidence, ScoreResult } from "../schemas/ports.ts";
 import type { Signal } from "../schemas/scan.ts";
 
@@ -9,53 +10,11 @@ type History = { release: Release; baseline: Release[] };
 
 const HOUR = 3600000;
 const DAY = 24 * HOUR;
-const BASELINE_LIMIT = 10;
 const ALERT_THRESHOLD = 40;
 const INSTALL_HOOKS = ["preinstall", "install", "postinstall"];
 
 export function isSuspicious(score: number): boolean {
   return score >= ALERT_THRESHOLD;
-}
-
-type Version = { parts: number[]; post: number; stable: boolean };
-
-function parseVersion(text: string): Version | null {
-  const match = /^(\d+(?:\.\d+)*)(?:\.post(\d+))?([^+]*)(?:\+.*)?$/.exec(text);
-  if (!match) return null;
-  return { parts: match[1].split(".").map(Number), post: match[2] ? Number(match[2]) : -1, stable: !match[3] };
-}
-
-function compareVersions(a: Version, b: Version): number {
-  for (let i = 0; i < Math.max(a.parts.length, b.parts.length); i++) {
-    const difference = (a.parts[i] ?? 0) - (b.parts[i] ?? 0);
-    if (difference) return difference;
-  }
-  return a.post - b.post;
-}
-
-function time(date: string | null | undefined): number | null {
-  const value = Date.parse(date ?? "");
-  return Number.isNaN(value) ? null : value;
-}
-
-/** The nearest earlier stable releases on the same major line, newest version first. */
-function selectBaseline(release: Release, candidates: Release[]): Release[] {
-  const current = parseVersion(release.version);
-  if (!current) return [];
-  const published = time(release.publishedAt);
-  const seen = new Set<string>();
-  return candidates
-    .flatMap(candidate => {
-      const version = parseVersion(candidate.version);
-      const date = time(candidate.publishedAt);
-      if (!version?.stable || version.parts[0] !== current.parts[0] || compareVersions(version, current) >= 0 ||
-          (date !== null && published !== null && date >= published) || seen.has(candidate.version)) return [];
-      seen.add(candidate.version);
-      return [{ candidate, version }];
-    })
-    .sort((a, b) => compareVersions(b.version, a.version))
-    .slice(0, BASELINE_LIMIT)
-    .map(entry => entry.candidate);
 }
 
 function either(a: boolean | null, b: boolean | null): boolean | null {

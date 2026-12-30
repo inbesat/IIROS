@@ -192,6 +192,10 @@ No shared file was changed. These need an answer, in order of urgency.
 5. **Publisher format.** `Release.publisher` is one string, but the rule compares name and email separately, and Case A depends on it. P2 will use `name <email>` unless P1 prefers two fields. No type change is needed.
 6. **Tags are a weak negative.** The tag lookup returns 10 entries and needs a GitHub connection in Produck. P2 will treat a tag missing from a full page as unknown.
 7. **Scan budget.** A scan allows 80 attempts in 45 seconds, and advisories take one call per dependency. Large lockfiles will run out, and the rest will be reported as not checked.
+8. **One manifest per preset.** The old-stack preset is described as npm and Python, but a preset holds one manifest. It is npm only for now.
+9. **Verdict for axios 0.30.4.** It scores 55 with a missing LOST_TRUSTED_PUBLISHING check. Under item 2 it would be incomplete, not suspicious. The proposal is left as written so that it is not shaped by this result.
+10. **GitHub advisory lookups for Python.** `routes.ts` sends the ecosystem as `pypi`. GitHub's advisory API names it `pip`, so these calls would fail once GitHub is connected.
+11. **Advisory coverage and rollbacks.** `suggestFix` cannot see whether the advisory lookup finished. P1 must change `REVIEW_PREVIOUS` to `AUDIT_BEFORE_MERGE` when coverage is not full, or the shared schema rejects the report.
 
 ## 8. Not verified
 
@@ -203,3 +207,5 @@ No shared file was changed. These need an answer, in order of urgency.
 
 - 2026-12-31: first version.
 - 2026-12-31, Phase 2, before any real release was scored: DORMANT_AWAKENING measures from the most recently published baseline release, not the highest version. Otherwise a recent patch to an older minor line would be ignored. Every other "previous version" comparison still uses the highest version.
+- 2026-12-31, Phase 3: a closer reading of S2 and S3 settled some Case B fields. S3 shows its full dependency list and no install script change, and S2 says the 0.x line still used a long-lived token. Its email, provenance, gitHead and tag stay unknown. Both cases gave the signals predicted in section 3. No rule or weight changed.
+- 2026-12-31, Phase 4: items 1 and 3 of section 7 are answered on `main` (`cb8ab1a`). This branch has not merged them yet. A trial of the readers on public records gave lodash 4.17.20 a score of 25 for PUBLISHER_CHANGED. lodash is a Phase 5 comparison package, but this older version is not the one the version rule selects. No rule or weight changed.
