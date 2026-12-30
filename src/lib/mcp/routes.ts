@@ -47,7 +47,7 @@ export function plan(input: DiscoveryRequest): Plan {
     if (r.filter) return {
       goal: "list global security advisories affecting a package version",
       provider: "github", route: "github:get:/advisories",
-      args: { query: { type: r.filter, ecosystem: ecosystem.toLowerCase(), affects: name + "@" + exact } },
+      args: { query: { type: r.filter, ecosystem: ecosystem === "PyPI" ? "pip" : "npm", affects: name + "@" + exact } },
     };
     return {
       goal: "known vulnerabilities for a package version", provider: "osv", route: "osv:post:/v1/query",
@@ -77,7 +77,8 @@ export function searchTemplate({ goal, provider, route }: Plan) {
     const d = await produck.getRoute(route);
     return {count:matches.length, route:d.routeId, provider:d.providerId,
       method:d.method, path:d.path, auth:d.auth_status || found.auth_status,
-      params:(d.schema.parameters || []).map(p => ({name:p.name, location:p.in, required:!!p.required})),
+      params:(d.schema.parameters || []).map(p => ({name:p.name, location:p.in, required:!!p.required,
+        values:p.schema?.enum})),
       body:Object.keys(d.card?.requestBody?.properties || {})};
   }`;
 }
@@ -85,7 +86,7 @@ export function searchTemplate({ goal, provider, route }: Plan) {
 export const discovery = z.object({
   count: z.int().nonnegative(), route: z.string().optional(), provider: z.string().optional(),
   method: z.string().optional(), path: z.string().optional(), auth: z.string().optional(),
-  params: z.array(z.object({ name: z.string(), location: z.string(), required: z.boolean() })).optional(),
+  params: z.array(z.object({ name: z.string(), location: z.string(), required: z.boolean(), values: z.array(z.string()).optional() })).optional(),
   body: z.array(z.string()).optional(),
 });
 
@@ -99,6 +100,8 @@ export function approved(p: Plan, d: z.infer<typeof discovery>) {
       !d.params?.some(a => a.location === location && a.name === k))) return false;
   }
   for (const a of d.params) {
+    if (a.location === "query" && a.values && Object.hasOwn(args.query, a.name) &&
+        !a.values.includes(String(args.query[a.name]))) return false;
     if (a.required && !((a.location === "query" || a.location === "path") &&
         Object.hasOwn(args[a.location], a.name))) return false;
   }

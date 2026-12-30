@@ -1,19 +1,18 @@
 import "server-only";
+import { scan, UnreadableInput, type Detection } from "./pipeline.ts";
+import type { createReviewStore } from "../../app/api/review.ts";
 import { createContext, type Dependencies } from "../mcp/context.ts";
-import { readText } from "../mcp/io.ts";
+import { containsSecret, readText } from "../mcp/io.ts";
 import { DependencyRiskReport, ScanRequest, SSEStreamEvent } from "../schemas/scan.ts";
 import type { ScanContext } from "../schemas/ports.ts";
 
 export type RunScan = (input: ScanRequest, ctx: ScanContext) => Promise<DependencyRiskReport>;
-type Options = Dependencies & { run?: RunScan; timeoutMs?: number };
+type Options = Dependencies & { run?: RunScan; timeoutMs?: number; detection?: Detection;
+  reviews?: ReturnType<typeof createReviewStore> };
 
 function encode(event: SSEStreamEvent) {
   const data = JSON.stringify(SSEStreamEvent.parse(event));
-  // Do not emit configured secrets even if an adapter accidentally returns one.
-  for (const name of ["PRODUCK_API_KEY", "OPENAI_API_KEY", "ANTHROPIC_API_KEY", "DISCORD_WEBHOOK_URL"]) {
-    const secret = process.env[name]?.trim();
-    if (secret && secret.length >= 8 && data.includes(JSON.stringify(secret).slice(1, -1))) throw Error();
-  }
+  if (containsSecret(data)) throw Error();
   return new TextEncoder().encode("data: " + data + "\n\n");
 }
 
@@ -42,16 +41,21 @@ export function createScanHandler(options: Options = {}) {
     }
 
     const cancel = new AbortController();
-    const deadline = AbortSignal.timeout(options.timeoutMs ?? 45000);
+    const timeoutMs = options.timeoutMs ?? 45000;
+    const deadline = AbortSignal.timeout(timeoutMs);
     const signal = AbortSignal.any([request.signal, cancel.signal, deadline]);
     const offline = input.inputType === "preset" && input.presetId === "preset-axios-replay";
+    const headers = new Headers({ "Content-Type": "text/event-stream; charset=utf-8",
+      "Cache-Control": "no-store, no-transform", "X-Accel-Buffering": "no",
+      "X-PhantomSBOM-Review": "disabled" });
+    const session = offline ? undefined : options.reviews?.begin(request, headers);
     const stream = new ReadableStream<Uint8Array>({
       start(controller) {
         const send = (event: SSEStreamEvent) => {
           signal.throwIfAborted();
           controller.enqueue(encode(event));
         };
-        const scope = createContext(signal, send, offline, options);
+        const scope = createContext(signal, send, offline, { softMs: timeoutMs * 0.75, ...options });
         let finished = false;
         function end(message?: string) {
           if (finished) return;
@@ -68,8 +72,9 @@ export function createScanHandler(options: Options = {}) {
         signal.addEventListener("abort", aborted, { once: true });
         async function run() {
           scope.phase(0, "running", "Validating input");
-          if (!options.run) return end("Detection modules are not connected yet.");
-          const report = DependencyRiskReport.parse(await options.run(input, scope.ctx));
+          if (!options.run && !options.detection) return end("Detection modules are not connected yet.");
+          const report = DependencyRiskReport.parse(options.detection
+            ? await scan(input, scope, options.detection) : await options.run!(input, scope.ctx));
           if (finished) return;
           if (report.isReplay !== offline || report.target.deepInspectedCount > (input.options?.maxForensicPackages ?? 15))
             throw Error();
@@ -90,17 +95,21 @@ export function createScanHandler(options: Options = {}) {
           // Validate both frames before committing either terminal event.
           const final = encode({ type: "final_report", payload: report });
           const ready = encode({ type: "trace_ready", payload: trace });
+          for (const p of report.packages) {
+            if (p.verdict === "RED_KNOWN_ADVISORY" || p.verdict === "ORANGE_SUSPICIOUS_RELEASE")
+              send({ type: "package_flagged", payload: { packageName: p.name, ecosystem: p.ecosystem,
+                version: p.currentVersion, verdict: p.verdict, headline: p.verdict === "RED_KNOWN_ADVISORY"
+                  ? "Matching advisory" : "Release signals warrant review" } });
+          }
           controller.enqueue(final);
           controller.enqueue(ready);
+          if (session) options.reviews?.save(session, report, input.options?.maxInvestigations ?? 5, scope.budget);
           end();
         }
-        void run().catch(() => end("Scan could not be completed."));
+        void run().catch(error => end(error instanceof UnreadableInput ? error.message : "Scan could not be completed."));
       },
       cancel() { cancel.abort(); },
     });
-    return new Response(stream, { headers: {
-      "Content-Type": "text/event-stream; charset=utf-8",
-      "Cache-Control": "no-store, no-transform", "X-Accel-Buffering": "no",
-    } });
+    return new Response(stream, { headers });
   };
 }

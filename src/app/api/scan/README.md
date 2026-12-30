@@ -1,4 +1,4 @@
-# Phase 3 handoff for P3 and P2
+# API guide for P3 and P2
 
 Send a fetch POST to /api/scan with Content-Type application/json. Use the ScanRequest union from src/lib/schemas/scan.ts. For example, send this harmless empty manifest.
 
@@ -6,7 +6,7 @@ Send a fetch POST to /api/scan with Content-Type application/json. Use the ScanR
 {"inputType":"manifest_text","manifestFilename":"package.json","manifestContent":"{}"}
 ```
 
-A malformed or oversized request returns HTTP 400 JSON with a message. A busy server returns 429 JSON. For HTTP 200, consume text/event-stream until EOF. The live route currently emits phase_update followed by a nonrecoverable error because P2 is pending. It cannot load samples or inject a runner through a request. Use samples/index.ts in SAMPLE mode for UI work. The integration tests demonstrate both successful and incomplete transcripts using server-injected adapters.
+A malformed or oversized request returns HTTP 400 JSON with a message. A busy server returns 429 JSON. For HTTP 200, consume text/event-stream until EOF. The live route runs the merged P2 modules. It cannot load samples or inject a runner through a request. Use samples/index.ts in SAMPLE mode for UI work. The integration tests demonstrate both successful and incomplete transcripts using server-injected adapters.
 
 ## Reading the stream
 
@@ -49,10 +49,62 @@ async function scan(input: ScanRequest, signal: AbortSignal, onEvent: (e: SSEStr
 
 A recoverable error leaves the stream open. Successful and partial scans terminate with final_report, trace_ready and EOF. A fatal error has recoverable=false and ends the stream without a report. A cancelled stream may have no terminal frames. Preserve event order. An investigation warning indicates a skipped stage. Null byte and token estimates mean unavailable.
 
-## Integration boundary
+## What a scan returns
 
-P1 supplies createScanHandler({ run }) with a server-side RunScan in the integration phase. The runner receives a validated request and ScanContext and returns a DependencyRiskReport. Transport owns the start, completion, trace and terminal frames. Context accepts phase updates and recoverable errors from ports, discarding free-form text. P2 should use ctx.readMetadata and ctx.callDiscovered and check the Result discriminant. Successful registry and MCP reads return decoded bodies. Raw GitHub manifest reads return text. No server credentials or arbitrary URLs belong in these requests.
+- Two fatal messages are specific: "The manifest could not be read." and "No supported manifest could be read from this repository." Others are "Scan could not be completed." and "Scan deadline exceeded."
+- `package_flagged` frames arrive just before `final_report`, once verdicts are final.
+- `target.deepInspectedCount` counts releases whose registry record was read. A failed read is in `notChecked`.
+- `incompleteReasons` lists skipped entries as "unsupported entries: 2", "invalid entries: 1" or "truncated entries: 4", next to exhausted budgets, oversized records and missing credentials. An empty manifest has no reasons, because nothing was left unchecked.
+- Without PRODUCK_API_KEY no search or execute call is made or counted. Stage 1 ends as a warning, advisory coverage is failed and every entry is incomplete. Registry reads still run.
+- Direct calls named "other" with purpose "Model explanation" are model calls. The model picks one of a few fixed sentences. It cannot add text or links, or change a score or verdict.
 
-Current local defaults are 1 MiB per input, 5 seconds to read it, 45 seconds per scan, 8 seconds per direct request, 10 seconds per MCP operation, 80 combined attempts per scan including retries, 3 simultaneous requests and 12 requests per minute per process. The shared process ceiling of 1,000 MCP attempts per UTC day resets on restart. These are development limits. Distributed IP throttling and durable spending controls remain unverified. No LLM, instant web search, alert or investigation execution is enabled.
+## Verdict order
 
-Run npm test for transport coverage. No key is needed for the test suite. Use npm ci at the app root after syncing the lockfile.
+1. No exact version: incomplete.
+2. A matching advisory: known advisory, even with gaps.
+3. Advisory coverage that is not full, or an undecidable LOST_TRUSTED_PUBLISHING, NEW_YOUNG_DEPENDENCY or NEW_INSTALL_SCRIPT: incomplete.
+4. Score of 40 or more: suspicious. Otherwise below threshold.
+
+Any other gap makes coverage limited and keeps the verdict. With gaps, REVIEW_PREVIOUS becomes AUDIT_BEFORE_MERGE.
+
+## Replay
+
+Replay makes no network call. These exact strings mark it:
+
+| Place | Text |
+| --- | --- |
+| `checksRun` | `Advisory checks disabled` |
+| `checksRun` | `REPLAY cutoff ` followed by that case's UTC time |
+| Trace, stage 1 detail | `REPLAY · offline evidence only` |
+| Trace, stage 2 detail | `Advisory checks disabled for replay` |
+
+A disabled advisory check never appears in `couldNotCheck`. The report has one `replayCutoff`, the later of the two cases. Sources are listed in `checksRun` as kind, date and URL.
+
+## Reviews and alerts
+
+Read the `X-PhantomSBOM-Review` header of the scan response. `session` means reviews are available for 15 minutes after the scan. `disabled` means hide or disable both features. Replay is always `disabled`. The session is an HttpOnly cookie, so use same-origin fetch.
+
+| Status | `/api/investigate` | `/api/alert/discord` |
+| --- | --- | --- |
+| 200 | Result | Preview, or approval result |
+| 400 | Invalid body, wrong content type or another origin | Same |
+| 409 | | Destination changed, or an alert for this package was already accepted |
+| 410 | Expired, unknown, or another session | Same, and an already used preview |
+| 429 | Five packages reviewed, or budget used | Too many open previews |
+| 502 | | Delivery unconfirmed. Never retry automatically |
+| 503 | Unavailable on this host, or this attempt failed | Unavailable on this host, or alerts not configured |
+
+- The limit is five packages per scan, including those reviewed during the scan, or fewer if `maxInvestigations` was lower. Repeating a package returns the stored result. After a failed attempt it uses the same slot and what is left of its eight attempts.
+- A package reviewed during the scan returns an empty `events` list, because those events are in the scan trace.
+- Approval `status` is `disabled` (nothing sent) or `accepted` (taken by the sender). Only tests have a sender, so the live value is always `disabled`. `via` is `discord` or `fake`.
+- A preview lasts two minutes and does not name its destination.
+
+## Limits
+
+1 MiB per input and 5 seconds to read it. 45 seconds per scan. New calls stop at 34 seconds so that a partial report can finish. 8 seconds per direct request, 10 per MCP operation, 4 MiB per metadata record. 80 combined attempts per scan including retries, discovery, model calls and later investigations. Up to 40 of them are kept for release reviews, so a large lockfile has advisory lookups for only some entries. 3 simultaneous scans and 12 requests per minute per process. 1,000 MCP attempts and 25 model calls per UTC day, reset on restart.
+
+These counters and all review state live in one process. Production enables reviews only with PHANTOM_SINGLE_PROCESS=1. Leave it unset on serverless or multi-instance hosting. A proxy must preserve the Host header.
+
+The old-stack preset is npm only, because a preset holds one manifest. The report says so in `incompleteReasons`.
+
+Run npm test for coverage without keys, and `npm ci` after syncing the lockfile.
