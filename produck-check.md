@@ -1,0 +1,50 @@
+# Phase 1 · Produck probe
+
+2026-12-30 UTC · P1 backend · `feat/backend` · planning commit `b22c677` · team 1.2
+
+**Advisory lookup worked through Produck.** OSV returned four records for npm lodash 4.17.20. **Independent evidence access was partial.** Hacker News returned a public story by ID. This tests retrieval only. No package-specific discussion was established.
+
+## Authenticated run
+
+Node 24.14.1 loaded PRODUCK_API_KEY from ignored .env.local (available=true). Streamable HTTP initialization and tools/list at https://agentic.tryproduck.com/mcp took 882 ms. Both search and execute were advertised. All timings below are individual wall-clock measurements from one script run, including network overhead.
+
+| Produck route or catalog check | Search and schema (ms) | Provider access | Execution (ms) | Result or sanitized blocker |
+| --- | ---: | --- | ---: | --- |
+| `osv:post:/v1/query` | 669 | public | 559 | HTTP 200, four records |
+| `github:get:/repos/{owner}/{repo}/tags` | 622 | connect_required | — | Discovered only |
+| `github:get:/repos/{owner}/{repo}/releases` | 701 | connect_required | — | Discovered only |
+| `github:get:/advisories` | 695 | connect_required | — | Reviewed and malware filters both untested |
+| `hackernews:get:/item/{id}.json` | 513 | public | 492 | HTTP 200, item 8863 matched |
+| `discord:post:/channels/{channel_id}/messages` | 896 | connect_required | — | Discovery only, no send |
+| `exa:post:/search` | 2746 | instant | — | Discovery only |
+| `tavily:post:/search` | 2429 | instant | — | Discovery only |
+| Service IDs containing npm or pypi | 417 | Unknown | — | Zero matches in catalog |
+
+A dash means no provider call. No execution errors occurred in this run. Earlier, unauthenticated tools/list returned HTTP 401 (timing unavailable). The [Produck quickstart](https://agentic.tryproduck.com/quickstart) returned HTTP 200 in 818 ms. Authenticated tool descriptions confirmed produck.search(query, {provider}), getRoute and call. The script checks exact routes and input fields and limits execution to fixed public samples on public or ready routes.
+
+- OSV returned a body.vulns array. The first record included id, summary, aliases, severity, affected and references, including a fixed event under affected[].ranges[].events[]. No next_page_token was returned. Pagination and coverage across all records remain untested.
+- Hacker News returned id, type, time, title and url. Four candidates in the scripted search had no keyword-search path. A broader discovery check also found only feeds, updates and item lookup. Keyword support remains unverified. Never treat a missing search route as evidence that no discussion exists.
+- The search providers reported instant access. No separate provider credentials were supplied. Search execution, billing and result quality remain unverified. Discord was inspected only.
+- GitHub requires an account connection in Produck. P1 can rerun after the account owner connects GitHub. Preserve unknown coverage for tags, releases and global advisories until then.
+
+## Direct public registry reads
+
+| GET route | Time | Result |
+| --- | ---: | --- |
+| https://registry.npmjs.org/lodash/4.17.20 | 406 ms | HTTP 200, version matched |
+| https://pypi.org/pypi/requests/2.32.3/json | 333 ms | HTTP 200, version matched |
+
+Both reads used public JSON metadata without credentials. No package archive, installation, scanned code or provider response text was used as executable input.
+
+## Reproduce and hand off
+
+Run from the clone root with the server key in ignored .env.local. No dependency install is needed.
+
+```powershell
+node --check scripts/probe-produck.ts
+node --env-file=.env.local scripts/probe-produck.ts
+```
+
+Both commands passed. Exit zero includes discovery-only and connection-required results. Inspect individual rows before claiming coverage.
+
+P2 can use the observed OSV shape and direct registry metadata as implementation guidance. P3 should show unavailable checks explicitly and distinguish direct calls from Produck. No schema or shared contract changed. Phase 2 requires the separate baseline prompt. P2 and P3 implementation waits for the merged baseline and its commit hash.
