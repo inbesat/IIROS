@@ -3,7 +3,7 @@ import { metadataKey, type AdvisoryCheck, type Dependency, type DetectionPorts,
   type ReleaseEvidence, type ScoreResult } from "../schemas/ports.ts";
 import { type DependencyRiskReport, type PackageFinding, type ScanRequest } from "../schemas/scan.ts";
 import { now, type createContext } from "../mcp/context.ts";
-import { repositoryStatus } from "./repository.ts";
+import { githubGap, repositoryStatus } from "./repository.ts";
 import { markerOf } from "../parsers/marker.ts";
 import type { ParsedRepository } from "../parsers/index.ts";
 import { INVESTIGATION_CALLS, investigate } from "./prompts.ts";
@@ -83,7 +83,7 @@ async function markArchived(packages: PackageFinding[], scope: Scope, maxInvesti
       if (!known.has(key)) {
         const result = await scope.ctx.callDiscovered({ goal: "repository", owner, repo });
         known.set(key, result.ok ? repositoryStatus(result.data, key) :
-          { archived: null, gap: "GitHub repository unavailable (" + result.reason + ")." });
+          { archived: null, gap: githubGap("repository", result.reason) });
       }
       const { archived, gap } = known.get(key)!;
       p.repoMetadata = { ...p.repoMetadata, isArchived: archived, ...(gap && { repositoryGap: gap }) };

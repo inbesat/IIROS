@@ -155,7 +155,7 @@ async function lookUp(dependency: Dependency, ctx: ScanContext): Promise<Advisor
     const result = await call(pageToken ? { pageToken } : {});
     const { data } = osvPage.safeParse(result.ok ? result.data : null);
     if (!data) {
-      const reason = "Advisory lookup unavailable" + (result.ok ? "" : ` (${result.reason})`);
+      const reason = "Advisory lookup unavailable" + (result.ok || result.reason === "unavailable" ? "" : ` (${result.reason})`);
       if (page === 1) {
         // OSV is the only complete lookup. A positive GitHub match can still guide review.
         if (!result.ok && (result.reason === "denied" || result.reason === "unavailable")) {

@@ -138,7 +138,7 @@ test("an investigation also reads the public repository record", async () => {
   assert.deepEqual(archived.investigation.repositoryContext, [{ text: "The source repository is archived.", url: page }]);
 });
 test("an unknown or renamed repository is a gap, never evidence", async () => {
-  for (const [reply, gap] of [[{ status: 500 }, "GitHub repository unavailable (unavailable)."],
+  for (const [reply, gap] of [[{ status: 500 }, "GitHub repository unavailable."],
     [{ status: 200, body: { full_name: "acme/demo" } }, "GitHub did not say whether the repository is archived."],
     [{ status: 200, body: { full_name: "other/name", archived: false } }, "GitHub now lists this repository under another name."]] as const) {
     const { investigation } = await review({ [githubRoute()]: reply });

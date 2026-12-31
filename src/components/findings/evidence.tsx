@@ -51,7 +51,7 @@ export function Evidence({ finding: p, titleId, investigation, alert }: {
   const repo = p.repoMetadata;
   const checks = splitChecks(p.checksRun);
   const context: [string, string][] = [
-    ["Last release", repo.lastReleaseDate ? utc(repo.lastReleaseDate) : "Unknown"],
+    ["Previous release", repo.lastReleaseDate ? utc(repo.lastReleaseDate) : "Unknown"],
     ["Gap before release", repo.dormancyGapDays === null ? "Unknown" : `${repo.dormancyGapDays} days`],
     ["Latest author", repo.latestAuthor ? publisherNames(repo.latestAuthor).join(", ") : "Unknown"],
     ["Maintainers", repo.maintainerCount === null ? "Unknown" : String(repo.maintainerCount)],

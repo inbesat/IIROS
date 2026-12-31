@@ -1,5 +1,5 @@
 import "server-only";
-import { repositoryStatus } from "./repository.ts";
+import { githubGap, repositoryStatus } from "./repository.ts";
 import { readText } from "../mcp/io.ts";
 import type { createContext } from "../mcp/context.ts";
 import type { Investigation, PackageFinding } from "../schemas/scan.ts";
@@ -116,7 +116,7 @@ export async function investigate(p: PackageFinding, scope: ReturnType<typeof cr
     for (const goal of ["releases", "issues"] as const) {
       const response = await scope.ctx.callDiscovered({ goal, owner, repo });
       if (!response.ok || !Array.isArray(response.data)) {
-        result.notFound.push("GitHub " + goal + " unavailable" + (response.ok ? "." : " (" + response.reason + ")."));
+        result.notFound.push(githubGap(goal, response.ok ? undefined : response.reason));
         continue;
       }
       let found = false;
@@ -148,7 +148,7 @@ export async function investigate(p: PackageFinding, scope: ReturnType<typeof cr
     if (!requested) return result;
     // Last, so a busy investigation gives up this context before the release, the issues or the explanation.
     const response = await scope.ctx.callDiscovered({ goal: "repository", owner, repo });
-    if (!response.ok) result.notFound.push("GitHub repository unavailable (" + response.reason + ").");
+    if (!response.ok) result.notFound.push(githubGap("repository", response.reason));
     else {
       const { archived, gap } = repositoryStatus(response.data, owner + "/" + repo);
       if (gap) result.notFound.push(gap);
