@@ -20,8 +20,8 @@ It gives you a reason to look at a release. It does not decide whether a release
 | Live agent activity | Offline axios replay |
 | --- | --- |
 | ![Produck search and call entries during a live scan](demo/screenshots/progress.png) | ![REPLAY evidence for axios 1.14.1, with before and after values](demo/screenshots/replay.png) |
-| **Project summary for a repository scan** | **Follow-up investigation** |
-| ![AI-written project summary with unverified project links](demo/screenshots/repository.png) | ![Investigation result with gaps, reason for stopping and next step](demo/screenshots/desktop-investigation.png) |
+| **Repository scan result and project summary** | **Follow-up investigation** |
+| ![Repository scan with 5 packages that need review, the check receipt and an AI-written project summary](demo/screenshots/repository.png) | ![Investigation result with gaps, reason for stopping and next step](demo/screenshots/desktop-investigation.png) |
 
 The project was first called PhantomSBOM. That name remains in the repository address, saved traces, trace file names, some internal identifiers and older team notes.
 
