@@ -64,6 +64,10 @@ export async function readText(message: Request | Response, limit: number, signa
   }
 }
 
+/** The Failure message for a repository file that does not exist, as opposed to one that could not be read. */
+export const NOT_FOUND = "File not found";
+export class Missing extends Error {}
+
 export async function readDirect(input: MetadataRequest, signal: AbortSignal, get: typeof fetch) {
   const url = metadataURL(input);
   const response = await get(url, {
@@ -74,7 +78,7 @@ export async function readDirect(input: MetadataRequest, signal: AbortSignal, ge
   const mime = response.headers.get("content-type")?.split(";")[0].trim().toLowerCase();
   if (response.status !== 200 || !(mime === "application/json" || (raw && mime === "text/plain"))) {
     await response.body?.cancel();
-    throw Error();
+    throw raw && response.status === 404 ? new Missing() : Error();
   }
   const text = await readText(response, raw ? 1048576 : 4194304, signal);
   return raw ? text : z.record(z.string(), z.unknown()).parse(JSON.parse(text));

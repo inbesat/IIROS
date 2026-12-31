@@ -1,6 +1,6 @@
 # Trace examples
 
-These are real files from the **Download trace** button, saved on 2026-12-31 from a production build of commit `389d346`. Only a final line break was added. For invented data, see `samples/`.
+These are real files from the **Download trace** button, saved on 2026-12-31 from production builds. The two live files come from commit `d742410`, the other two from `389d346`. Only a final line break was added. For invented data, see `samples/`.
 
 | File | Scan | Result |
 | --- | --- | --- |

@@ -103,7 +103,7 @@ export function createReviewStore(settings: Settings) {
       const signal = AbortSignal.any([request.signal, AbortSignal.timeout(45000)]);
       const scope = createContext(signal, () => {}, false, { softMs: 33750, ...settings, budget: scan.budget });
       try {
-        const investigation: Investigation = await investigate(p, scope, allowance);
+        const investigation: Investigation = await investigate(p, scope, allowance, true);
         signal.throwIfAborted();
         return InvestigationResponse.parse({ investigation, events: scope.trace(scanId).events });
       } finally { await scope.close(); }

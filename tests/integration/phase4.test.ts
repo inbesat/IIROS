@@ -144,11 +144,12 @@ function sessionStore() {
         hang.next=false;
         await new Promise((_,reject)=>signal.addEventListener("abort",()=>reject(Error())));
       }
-      const goal=code.includes("/releases")?"releases":"issues";
-      const path="/repos/{owner}/{repo}/"+goal;
+      const goal=/\{repo\}\/(\w+)/.exec(code)?.[1];
+      const path="/repos/{owner}/{repo}"+(goal?"/"+goal:"");
       if(name==="search") return {count:1,provider:"github",route:"github:get:"+path,method:"GET",
         path,auth:"ready",params:["owner","repo","per_page"].map(n=>({name:n,location:n==="per_page"?"query":"path",
           required:n!=="per_page"})),body:[]};
+      if(!goal) return {status:200,truncated:false,body:{full_name:"team/demo",archived:false}};
       if(code.includes('"per_page":10')) return {status:422,body:null,truncated:false};
       return {status:200,truncated:false,body:goal==="issues"?
         [{title:"malware 1.0.0",html_url:"https://example.invalid/issues/8"},
@@ -181,10 +182,11 @@ test("investigations require a completed session, use only current GitHub URLs a
   const [a,b]=await Promise.all([review(),review()]);
   const result=InvestigationResponse.parse(await a.json());
   assert.deepEqual(await b.json(),result);
-  assert.equal(calls.length,6);
-  assert.equal(result.events.filter(e=>e.type==="mcp_execute").length,4);
+  // Two lists that each need a corrected retry, then the repository record. This is the full allowance.
+  assert.equal(calls.length,8);
+  assert.equal(result.events.filter(e=>e.type==="mcp_execute").length,5);
   assert.deepEqual(result.investigation.evidenceFor.map(e=>e.url),["https://github.com/team/demo/issues/8"]);
-  assert.equal(result.investigation.evidenceAgainst.length,1);
+  assert.equal(result.investigation.evidenceAgainst.length,2);
   for(let i=1;i<5;i++) assert.equal((await store.review(request(selection(i),cookie))).status,200);
   assert.equal((await store.review(request(selection(5),cookie))).status,429);
   assert.deepEqual(data,original);

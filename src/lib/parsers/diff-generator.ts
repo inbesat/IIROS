@@ -2,6 +2,7 @@ import { isSuspicious, scoreRelease } from "../agent/scoring.ts";
 import { compareVersions, parseVersion, selectBaseline } from "../registry/versions.ts";
 import type { Dependency, ReleaseEvidence } from "../schemas/ports.ts";
 import type { Advisory, Remediation } from "../schemas/scan.ts";
+import { markerOf } from "./marker.ts";
 
 const audit = (rationale: string): Remediation =>
   ({ action: "AUDIT_BEFORE_MERGE", recommendedVersion: null, rationale, patchDiff: "" });
@@ -13,7 +14,8 @@ function pinDiff(d: Dependency, version: string): string {
   const line = file === "package.json" ? (v: string) => `${JSON.stringify(d.name)}: ${JSON.stringify(v)}` :
     file === "requirements.txt" ? (v: string) => d.name + v : null;
   if (!line) return "";
-  const next = file === "requirements.txt" ? "==" + version : version;
+  const marker = markerOf(d);
+  const next = file === "requirements.txt" ? "==" + version + (marker ? " ; " + marker : "") : version;
   return `--- a/${file}\n+++ b/${file}\n@@ @@\n-${line(d.declaredRange)}\n+${line(next)}\n`;
 }
 

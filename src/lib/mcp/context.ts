@@ -2,7 +2,7 @@ import "server-only";
 import type { Failure, ScanContext } from "../schemas/ports.ts";
 import { ProduckTraceExport, TraceEvent, type SSEStreamEvent } from "../schemas/scan.ts";
 import { createSession, endpoint, type Session } from "./client.ts";
-import { metadataURL, readDirect, Oversized } from "./io.ts";
+import { metadataURL, Missing, NOT_FOUND, readDirect, Oversized } from "./io.ts";
 import { approved, discovery, execution, executeTemplate, plan, searchTemplate, validBody, type Plan } from "./routes.ts";
 
 // Count attempts, including rejected calls and retries. No paid search or LLM
@@ -151,6 +151,7 @@ export function createContext(signal: AbortSignal, send: (event: SSEStreamEvent)
         ok = true;
         return { ok: true, data };
       } catch (error) {
+        if (error instanceof Missing) return { ...failure("unavailable"), message: NOT_FOUND };
         if (error instanceof Oversized) {
           const message = input.source === "raw.githubusercontent.com" ?
             "Manifest exceeds 1 MiB" : "Metadata exceeds 4 MiB";
