@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import { showDeveloper } from "./view.ts";
 
@@ -125,6 +126,43 @@ test("reduced motion removes every animation", async ({ page }) => {
   await evidence(page).first().click();
   await expect(page.getByRole("dialog")).toBeVisible();
   expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
+});
+
+test("the largest block tower fits inside its drawing", async ({ page }) => {
+  // Keeps the last drawing, so the test can read its edges.
+  await page.addInitScript(() => {
+    const real = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, type: string, options?: object) {
+      return real.call(this, type, { ...options, preserveDrawingBuffer: true });
+    } as typeof real;
+  });
+  const events = JSON.parse(readFileSync("samples/mixed-events.json", "utf8"));
+  const report = events.find((e: { type: string }) => e.type === "final_report").payload;
+  const quiet = report.packages.find((p: { verdict: string }) => p.verdict === "GREEN_NO_SIGNALS");
+  while (report.packages.length < 27) {
+    report.packages.push({ ...quiet, name: "sample-extra-" + report.packages.length });
+    report.summary.noSignalPackages++;
+  }
+  await page.route("**/api/scan", route => route.fulfill({ contentType: "text/event-stream",
+    body: events.map((e: object) => `data: ${JSON.stringify(e)}\n\n`).join("") }));
+  await page.route("**/api/about", route => route.fulfill({ status: 503, json: {} }));
+  await page.goto("/");
+  await page.getByLabel("Repository address").fill("https://github.com/a/b");
+  await page.getByRole("button", { name: "Start scan" }).click();
+  const canvas = page.locator(".blocks canvas");
+  await canvas.scrollIntoViewIfNeeded();
+  await expect(canvas).toHaveAttribute("data-ready", "true", { timeout: 20000 });
+  const painted = await canvas.evaluate((c: HTMLCanvasElement) => {
+    const gl = c.getContext("webgl2")!, { width: w, height: h } = c;
+    const count = (x: number, y: number, a: number, b: number) => {
+      const pixels = new Uint8Array(a * b * 4);
+      gl.readPixels(x, y, a, b, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+      return pixels.filter((v, i) => i % 4 === 3 && v > 0).length;
+    };
+    return { edges: count(0, 0, w, 1) + count(0, h - 1, w, 1) + count(0, 0, 1, h) + count(w - 1, 0, 1, h), all: count(0, 0, w, h) };
+  });
+  expect(painted.all).toBeGreaterThan(1000);
+  expect(painted.edges).toBe(0);
 });
 
 test("the report is complete without WebGL or JavaScript", async ({ page, browser }) => {
