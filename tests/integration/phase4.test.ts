@@ -117,7 +117,7 @@ test("oversized records, budget exhaustion and unexamined releases remain explic
   const {report}=await transcript(await post(request(manifest)));
   assert.ok(report.incompleteReasons.includes("Metadata exceeds 4 MiB"));
   assert.equal(report.packages[0].verdict,"GREY_INCOMPLETE");
-  const bulk = createScanHandler({detection,open:()=>({async call(name) {
+  const bulk = createScanHandler({detection, get: async () => new Response("", { status: 404 }), open:()=>({async call(name) {
     return name==="search" ? {count:1,provider:"osv",method:"POST",path:"/v1/query",auth:"public",
       route:"osv:post:/v1/query",body:["package","version"],params:[]} : {status:200,body:{},truncated:false};
   },async close(){}})});
@@ -186,7 +186,8 @@ test("investigations require a completed session, use only current GitHub URLs a
   assert.equal(calls.length,8);
   assert.equal(result.events.filter(e=>e.type==="mcp_execute").length,5);
   assert.deepEqual(result.investigation.evidenceFor.map(e=>e.url),["https://github.com/team/demo/issues/8"]);
-  assert.equal(result.investigation.evidenceAgainst.length,2);
+  assert.equal(result.investigation.evidenceAgainst.length,1);
+  assert.equal(result.investigation.repositoryContext?.length,1);
   for(let i=1;i<5;i++) assert.equal((await store.review(request(selection(i),cookie))).status,200);
   assert.equal((await store.review(request(selection(5),cookie))).status,429);
   assert.deepEqual(data,original);
@@ -429,11 +430,12 @@ test("a second preview cannot repeat an accepted alert", async () => {
   assert.equal(sent.length, 2);
 });
 
-test("alerts need an explicit switch as well as a destination", () => {
+test("previews require the explicit switch and never select a webhook", () => {
   const DISCORD_WEBHOOK_URL = "https://example.invalid/hook";
   assert.equal(alertDestination({ DISCORD_WEBHOOK_URL }), undefined);
   assert.equal(alertDestination({ DISCORD_WEBHOOK_URL, ALERTS_ENABLED: "false" }), undefined);
-  assert.equal(alertDestination({ DISCORD_WEBHOOK_URL, ALERTS_ENABLED: "true" }), DISCORD_WEBHOOK_URL);
+  assert.equal(alertDestination({ DISCORD_WEBHOOK_URL, ALERTS_ENABLED: "true" }), "preview-only");
+  assert.equal(alertDestination({ ALERTS_ENABLED: "true" }), "preview-only");
 });
 
 test("review responses never carry a configured secret", async t => {
@@ -469,4 +471,22 @@ test("the session cookie is Secure when the page was served over HTTPS", () => {
   };
   assert.match(cookie("https://review.example"), /; Secure/);
   assert.doesNotMatch(cookie("http://review.example"), /Secure/);
+});
+
+test("synthetic manifests reconcile coverage, bounded calls and partial outcomes", async () => {
+  for (const size of [0, 1, 10, 50, 100, 500, 510]) {
+    const start = performance.now();
+    const post = createScanHandler({ detection, open: () => osvSession(), get: npmReads as typeof fetch });
+    const { report, trace } = await transcript(await post(request(many(size))));
+    const coverage = report.target.coverage!;
+    assert.equal(coverage.discovered, size);
+    assert.equal(coverage.truncated, Math.max(0, size - 500));
+    assert.equal(report.packages.length, Math.min(500, size));
+    assert.equal(report.target.deepInspectedCount, Math.min(size, 15));
+    assert.equal(coverage.advisoryCompleted, Math.min(size, 39));
+    const activity = trace.summaryMetrics.activity!;
+    assert.ok(activity.direct + activity.mediated <= 80);
+    console.log("Synthetic", size, coverage.advisoryCompleted, report.target.deepInspectedCount,
+      report.summary.incompletePackages, Math.round(performance.now() - start));
+  }
 });

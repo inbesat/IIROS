@@ -22,7 +22,7 @@ test("the suggested version covers every advisory", () => {
   assert.equal(result.recommendedVersion, "1.2.10");
   assert.match(result.rationale, /A, B/);
   assert.match(result.rationale, /not been checked/);
-  assert.equal(result.patchDiff, '--- a/package.json\n+++ b/package.json\n@@ @@\n-"demo": "1.2.3"\n+"demo": "1.2.10"\n');
+  assert.equal(result.patchDiff, 'Illustrative change in package.json\n-"demo": "1.2.3"\n+"demo": "1.2.10"\n');
 });
 test("an advisory without a fix means no version is suggested", () => {
   for (const list of [[advisory("A", null)], [advisory("A", "1.2.4"), advisory("B", null)], [advisory("A", "1.0.0")]]) {

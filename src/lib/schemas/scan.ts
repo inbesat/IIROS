@@ -51,7 +51,7 @@ export const Signal = z.strictObject({
 export type Signal = z.infer<typeof Signal>;
 export const RepoMetadata = z.strictObject({
   repoUrl: link.nullable(), lastReleaseDate: instant.nullable(), dormancyGapDays: z.number().nonnegative().nullable(),
-  latestAuthor: text.nullable(), isArchived: z.boolean().nullable(), maintainerCount: count.nullable(),
+  repositoryGap: text.optional(), latestAuthor: text.nullable(), isArchived: z.boolean().nullable(), maintainerCount: count.nullable(),
 });
 export type RepoMetadata = z.infer<typeof RepoMetadata>;
 export const Remediation = z.strictObject({
@@ -62,14 +62,15 @@ export type Remediation = z.infer<typeof Remediation>;
 
 const evidence = z.array(z.strictObject({ text, url: link }));
 export const Investigation = z.strictObject({
-  innocentExplanation: text.nullable(), evidenceFor: evidence, evidenceAgainst: evidence, notFound: strings,
+  nextStep: text.optional(), stopReason: text.optional(),
+  repositoryContext: evidence.optional(), innocentExplanation: text.nullable(), evidenceFor: evidence, evidenceAgainst: evidence, notFound: strings,
 });
 export type Investigation = z.infer<typeof Investigation>;
 export const Coverage = z.enum(["full", "limited", "failed"]);
 export type Coverage = z.infer<typeof Coverage>;
 
 export const PackageFinding = z.strictObject({
-  name: text, ecosystem: Ecosystem, currentVersion: text.nullable(), declaredRange: text.nullable(),
+  name: text, ecosystem: Ecosystem, currentVersion: text.nullable(), declaration: text.max(512).optional(), declaredRange: text.nullable(),
   versionSource: VersionSource, verdict: Verdict, takeoverRiskScore: count.max(100),
   vulnerabilities: z.array(Advisory), behavioralSignals: z.array(Signal),
   repoMetadata: RepoMetadata, remediation: Remediation, checkCoverage: Coverage,
@@ -87,19 +88,28 @@ export const PackageFinding = z.strictObject({
   .refine(p => p.verdict !== "ORANGE_SUSPICIOUS_RELEASE" || p.takeoverRiskScore >= 40, "Below threshold");
 export type PackageFinding = z.infer<typeof PackageFinding>;
 
+const activityMetrics = z.strictObject({
+  selected: strings, attempted: strings, successful: strings,
+  failed: count, recovered: count, direct: count, mediated: count,
+});
+
 export const DependencyRiskReport = z.strictObject({
   scanId: z.uuid(), scannedAt: instant,
   target: z.strictObject({
     label: text, sourceType: z.enum(["github_url", "manifest_text", "preset"]),
-    ecosystems: z.array(Ecosystem), totalDependenciesScanned: count, deepInspectedCount: count.max(40),
+    ecosystems: z.array(Ecosystem), totalDependenciesScanned: count, deepInspectedCount: count.max(500),
     notChecked: count,
+    coverage: z.strictObject({
+      discovered: count, parsed: count, exact: count, advisoryCompleted: count,
+      partial: count, failed: count, unsupported: count, invalid: count, truncated: count,
+    }).optional(),
   }),
   summary: z.strictObject({
     knownAdvisoryPackages: count, suspiciousReleases: count, noSignalPackages: count,
     incompletePackages: count, brief: text,
   }),
   produckTelemetry: z.strictObject({
-    mcpToolsLoaded: z.literal(2), servicesDynamicallyUsed: strings, totalSearchCalls: count,
+    activity: activityMetrics.optional(), discovered: strings.optional(), mcpToolsLoaded: count.max(2), servicesDynamicallyUsed: strings, totalSearchCalls: count,
     totalExecuteCalls: count, quirksSelfHealedCount: count, estimatedTokensSavedInSandbox: count.nullable(),
     directServicesUsed: strings,
   }),
@@ -115,6 +125,15 @@ export const DependencyRiskReport = z.strictObject({
   .refine(r => r.packages.length <= r.target.totalDependenciesScanned && r.target.totalDependenciesScanned <= 500 &&
     r.target.deepInspectedCount + r.target.notChecked <= r.target.totalDependenciesScanned,
     "Invalid dependency counts")
+  .refine(({ target: t, packages }) => {
+    const c = t.coverage;
+    return !c || (packages.length === t.totalDependenciesScanned &&
+      t.deepInspectedCount + t.notChecked === packages.length &&
+      c.discovered === c.parsed + c.unsupported + c.invalid && c.parsed === packages.length + c.truncated &&
+      c.exact === packages.filter(p => p.currentVersion !== null).length && c.advisoryCompleted <= c.exact &&
+      c.partial === packages.filter(p => p.checkCoverage === "limited").length &&
+      c.failed === packages.filter(p => p.checkCoverage === "failed").length);
+  }, "Coverage must reconcile with the reported entries")
   .refine(r => r.isReplay === (r.replayCutoff !== null), "Only replay requires a UTC cutoff")
   .refine(({ isReplay, produckTelemetry: t }) => !isReplay ||
     !(t.totalSearchCalls || t.totalExecuteCalls || t.directServicesUsed.length || t.servicesDynamicallyUsed.length),
@@ -137,7 +156,7 @@ const traceEvents = [
     quirksSurfaced: strings, goal: text, selectedService: text.nullable(), status,
   })),
   event("mcp_execute", z.strictObject({
-    ...timed, purpose: text, servicesCalled: strings, code: text.optional(), rawPayloadBytes: count.nullable(),
+    ...timed, statusCode: z.int().min(100).max(599).optional(), purpose: text, servicesCalled: strings, code: text.optional(), rawPayloadBytes: count.nullable(),
     compactPayloadBytes: count.nullable(), estimatedTokensSaved: count.nullable(),
     status: z.enum(["success", "error_retried", "failed"]), via: z.literal("produck"),
   })),
@@ -156,7 +175,7 @@ export const ProduckTraceExport = z.strictObject({
   schemaVersion: z.literal("1.2"), project: z.literal("PhantomSBOM"),
   mcpServerUrl: z.literal("https://agentic.tryproduck.com/mcp"), scanId: z.uuid(), timestamp: instant,
   summaryMetrics: z.strictObject({
-    toolsExposed: z.tuple([z.literal("search"), z.literal("execute")]),
+    activity: activityMetrics.optional(), toolsExposed: z.tuple([z.literal("search"), z.literal("execute")]),
     servicesDiscovered: strings, searchCalls: count, executeCalls: count, quirksHealed: count,
     tokensSavedEstimate: count.nullable(), totalDurationMs: z.number().nonnegative(),
   }),
@@ -199,7 +218,7 @@ export const AlertRequest = z.discriminatedUnion("action", [
   z.strictObject({ action: z.literal("approve"), previewId: text }),
 ]);
 export type AlertRequest = z.infer<typeof AlertRequest>;
-export const AlertPreview = z.strictObject({ previewId: text, message: text, expiresAt: instant });
+export const AlertPreview = z.strictObject({ previewOnly: z.boolean().optional(), previewId: text, message: text, expiresAt: instant });
 export type AlertPreview = z.infer<typeof AlertPreview>;
 export const AlertApproval = z.strictObject({ status: text, via: text });
 export type AlertApproval = z.infer<typeof AlertApproval>;

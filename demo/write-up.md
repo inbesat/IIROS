@@ -25,29 +25,34 @@ The language model has a small job. It picks one alternative explanation from a 
 
 ## How it uses Produck
 
-The server searches Produck for a service that can answer the current question, looks up the route, checks it against our allowlist and then calls it. OSV advisories work this way. Package registry metadata comes from direct calls to npm and PyPI. The report labels both kinds, so you can see which data came from where.
+The scan starts from a goal, such as "known vulnerabilities for a package version". The server searches Produck for a service that fits, looks up the route, checks our access and the input schema, and then calls it. The goals and the routes it may accept are fixed, so discovery cannot turn into an arbitrary call.
 
-We chose not to connect GitHub in Produck. Tags, releases and issues are therefore unavailable, and the report lists them as gaps.
+In our [saved live scan](../traces/final-stack.json) of four old npm packages, two services answered through Produck: OSV with the advisories and GitHub with a repository record. The scan made 2 searches, 8 Produck calls and 4 direct npm reads in 8.9 seconds, and found four known advisories. Three GitHub calls failed and no retry recovered one, and the report says so. A [follow-up investigation](../traces/final-investigation.jsonl) also read public GitHub issues.
+
+Package registry metadata comes from direct calls to npm and PyPI. The report labels both kinds, so you can see which data came from where. Every scan can be downloaded as a trace.
+
+GitHub tags, releases and global advisories need an account connection in Produck, which we have not made. The report lists them as gaps.
+
+## Why it is more than an advisory lookup
+
+- **One job.** It reviews dependency releases, with seven rules about how packages are published.
+- **Evidence first.** Each signal shows its before and after values, and each gap is listed next to them.
+- **Honest failures.** A missing check makes a result incomplete. It never counts as a pass.
+- **A person decides.** The tool changes nothing in your project. It suggests a step to review.
 
 ## Results
 
-We fixed the rules and chose 20 current releases before scoring them, then ran the evaluation once on 31 December 2026. There was no tuning. The numbers come from [eval/results.json](../eval/results.json) and apply to commit `d068261`. Lookup code changed after that commit, so the live results still belong to that commit.
+We fixed the rules and chose 20 current releases before scoring them, then ran the same set three times on 31 December 2026. There was no tuning, and every run is saved in [eval/results.json](../eval/results.json).
 
-We later rescored the 20 saved releases offline with the code at `c374b1d`, and all 20 gave the same result. This does not recheck live lookups or timings.
+| Run | Completed | Incomplete | Flagged |
+| --- | ---: | ---: | ---: |
+| `initial` | 11 | 9 | 0 of 11 |
+| `stabilization` | 4 | 16 | 0 of 4 |
+| `postbuild` | 11 | 9 | 0 of 11 |
 
-**0 flagged out of 11 completed, 9 incomplete.**
+The middle run lost its first 12 advisory lookups to a temporary problem reaching the service, so those entries are incomplete. The last run gave the same outcomes as the first, with a median of 3.5 seconds for a completed release.
 
-| Measure | Result |
-| --- | --- |
-| Releases | 20 |
-| Completed | 11 |
-| Flagged | 0 of the 11 completed |
-| Incomplete | 9 |
-| Known advisories | 0 |
-| Median time for a completed release | 2.7 s |
-| Same result when rescored on the same responses, during the run | 20 of 20 |
-
-Four of the nine incomplete releases have npm records over our 4 MiB limit. Four are Python packages, where PyPI lacks data we need. One had too few earlier versions to compare.
+Nine releases were incomplete in the first and last runs. Four have npm records over our 4 MiB limit. Four are Python packages, where PyPI lacks data we need. One had too few earlier versions to compare.
 
 This is a small, hand-picked sample. No flags in 11 releases does not tell us how often normal releases would be flagged.
 
@@ -70,7 +75,7 @@ Our live scans found known advisories. They did not find a suspicious release.
 
 - Python releases stay incomplete unless an advisory matches.
 - npm records over 4 MiB are not read.
-- GitHub evidence is unavailable while GitHub is not connected.
+- GitHub releases, tags and global advisories need an account connection. Public GitHub reads through Produck are often refused.
 - Discord has a preview but no sender.
 - Large projects are only partly checked, within 45 seconds and 80 calls.
 - One rule would flag the normal axios 0.30.3 release. That release was not among the 20.

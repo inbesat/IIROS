@@ -260,3 +260,94 @@ test("installed SDK performs initialize and tool calls through the pinned endpoi
   assert.ok(!JSON.stringify(events).includes(marker));
   assert.equal(events.at(-1)?.type, "error");
 });
+
+test("only a successful retry after a transient error counts as recovery", async () => {
+  for (const status of [401, 403, 429, 502, 503, 504]) {
+    let calls = 0;
+    const scope = createContext(new AbortController().signal, () => {}, false, {
+      open: () => ({ async call(tool, code) {
+        if (tool === "search") return route;
+        assert.ok(code.includes('"per_page":10'));
+        return { status: calls++ ? 200 : status, truncated: false, body: [] };
+      }, async close() {} }),
+    });
+    const result = await scope.ctx.callDiscovered(tags);
+    const metrics = scope.trace(crypto.randomUUID()).summaryMetrics;
+    assert.equal(result.ok, status >= 500);
+    assert.equal(calls, status >= 500 ? 2 : 1);
+    assert.equal(metrics.activity?.failed, 1);
+    assert.equal(metrics.activity?.recovered, Number(result.ok));
+    await scope.close();
+  }
+});
+
+for (const [name, fail] of Object.entries({
+  "an HTTP error": () => ({ status: 500, truncated: false, body: null }),
+  "a rejected tool call": () => { throw Error(); },
+})) test(name + " leaves other lookups in the same session running", async () => {
+  let opened = 0;
+  let closed = 0;
+  const healthy = Promise.withResolvers<void>();
+  const scope = createContext(new AbortController().signal, () => {}, false, { open: () => {
+    opened++;
+    const ended = Promise.withResolvers<never>();
+    ended.promise.catch(() => {});
+    return { async call(tool, code) {
+      if (tool === "search") return route;
+      if (code.includes('"broken"')) return fail();
+      // Closing a real session rejects whatever is still waiting on it.
+      if (code.includes('"slow"')) await Promise.race([healthy.promise, ended.promise]);
+      return { status: 200, truncated: false, body: [] };
+    }, async close() { closed++; ended.reject(Error("closed")); } };
+  } });
+  assert.ok((await scope.ctx.callDiscovered(tags)).ok);
+  // This read is still open when its neighbour fails.
+  const slow = scope.ctx.callDiscovered({ ...tags, repo: "slow" });
+  const broken = await scope.ctx.callDiscovered({ ...tags, repo: "broken" });
+  assert.ok(!broken.ok && broken.reason === "unavailable");
+  healthy.resolve();
+  assert.equal((await slow).ok, true);
+  await scope.close();
+  assert.equal(closed, opened, "every session is closed once the scan ends");
+});
+
+test("an upstream HTTP error keeps its status through the real adapter, so recovery and access rules apply", async t => {
+  const original = process.env.PRODUCK_API_KEY;
+  process.env.PRODUCK_API_KEY = marker;
+  t.after(() => {
+    if (original === undefined) delete process.env.PRODUCK_API_KEY;
+    else process.env.PRODUCK_API_KEY = original;
+  });
+  // Produck marks every upstream error as a tool error, but its envelope still holds the status.
+  const upstream = (status: number) => ({ isError: status >= 400, content: [{ type: "text", text: JSON.stringify({
+    result: { status, truncated: false, body: status === 200 ? [] : null }, error: null, logs: [], latency_ms: 96 }) }] });
+  const crash = { isError: true, content: [{ type: "text", text: JSON.stringify({ result: { status: 200, truncated: false, body: [] },
+    error: "sandbox failed", logs: [] }) }] };
+  let answers: object[] = [];
+  t.mock.method(globalThis, "fetch", async (_: string, init: RequestInit) => {
+    if (init.method === "GET") return new Response(null, { status: 405 });
+    const { method, id, params } = JSON.parse(String(init.body));
+    if (id === undefined) return new Response(null, { status: 202 });
+    const result = method === "initialize" ? { protocolVersion: params.protocolVersion, capabilities: { tools: {} },
+      serverInfo: { name: "test", version: "1" } } : params.name === "search" ?
+      { content: [{ type: "text", text: JSON.stringify({ result: route }) }] } : answers.shift();
+    return Response.json({ jsonrpc: "2.0", id, result });
+  });
+  for (const [sent, outcome, codes, recovered] of [
+    [[upstream(503), upstream(200)], "ok", [503, 200], 1],
+    [[upstream(422), upstream(200)], "ok", [422, 200], 1],
+    [[upstream(503), upstream(503)], "unavailable", [503, 503], 0],
+    [[upstream(403)], "denied", [403], 0],
+    [[crash], "unavailable", [undefined], 0],
+  ] as const) {
+    answers = [...sent];
+    const scope = createContext(new AbortController().signal, () => {}, false);
+    const result = await scope.ctx.callDiscovered(tags);
+    assert.equal(result.ok ? "ok" : result.reason, outcome);
+    const { events, summaryMetrics } = scope.trace(crypto.randomUUID());
+    assert.deepEqual(events.flatMap(e => e.type === "mcp_execute" ? [e.payload.statusCode] : []), codes);
+    assert.equal(summaryMetrics.quirksHealed, recovered);
+    assert.equal(answers.length, 0);
+    await scope.close();
+  }
+});

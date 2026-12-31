@@ -31,6 +31,8 @@ export function createContext(signal: AbortSignal, send: (event: SSEStreamEvent)
   const stop = new AbortController();
   const lifetime = AbortSignal.any([signal, stop.signal]);
   let session: Session | undefined;
+  // Sessions with a rejected call. New calls avoid them, but reads already waiting on one may still finish.
+  const retired = new Set<Session>();
   const budget = deps.budget ?? { remaining: 80 };
   let allowance = { remaining: Infinity };
   const outOfTime = () => performance.now() - start >= (deps.softMs ?? Infinity);
@@ -60,12 +62,13 @@ export function createContext(signal: AbortSignal, send: (event: SSEStreamEvent)
     note("Tool budget exhausted");
     return false;
   }
-  const closeSession = async () => {
-    const active = session;
+  const closeSessions = async () => {
+    const open = session ? [...retired, session] : [...retired];
     session = undefined;
-    await active?.close().catch(() => {});
+    retired.clear();
+    await Promise.all(open.map(s => s.close().catch(() => {})));
   };
-  lifetime.addEventListener("abort", () => { void closeSession(); }, { once: true });
+  lifetime.addEventListener("abort", () => { void closeSessions(); }, { once: true });
 
   function record(event: TraceEvent) {
     lifetime.throwIfAborted();
@@ -83,11 +86,14 @@ export function createContext(signal: AbortSignal, send: (event: SSEStreamEvent)
 
   async function call(name: "search" | "execute", code: string) {
     const deadline = AbortSignal.any([lifetime, AbortSignal.timeout(10000), ...(cutoff ? [cutoff] : [])]);
-    session ??= (deps.open ?? createSession)();
+    const active = session ??= (deps.open ?? createSession)();
     try {
-      return await session.call(name, code, deadline);
+      return await active.call(name, code, deadline);
     } catch {
-      await closeSession();
+      if (session === active) {
+        session = undefined;
+        retired.add(active);
+      }
       throw Error();
     }
   }
@@ -98,31 +104,37 @@ export function createContext(signal: AbortSignal, send: (event: SSEStreamEvent)
     const started = performance.now();
     let count = 0;
     let selected = false;
+    let note = "Discovery unavailable";
     try {
       const d = discovery.parse(await call("search", searchTemplate(p)));
       count = d.count;
       selected = approved(p, d);
+      note = selected ? "Approved read route available for " + p.goal :
+        d.auth === "connect_required" ? "Account connection required for " + p.provider :
+        !d.count ? "No matching provider" : "Route, access or input schema outside the allowlist";
       cache.set(p.goal, d);
       return selected;
     } finally {
       record({ type: "mcp_search", payload: {
         id: crypto.randomUUID(), goal: p.goal, routesFound: count,
         discoveredServices: count ? [p.provider] : [], selectedService: selected ? p.provider : null,
-        durationMs: duration(started), quirksSurfaced: [], status: count ? "success" : "failed",
+        durationMs: duration(started), quirksSurfaced: [note], status: count ? "success" : "failed",
       } });
     }
   }
 
-  async function execute(p: Plan, retry: boolean) {
+  async function execute(p: Plan, retry: boolean, reducePage = false) {
     const started = performance.now();
     let ok = false;
+    let statusCode: number | undefined;
     try {
-      const result = execution.parse(await call("execute", executeTemplate(p, retry)));
+      const result = execution.parse(await call("execute", executeTemplate(p, reducePage)));
+      if (result.status >= 100 && result.status <= 599) statusCode = result.status;
       ok = result.status === 200 && !result.truncated && validBody(p, result.body);
       return { ok, status: result.status, data: result.body };
     } finally {
       record({ type: "mcp_execute", payload: {
-        id: crypto.randomUUID(), purpose: p.goal, servicesCalled: [p.provider], via: "produck",
+        id: crypto.randomUUID(), purpose: p.goal, statusCode, servicesCalled: [p.provider], via: "produck",
         rawPayloadBytes: null, compactPayloadBytes: null, estimatedTokensSaved: null,
         durationMs: duration(started), status: ok ? (retry ? "error_retried" : "success") : "failed",
       } });
@@ -181,20 +193,22 @@ export function createContext(signal: AbortSignal, send: (event: SSEStreamEvent)
         lifetime.throwIfAborted();
         if (!permitTool()) return failure("budget");
         let result = await execute(p, false);
-        if (result.status === 422 && p.args.query?.per_page === 10) {
+        const reducePage = result.status === 422 && p.args.query?.per_page === 10;
+        const transient = [502, 503, 504].includes(result.status);
+        if (reducePage || transient) {
+          const httpStatus = result.status;
           if (!permitTool()) return failure("budget");
-          result = await execute(p, true);
+          result = await execute(p, true, reducePage);
           if (result.ok) record({ type: "quirk_healed", payload: {
-            id: crypto.randomUUID(), provider: p.provider, httpStatus: 422,
-            originalError: "Page request rejected", appliedFix: "Reduced page size to one",
+            id: crypto.randomUUID(), provider: p.provider, httpStatus,
+            originalError: reducePage ? "Page request rejected" : "Temporary upstream failure",
+            appliedFix: reducePage ? "Reduced page size to one" : "Repeated the read once",
             retrySucceeded: true, timestamp: now(),
           } });
         }
-        if (result.ok) return { ok: true, data: result.data };
-        await closeSession();
-        return failure("unavailable");
+        if (result.status === 401 || result.status === 403) return failure("denied");
+        return result.ok ? { ok: true, data: result.data } : failure("unavailable");
       } catch {
-        await closeSession();
         lifetime.throwIfAborted();
         return failure("unavailable");
       }
@@ -203,10 +217,21 @@ export function createContext(signal: AbortSignal, send: (event: SSEStreamEvent)
 
   function trace(scanId: string) {
     const searches = events.filter(e => e.type === "mcp_search");
+    const executions = events.filter(e => e.type === "mcp_execute");
+    const direct = events.filter(e => e.type === "direct_call");
+    const unique = (values: string[]) => [...new Set(values)];
+    const activity = {
+      selected: unique(searches.flatMap(e => e.payload.selectedService ? [e.payload.selectedService] : [])),
+      attempted: unique(executions.flatMap(e => e.payload.servicesCalled)),
+      successful: unique(executions.flatMap(e => e.payload.status === "failed" ? [] : e.payload.servicesCalled)),
+      failed: [...searches, ...executions, ...direct].filter(e => e.payload.status === "failed").length,
+      recovered: executions.filter(e => e.payload.status === "error_retried").length,
+      direct: direct.length, mediated: searches.length + executions.length,
+    };
     return ProduckTraceExport.parse({
       schemaVersion: "1.2", project: "PhantomSBOM", mcpServerUrl: endpoint, scanId, timestamp: now(),
       summaryMetrics: {
-        toolsExposed: ["search", "execute"],
+        activity, toolsExposed: ["search", "execute"],
         servicesDiscovered: [...new Set(searches.flatMap(e => e.payload.discoveredServices))],
         searchCalls: searches.length, executeCalls: events.filter(e => e.type === "mcp_execute").length,
         quirksHealed: events.filter(e => e.type === "quirk_healed").length,
@@ -215,7 +240,7 @@ export function createContext(signal: AbortSignal, send: (event: SSEStreamEvent)
     });
   }
   return { ctx, phase, trace, gaps, budget, hasProvider,
-    budgetExhausted: () => budget.remaining <= 0 || outOfTime(),
+    budgetExhausted: () => budget.remaining <= 0 || allowance.remaining <= 0 || outOfTime(),
     reserveExplanation: reserve,
     recordExplanation(started: number, ok: boolean) {
       record({ type: "direct_call", payload: { id: crypto.randomUUID(), service: "other",
@@ -238,7 +263,7 @@ export function createContext(signal: AbortSignal, send: (event: SSEStreamEvent)
       }
     },
     async close() {
-    const closing = closeSession();
+    const closing = closeSessions();
     stop.abort();
     await closing;
   } };

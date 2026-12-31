@@ -1,6 +1,8 @@
 # Deployment
 
-Nothing has been deployed yet. A person follows these steps after the release PR is merged.
+The team has deployed the app on Render, which redeploys when `main` changes. Merge only reviewed and tested changes, and repeat [the checks](#check-the-deployment) after each deploy. A redeploy restarts the app, so avoid merging during a demo. The address is not published here.
+
+On Render, leave the health check path empty, because the login answers 401. The manual steps under [Deploy](#deploy) are for a host you run yourself.
 
 ## Before you make it public
 
@@ -17,7 +19,7 @@ Nothing has been deployed yet. A person follows these steps after the release PR
 | Streaming responses of at least 45 seconds, without buffering | Scans stream their progress |
 | The original `Host` header | Reviews refuse a request whose `Origin` does not match it |
 | HTTPS | The session cookie is `Secure` when the page is served over HTTPS |
-| Outbound HTTPS | To agentic.tryproduck.com, registry.npmjs.org, pypi.org, raw.githubusercontent.com and api.groq.com |
+| Outbound HTTPS | To agentic.tryproduck.com, registry.npmjs.org, pypi.org, raw.githubusercontent.com and the selected model host (api.groq.com or api.openai.com) |
 | 512 MB of memory | Measured peak was 143 MB with three scans at once, on Windows |
 
 Do not use serverless functions or more than one instance for the full app. If you must, leave `PHANTOM_SINGLE_PROCESS` unset. Scans and replays still work, reviews and alerts turn off, and each instance then has its own limits.
@@ -30,12 +32,20 @@ Set these at the host. Never commit them.
 | --- | --- | --- |
 | `PRODUCK_API_KEY` | Secret | Live scans finish, but every entry is incomplete |
 | `GROQ_API_KEY` | Secret, optional | Explanations follow fixed rules |
-| `MODEL_ID` | `openai/gpt-oss-20b` | Same |
+| `OPENAI_API_KEY` | Optional alternative if Groq is unset | No OpenAI calls |
+| `MODEL_ID` | Provider model ID, e.g. `openai/gpt-oss-20b` on Groq | Explanations follow fixed rules |
 | `PHANTOM_SINGLE_PROCESS` | `1` | Reviews and alert previews are off |
 | `ALERTS_ENABLED` | `false` | Alerts are off |
 | `DEMO_PASSWORD` | Secret, long and random | Anyone with the link can use the app |
 
-Leave `DISCORD_WEBHOOK_URL` unset. No sender exists, so approving an alert never sends anything.
+Set `ALERTS_ENABLED` to `true` only to show previews. There is no production sender or approval control. No webhook is needed.
+
+## Sessions and restarts
+
+- A finished live scan is kept in memory for 15 minutes, 32 scans at most. It holds the findings needed for follow-up, not the pasted file.
+- A random `HttpOnly`, `SameSite=Strict` cookie ties a scan to one browser. It is `Secure` when the page uses HTTPS.
+- A Discord preview lasts two minutes. Nothing can be sent.
+- A restart ends running scans, forgets every session and resets the rate and daily limits. Users see "This scan has expired" and can scan again.
 
 ## Password
 
@@ -51,36 +61,40 @@ The app never logs the password or puts it in a response or trace.
 
 ## Deploy
 
-Any host that meets the table works. On Render, for example, create a web service with these settings:
-
-| Setting | Value |
-| --- | --- |
-| Branch | `main`, with automatic deploys off |
-| Build command | `npm ci --include=dev && npm run build` |
-| Start command | `npm run start` |
-| Instances | 1 |
-| Extra variable | `NODE_VERSION=24.14.1` |
-
-`npm run start` listens on all addresses and uses the host's `PORT`. Render's free plan stops after 15 idle minutes and takes about a minute to wake. It also forgets open reviews and the day's limits, so open the page shortly before a demo.
+1. Record the previous artifact, commit and environment configuration securely. Check out the approved revision in a fresh app directory on Node 24.14.1.
+2. Run `npm ci --include=dev`, `npm run typecheck`, `npm run lint`, `npm test` and `npm run build`. Store the complete app including .next, public assets and runtime modules.
+3. Inject the server variables above at runtime. Use a single supervised instance. Run `npm run start -- --hostname 127.0.0.1 --port 3000` behind a local TLS proxy. Forward Host and original protocol. Disable response buffering and caching for /api. Set the upstream read timeout to at least 60 seconds.
+4. Before routing demo traffic, perform the checks below. Reject the release if progress arrives only at completion or private routes bypass authentication.
 
 ## Check the deployment
 
-1. The page loads over HTTPS. It asks for the login first, and a wrong password gets 401.
+1. The page loads over HTTPS. It asks for the login first, and a wrong password gets 401. Confirm unauthenticated POST /api/scan also returns 401.
 2. The Axios replay shows REPLAY, 1 suspicious release and 1 incomplete.
-3. The Old npm stack preset finishes with known advisories. This uses Produck calls.
+3. The Old npm stack preset streams progress before the report. Confirm OSV execution in the trace or document any outage.
 4. Investigate further on lodash finishes. "Explanation uses signal rules" means Groq was not used.
-5. Preview Discord message says alerts are not enabled.
+5. Preview Discord message is unavailable when disabled. When enabled, confirm preview only with no send action.
 6. Stop ends a running scan, and Download trace saves a file.
 7. The page works on a phone.
 
+### Health check
+
+The app has no health route. For a port check, use the app's port. For a full check that spends no credits, run the offline replay and look for `final_report`:
+
+```sh
+curl -sN -u "demo:$DEMO_PASSWORD" -H "Content-Type: application/json" \
+  -d '{"inputType":"preset","presetId":"preset-axios-replay"}' https://<your host>/api/scan | grep -c final_report
+```
+
+It prints `1` when the app works. It counts toward the 12 scans a minute, so run it by hand or every few minutes. It does not test Produck or the model.
+
 ## Roll back
 
-1. **Turn off paid calls first if there is a problem.** Remove `PRODUCK_API_KEY` and `GROQ_API_KEY`, then restart. Replays keep working, and live scans report incomplete. `traces/missing-produck-key.json` shows this state.
-2. **Return to the previous version.** Redeploy the last good commit. Render's Deploys page has a Rollback button, which also turns automatic deploys off.
+1. **Turn off paid calls first if there is a problem.** Remove `PRODUCK_API_KEY` and both model keys, then restart. Replays keep working, and live scans report incomplete. `traces/missing-produck-key.json` shows this state.
+2. **Return to the previous version.** Drain traffic, restore the previous artifact and compatible environment, restart one instance and repeat readiness checks before reopening.
 3. **Undo it in Git.** On a new branch, run `git revert -m 1 <merge commit>`, then open a PR. Do not force-push.
 4. **If a key may have leaked,** revoke it at the provider first, then set a new one.
 
-There is no database, so nothing needs restoring. A restart ends running scans, forgets reviews and resets the daily limits. The last commit before this release is `c374b1d`. Its replay still shows the real email addresses in the API response.
+There is no database, so nothing needs restoring. A restart ends running scans, forgets reviews and resets the daily limits. Save traces before a restart. Recheck provider spend before resuming.
 
 ## Spending
 
@@ -89,7 +103,7 @@ There is no database, so nothing needs restoring. A restart ends running scans, 
 | Calls per scan, including later investigations | 80 | Code |
 | Investigations | 5 per scan, 8 calls each | Code |
 | Produck calls | 1,000 per UTC day | Code, resets on restart |
-| Groq calls | 25 per UTC day, 512 output tokens each | Code, resets on restart |
+| Model calls | 25 per UTC day, 512 output tokens each | Code, resets on restart |
 | Produck plan | Free: 500 credits, no card. Pro: $10 a month for 2,000 | Account owner |
 | Groq monthly limit | Blocks calls at the amount you choose. Paid plans only | Organization owner, under Settings, Billing, Limits |
 
@@ -109,16 +123,4 @@ Plan details were read on 2026-12-31. Produck does not say on its pricing page h
 
 The limits are shared, not per visitor, so one person can block everyone else. The app sets no Content-Security-Policy or frame headers. Add them at the host if it stays public.
 
-## Release checklist
-
-- [ ] All three roles tested the same `main` commit
-- [ ] The Git history decision is made, before the repository becomes public
-- [ ] The repository has a README and a licence. It has neither today
-- [ ] Produck credits are enough for the demo and judging
-- [ ] A Groq limit is set, or the account is on the free plan
-- [ ] `DEMO_PASSWORD` is set at the host, and shared only with people who need it
-- [ ] Keys are set at the host only, `ALERTS_ENABLED` is `false` and the instance count is 1
-- [ ] Every step under "Check the deployment" passes on the public address
-- [ ] Someone has tried one rollback
-- [ ] The video is under three minutes and labels samples and replays
-- [ ] The current portal instructions were read, and the submission receipt was saved
+See the [submission checklist](SUBMISSION-CHECKLIST.md).

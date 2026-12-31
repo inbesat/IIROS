@@ -2,7 +2,6 @@ import { isSuspicious, scoreRelease } from "../agent/scoring.ts";
 import { compareVersions, parseVersion, selectBaseline } from "../registry/versions.ts";
 import type { Dependency, ReleaseEvidence } from "../schemas/ports.ts";
 import type { Advisory, Remediation } from "../schemas/scan.ts";
-import { markerOf } from "./marker.ts";
 
 const audit = (rationale: string): Remediation =>
   ({ action: "AUDIT_BEFORE_MERGE", recommendedVersion: null, rationale, patchDiff: "" });
@@ -11,12 +10,20 @@ const audit = (rationale: string): Remediation =>
 function pinDiff(d: Dependency, version: string): string {
   if (!d.isDirect || d.versionSource !== "exact" || !d.declaredRange) return "";
   const file = d.sourceFile;
-  const line = file === "package.json" ? (v: string) => `${JSON.stringify(d.name)}: ${JSON.stringify(v)}` :
-    file === "requirements.txt" ? (v: string) => d.name + v : null;
-  if (!line) return "";
-  const marker = markerOf(d);
-  const next = file === "requirements.txt" ? "==" + version + (marker ? " ; " + marker : "") : version;
-  return `--- a/${file}\n+++ b/${file}\n@@ @@\n-${line(d.declaredRange)}\n+${line(next)}\n`;
+  if (file === "requirements.txt") {
+    const original = d.declaration ?? d.name + d.declaredRange;
+    const [spec] = d.declaredRange.split(";");
+    if (!/^==\s*[\w.+!-]+\s*$/.test(spec)) return "";
+    const next = original.replace(/(==\s*)[\w.+!-]+/, (_, prefix) => prefix + version);
+    return 'Illustrative change in requirements.txt\n-' + original + '\n+' + next + '\n';
+  }
+  if (file !== "package.json") return "";
+  if (d.declaration) {
+    const next = d.declaration.replace(/@([=v]*)[\w.+-]+"$/, (_, prefix) => "@" + prefix + version + '"');
+    return "Illustrative change in package.json\n-" + d.declaration + "\n+" + next + "\n";
+  }
+  const line = (v: string) => `${JSON.stringify(d.name)}: ${JSON.stringify(v)}`;
+  return "Illustrative change in package.json\n-" + line(d.declaredRange) + "\n+" + line(version) + "\n";
 }
 
 /**

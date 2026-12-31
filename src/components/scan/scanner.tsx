@@ -18,7 +18,7 @@ function download(trace: ProduckTraceExport, replay: boolean) {
   const url = URL.createObjectURL(new Blob([JSON.stringify(trace, null, 2)], { type: "application/json" }));
   const link = Object.assign(document.createElement("a"), { href: url, download: traceFilename(trace, replay) });
   link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
 
 function Provisional({ events }: { events: SSEStreamEvent[] }) {

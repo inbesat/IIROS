@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { packageKey } from "../schemas/ports.ts";
+import { metadataKey } from "../schemas/ports.ts";
 import type { AdvisoryCheck, AdvisoryResults, Dependency, Result, ScanContext } from "../schemas/ports.ts";
 import { Advisory } from "../schemas/scan.ts";
 import { compareVersions, parseVersion } from "../registry/versions.ts";
@@ -148,14 +148,23 @@ async function lookUp(dependency: Dependency, ctx: ScanContext): Promise<Advisor
     return result;
   };
 
+  let fallback = false;
   const tokens = new Set<string>();
   let pageToken: string | undefined;
   for (let page = 1; ; page++) {
     const result = await call(pageToken ? { pageToken } : {});
     const { data } = osvPage.safeParse(result.ok ? result.data : null);
     if (!data) {
-      const reason = "Advisory lookup unavailable" + (result.ok ? "" : ` (${result.reason})`);
-      if (page === 1) return failed(reason);
+      const reason = "Advisory lookup unavailable" + (result.ok || result.reason === "unavailable" ? "" : ` (${result.reason})`);
+      if (page === 1) {
+        // OSV is the only complete lookup. A positive GitHub match can still guide review.
+        if (!result.ok && (result.reason === "denied" || result.reason === "unavailable")) {
+          fallback = true;
+          gaps.push(reason + ". GitHub results alone give partial coverage.");
+          break;
+        }
+        return failed(reason);
+      }
       gaps.push(reason + " after page " + (page - 1));
       break;
     }
@@ -170,13 +179,14 @@ async function lookUp(dependency: Dependency, ctx: ScanContext): Promise<Advisor
   }
 
   let advisories = merge(records);
-  if (advisories.some(a => a.severity === "UNKNOWN" && !a.id.startsWith("MAL-"))) {
+  if (fallback || advisories.some(a => a.severity === "UNKNOWN" && !a.id.startsWith("MAL-"))) {
     for (const filter of ["reviewed", "malware"] as const) {
       const result = await call({ filter });
       if (result.ok && Array.isArray(result.data)) collect(result.data, fromGitHub);
       else gaps.push(`GitHub ${filter} advisories unavailable`);
     }
     advisories = merge(records);
+    if (fallback && !advisories.length) return failed(gaps.join(" "));
   }
   const couldNotCheck = [...new Set(gaps)];
   return { advisories, coverage: couldNotCheck.length ? "limited" : "full", couldNotCheck };
@@ -184,7 +194,7 @@ async function lookUp(dependency: Dependency, ctx: ScanContext): Promise<Advisor
 
 export async function checkAdvisories(dependencies: Dependency[], ctx: ScanContext): Promise<AdvisoryResults> {
   ctx.signal.throwIfAborted();
-  const unique = new Map(dependencies.map(d => [packageKey(d), d]));
+  const unique = new Map(dependencies.map(d => [metadataKey(d), d]));
   const results = new Map<string, AdvisoryCheck>();
   const queue = [...unique];
   let isExhausted = false;

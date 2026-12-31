@@ -1,4 +1,5 @@
 import "server-only";
+import { githubGap, repositoryStatus } from "./repository.ts";
 import { readText } from "../mcp/io.ts";
 import type { createContext } from "../mcp/context.ts";
 import type { Investigation, PackageFinding } from "../schemas/scan.ts";
@@ -66,6 +67,7 @@ export async function explain(p: PackageFinding, result: Investigation,
       body: JSON.stringify({ ...provider.fields, messages: [
         { role: "system", content: "Choose one plausible benign hypothesis for review. Return only its exact key." },
         { role: "user", content: JSON.stringify({ signals, options: Object.fromEntries(choices),
+          incomplete: p.checkCoverage !== "full", missingEvidence: result.notFound.length > 0,
           matchingRelease: result.evidenceAgainst.length > 0, reportedConcern: result.evidenceFor.length > 0 }) },
       ] }),
     });
@@ -103,6 +105,8 @@ export async function investigate(p: PackageFinding, scope: ReturnType<typeof cr
   const match = base?.match(/^https:\/\/github\.com\/([\w.-]+)\/([\w.-]+)$/);
   if (!match || !base || !p.currentVersion) {
     result.notFound.push("No verified repository and exact version for this review.");
+    result.stopReason = "Release and issue queries need a linked repository and an exact version.";
+    result.nextStep = "Confirm the project URL and installed version before checking releases and issues.";
     await scope.bounded(allowance, () => explain(p, result, scope));
     return result;
   }
@@ -112,7 +116,7 @@ export async function investigate(p: PackageFinding, scope: ReturnType<typeof cr
     for (const goal of ["releases", "issues"] as const) {
       const response = await scope.ctx.callDiscovered({ goal, owner, repo });
       if (!response.ok || !Array.isArray(response.data)) {
-        result.notFound.push("GitHub " + goal + " unavailable" + (response.ok ? "." : " (" + response.reason + ")."));
+        result.notFound.push(githubGap(goal, response.ok ? undefined : response.reason));
         continue;
       }
       let found = false;
@@ -133,20 +137,25 @@ export async function investigate(p: PackageFinding, scope: ReturnType<typeof cr
       }
       if (!found) result.notFound.push("No matching evidence in the returned " + goal + " page.");
     }
+    result.nextStep = result.evidenceFor.length
+      ? "Verify the issue with maintainers and compare the published version with its source."
+      : result.evidenceAgainst.length
+        ? "Compare the matching release with the registry provenance and install hooks."
+        : "Verify the exact tag and publishing workflow with maintainers. The returned evidence is insufficient.";
+    result.stopReason = allowance.remaining ? "Completed the bounded release and issue review." : "Investigation allowance exhausted.";
+    if (result.notFound.some(item => item.includes("(budget)"))) result.stopReason = "Scan or investigation budget exhausted.";
     await explain(p, result, scope);
     if (!requested) return result;
     // Last, so a busy investigation gives up this context before the release, the issues or the explanation.
     const response = await scope.ctx.callDiscovered({ goal: "repository", owner, repo });
-    if (!response.ok) result.notFound.push("GitHub repository unavailable (" + response.reason + ").");
+    if (!response.ok) result.notFound.push(githubGap("repository", response.reason));
     else {
-      const { full_name: name, archived } = response.data as { full_name?: unknown; archived?: unknown };
-      if (String(name).toLowerCase() !== (owner + "/" + repo).toLowerCase())
-        result.notFound.push("GitHub now lists this repository under another name.");
-      else if (archived === true)
-        result.evidenceFor.push({ text: "The source repository is archived, so this version may get no fixes.", url: base });
-      else if (archived === false)
-        result.evidenceAgainst.push({ text: "The source repository is public and not archived. This does not verify the release.", url: base });
-      else result.notFound.push("GitHub did not say whether the repository is archived.");
+      const { archived, gap } = repositoryStatus(response.data, owner + "/" + repo);
+      if (gap) result.notFound.push(gap);
+      else result.repositoryContext = [{
+        text: archived ? "The source repository is archived." : "The source repository is not archived.",
+        url: base,
+      }];
     }
     return result;
   });

@@ -186,3 +186,13 @@ test("follow-up fits narrow screens", async ({ page }) => {
       .toEqual({ overflow: 0, small: 0 });
   }
 });
+
+test("production preview has no delivery control", async ({ page }) => {
+  const calls = await finishedScan(page, "mixed-", () => ({ json: { ...preview().json, previewOnly: true } }));
+  await open(page, /^View evidence for sample-threshold/);
+  await drawer(page).getByRole("button", { name: "Preview Discord message" }).click();
+  await expect(drawer(page).locator("figure")).toContainText(message);
+  await expect(drawer(page)).toContainText("Preview only");
+  await expect(drawer(page).getByRole("button", { name: /approve|send/i })).toHaveCount(0);
+  expect(calls.map(c => c.body.action)).toEqual(["preview"]);
+});

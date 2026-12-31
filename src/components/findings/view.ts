@@ -44,6 +44,7 @@ export function coverageLabel(p: PackageFinding): string {
 }
 
 export function versionLabel(p: PackageFinding): string {
+  if (p.declaration) return p.declaration;
   if (p.currentVersion !== null) return p.currentVersion;
   return p.declaredRange === null ? "No exact version" : `${p.declaredRange} (range, no exact version)`;
 }

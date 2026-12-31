@@ -31,10 +31,13 @@ export function InvestigationDetails({ investigation: i }: { investigation: Inve
       <p>This does not change the verdict or score.</p>
       <EvidenceList title="Supports the concern" items={i.evidenceFor} />
       <EvidenceList title="Against the concern" items={i.evidenceAgainst} />
+      {i.repositoryContext && <EvidenceList title="Repository context" items={i.repositoryContext} />}
       <h4 className="mt-4 font-semibold">Alternative explanation</h4>
       <p>{i.innocentExplanation ? <Plain>{i.innocentExplanation}</Plain> : "None recorded"}</p>
       <h4 className="mt-4 font-semibold">Not found</h4>
       <TextList items={i.notFound} empty="None recorded" />
+      {i.stopReason && <><h4 className="mt-4 font-semibold">Why the review stopped</h4><p><Plain>{i.stopReason}</Plain></p></>}
+      {i.nextStep && <><h4 className="mt-4 font-semibold">Next step</h4><p><Plain>{i.nextStep}</Plain></p></>}
     </>
   );
 }
@@ -48,7 +51,7 @@ export function Evidence({ finding: p, titleId, investigation, alert }: {
   const repo = p.repoMetadata;
   const checks = splitChecks(p.checksRun);
   const context: [string, string][] = [
-    ["Last release", repo.lastReleaseDate ? utc(repo.lastReleaseDate) : "Unknown"],
+    ["Previous release", repo.lastReleaseDate ? utc(repo.lastReleaseDate) : "Unknown"],
     ["Gap before release", repo.dormancyGapDays === null ? "Unknown" : `${repo.dormancyGapDays} days`],
     ["Latest author", repo.latestAuthor ? publisherNames(repo.latestAuthor).join(", ") : "Unknown"],
     ["Maintainers", repo.maintainerCount === null ? "Unknown" : String(repo.maintainerCount)],
@@ -117,7 +120,7 @@ export function Evidence({ finding: p, titleId, investigation, alert }: {
           <p>Version <span className="font-mono"><Plain>{p.remediation.recommendedVersion}</Plain></span></p>
         )}
         <p><Plain>{p.remediation.rationale}</Plain></p>
-        {p.remediation.patchDiff && <div className="mt-3"><Diff label="Suggested diff, not applied">{p.remediation.patchDiff}</Diff></div>}
+        {p.remediation.patchDiff && <div className="mt-3"><Diff label="Illustrative change · review constraints and regenerate hashes">{p.remediation.patchDiff}</Diff></div>}
       </Section>
 
       {alert}
@@ -126,6 +129,7 @@ export function Evidence({ finding: p, titleId, investigation, alert }: {
         <dl className="context-list">
           {context.map(([label, value]) => <div key={label}><dt className="text-muted">{label}</dt><dd><Plain>{value}</Plain></dd></div>)}
         </dl>
+        {repo.repositoryGap && <p><Plain>{repo.repositoryGap}</Plain></p>}
         <SourceLink url={repo.repoUrl} />
       </Section>
     </div>

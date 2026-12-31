@@ -32,9 +32,10 @@ export function createSession(): Session {
       signal.throwIfAborted();
       const result = await client.callTool({ name, arguments: { code } }, undefined,
         { signal, timeout: 8000 });
-      if (result.isError) throw Error();
       const content = z.array(z.object({ type: z.literal("text"), text: z.string().max(2097152) })).length(1);
       const envelope = result.structuredContent ?? JSON.parse(content.parse(result.content)[0].text);
+      // Produck also flags an upstream HTTP error as a tool error. Its status decides whether a retry makes sense.
+      if (result.isError) return z.object({ result: z.looseObject({ status: z.int() }), error: z.null() }).parse(envelope).result;
       return z.object({ result: z.unknown() }).parse(envelope).result;
     },
     close() {

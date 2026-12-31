@@ -1,25 +1,44 @@
 # Detection evaluation
 
-Tested commit: `d068261` (merged `main`). Run on 2026-12-31. The detection code was unchanged from that commit.
-The rules were fixed beforehand in [PLAN.md](PLAN.md), and the exact versions were saved in `versions.json` before the first score.
+Twenty current releases, frozen in `versions.json` before the first score, and two offline replays. The rules were fixed beforehand in [PLAN.md](PLAN.md). Three live runs on 2026-12-31 are saved, and none has been replaced or edited.
 
 ## Results
 
-| Measure | Result |
-| --- | --- |
-| Comparison releases | 20 |
-| Completed | 11 |
-| Incomplete | 9 |
-| Known advisories | 0 |
-| Potential false alarms | 0 of 11 completed (0 of all 20) |
-| Confirmed false alarms | 0. Nothing was flagged, so there was nothing to review |
-| Median duration, completed cases | 2.7 s (11 cases) |
-| Same result when repeated on the same responses | 20 of 20 |
+| Measure | `initial` | `stabilization` | `postbuild` |
+| --- | ---: | ---: | ---: |
+| Tested commit | `d068261` | `24fd418` | `7577c5a` |
+| Comparison releases | 20 | 20 | 20 |
+| Completed | 11 | 4 | 11 |
+| Incomplete | 9 | 16 | 9 |
+| Known advisories | 0 | 0 | 0 |
+| Flagged, out of completed | 0 of 11 | 0 of 4 | 0 of 11 |
+| Median duration, completed cases | 2,735 ms | 3,576 ms | 3,470 ms |
+| Same result when repeated on the same responses | 20 of 20 | 20 of 20 | 20 of 20 |
+
+Always read the flagged count with the incomplete count. An incomplete case is not a pass.
+
+### Why the middle run completed fewer cases
+
+In `stabilization`, the advisory lookup through Produck was unavailable for the first 12 releases, express to @types/node, and worked for the last 8. That turned 7 releases that complete in the other runs into incomplete ones. The other 5 are incomplete in every run.
+
+- npm answered during the same scans, so the network was up.
+- The scoring and lookup code did not change between `24fd418` and `7577c5a`, and the last 8 lookups worked within the same run.
+- `postbuild` started less than three minutes later. It had full advisory coverage for all 20 releases and the same 20 outcomes as `initial`.
+
+This points to a temporary problem between the app and Produck. The runs did not record an HTTP status, so the cause is unknown. One good run shows that the lookup recovered, not that it cannot happen again.
+
+The medians are not a speed comparison. The middle one covers only 4 cases, and each run is a single pass on one computer.
+
+### After the last run
+
+Two transport fixes came later (`d1bcd5e` and `5134c22`). The app now reads the HTTP status inside a Produck error, so it can retry a 502, 503 or 504 once. We cannot say whether that would have helped the middle run. Scoring did not change: all 60 saved cases give the same verdict, score, signals and gaps when rescored offline with the final code.
 
 | Replay, offline and reported separately | Score | Verdict |
 | --- | ---: | --- |
 | axios 1.14.1 | 100 | Suspicious release, five signals |
 | axios 0.30.4 | 55 | Incomplete. Two signals, but its provenance is not documented |
+
+The outcomes below are from `initial` and `postbuild`, which agree on every release.
 
 | Release | Outcome | Reason if incomplete, or gap |
 | --- | --- | --- |
@@ -54,19 +73,19 @@ The rules were fixed beforehand in [PLAN.md](PLAN.md), and the exact versions we
 - **A known false alarm source did not appear.** LOST_TRUSTED_PUBLISHING would flag the normal axios 0.30.3 release (PLAN.md, section 3). That package is not in this list.
 - **GitHub is not connected in Produck.** Source tags, archived status and GitHub advisory details were unavailable. This left a gap in one completed case and changed no verdict.
 - **The replays show one incident.** They are reconstructed from later reports and do not measure general accuracy.
-- **Durations come from one run on one computer**, with one release per scan.
+- **Durations come from one computer**, with one release per scan.
 
-There has been no tuning. The first run is the only run.
+There has been no tuning. No rule, weight, release or saved result changed between runs.
 
 ## Commands
 
-Tests for the evaluation itself (`npm test` does not include this folder yet):
+Tests for the evaluation itself (`npm test` does not include this folder):
 
 ```sh
 node --conditions=react-server --experimental-strip-types --test "eval/*.test.ts"
 ```
 
-Score the saved evidence again, offline, and recount with any human reviews:
+Score the evidence of the latest run again, offline, and recount with any human reviews:
 
 ```sh
 node --conditions=react-server --experimental-strip-types eval/run.ts --check

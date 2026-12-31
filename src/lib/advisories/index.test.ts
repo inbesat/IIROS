@@ -159,3 +159,10 @@ test("no more than four lookups run at once, after a first one alone", async () 
 test("cancellation is not turned into a gap", async () => {
   await assert.rejects(checkAdvisories([demo], fakeReads({}, {}, AbortSignal.abort()).ctx), { name: "AbortError" });
 });
+
+test("a GitHub fallback can establish a match but never complete OSV coverage", async () => {
+  const result = await check(r => r.filter ? ok([{ ghsa_id: "GHSA-demo", severity: "high" }]) : fail("denied"));
+  assert.equal(result.coverage, "limited");
+  assert.deepEqual(result.calls.map(c => c.filter), [undefined, "reviewed", "malware"]);
+  assert.equal(result.advisories[0].id, "GHSA-demo");
+});

@@ -81,6 +81,10 @@ function parsePublisher(text: string | null) {
   return { name: match?.[1].trim() || null, email: match?.[2]?.trim() || null };
 }
 
+function displayName(name: string | null) {
+  return name && !name.includes("@") ? name : "Name unavailable";
+}
+
 function changedPublisher({ release, baseline }: History): Outcome {
   if (release.trustedPublisher) return null;
   const now = parsePublisher(release.publisher);
@@ -95,8 +99,10 @@ function changedPublisher({ release, baseline }: History): Outcome {
   if (changed === null) return "publisher name or email could not be compared";
   if (release.trustedPublisher === null) return "publisher changed, but trusted publishing is unknown";
   return {
-    evidence: "The publisher name or email does not appear in " + baseline.length + " earlier release(s).",
-    before: [...new Set(baseline.map(r => r.publisher))].join(", "), after: release.publisher!,
+    evidence: [isNew("name") && "Publisher name changed.", isNew("email") && "Publisher email changed."]
+      .filter(Boolean).join(" "),
+    before: [...new Set(known.map(p => displayName(p.name)))].join(", "),
+    after: displayName(now.name),
   };
 }
 

@@ -128,19 +128,55 @@ test("an investigation also reads the public repository record", async () => {
   const repository = (body: unknown) => ({ [githubRoute()]: { status: 200, body }, [githubRoute("/issues")]: { status: 200, body: [] } });
   const active = await review(repository({ full_name: "acme/demo", archived: false }));
   assert.deepEqual(active.used, ["list public issues of a repository: success", "get public repository metadata: success"]);
-  assert.deepEqual(active.investigation.evidenceAgainst,
-    [{ text: "The source repository is public and not archived. This does not verify the release.", url: page }]);
+  assert.deepEqual([active.investigation.evidenceFor, active.investigation.evidenceAgainst], [[], []]);
+  assert.deepEqual(active.investigation.repositoryContext,
+    [{ text: "The source repository is not archived.", url: page }]);
   assert.ok(active.investigation.notFound.includes("GitHub releases unavailable (denied)."));
   assert.ok(active.sent.length <= 8);
   const archived = await review(repository({ full_name: "acme/demo", archived: true }));
-  assert.deepEqual(archived.investigation.evidenceFor, [{ text: "The source repository is archived, so this version may get no fixes.", url: page }]);
+  assert.deepEqual([archived.investigation.evidenceFor, archived.investigation.evidenceAgainst], [[], []]);
+  assert.deepEqual(archived.investigation.repositoryContext, [{ text: "The source repository is archived.", url: page }]);
 });
 test("an unknown or renamed repository is a gap, never evidence", async () => {
-  for (const [reply, gap] of [[{ status: 500 }, "GitHub repository unavailable (unavailable)."],
+  for (const [reply, gap] of [[{ status: 500 }, "GitHub repository unavailable."],
     [{ status: 200, body: { full_name: "acme/demo" } }, "GitHub did not say whether the repository is archived."],
     [{ status: 200, body: { full_name: "other/name", archived: false } }, "GitHub now lists this repository under another name."]] as const) {
     const { investigation } = await review({ [githubRoute()]: reply });
     assert.deepEqual([investigation.evidenceFor, investigation.evidenceAgainst], [[], []]);
     assert.ok(investigation.notFound.includes(gap), gap);
+  }
+});
+
+test("distinct conditions reuse the same release and advisory reads", async () => {
+  const session = produck({ [osvRoute]: { status: 200, body: {} } });
+  let reads = 0;
+  const scan = createScanHandler({ detection, open: session.open, get: async () => {
+    reads++;
+    return new Response("", { status: 404 });
+  } });
+  const nt = 'Demo[x]==1.0.0; os_name=="nt"';
+  const report = await finish(await scan(post(requirements(nt, nt + " --hash=sha256:aa",
+    'Demo[x]==1.0.0; os_name=="posix"', "Demo==1.0.0", "demo==1.0.0;", "demo>=1; unknown expression"))));
+  assert.equal(report.packages.length, 4);
+  assert.equal(report.target.coverage?.invalid, 1);
+  assert.equal(report.target.coverage?.exact, 3);
+  assert.equal(report.packages[3].currentVersion, null);
+  assert.equal(reads, 1);
+  assert.equal(session.sent.filter(s => s.startsWith("execute")).length, 1);
+  assert.equal(new Set(report.packages.map(p => packageKey({ ...p, version: p.currentVersion }))).size, 4);
+  assert.match(report.packages[1].declaration!, /Demo\[x\].*posix/);
+});
+
+test("publisher addresses stay out of complete and partial SSE including traces", async () => {
+  for (const status of [200, 403]) {
+    const get = async () => Response.json(npmPackage("demo", ["1.0.0", "1.0.1", "1.0.2"].map((v, i) =>
+      [v, "2025-0" + (i + 1) + "-01T00:00:00Z",
+        { _npmUser: { name: "demo", email: (i === 2 ? "new" : "old") + "@private.invalid" } }])));
+    const response = await createScanHandler({ detection, get, open: produck({ [osvRoute]: { status, body: {} } }).open })(post(demo));
+    const body = await response.text();
+    assert.ok(!body.includes("@private.invalid"));
+    const report = await finish(new Response(body));
+    assert.match(JSON.stringify(report.packages[0].behavioralSignals), /email changed/);
+    assert.equal(report.summary.incompletePackages, Number(status !== 200));
   }
 });
