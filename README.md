@@ -18,10 +18,31 @@ It gives you a reason to look at a release. It does not decide whether a release
 | Live agent activity | Offline axios replay |
 | --- | --- |
 | ![Produck search and call entries during a live scan](demo/screenshots/progress.png) | ![REPLAY evidence for axios 1.14.1, with before and after values](demo/screenshots/replay.png) |
-| **Follow-up investigation** | **On a phone** |
-| ![Investigation result with gaps, reason for stopping and next step](demo/screenshots/desktop-investigation.png) | ![Findings on a phone](demo/screenshots/phone-findings.png) |
+| **Project summary for a repository scan** | **Follow-up investigation** |
+| ![AI-written project summary with unverified project links](demo/screenshots/repository.png) | ![Investigation result with gaps, reason for stopping and next step](demo/screenshots/desktop-investigation.png) |
 
 More detail: [project write-up](demo/write-up.md), [evaluation](eval/README.md), [scan API](src/app/api/scan/README.md), [trace examples](traces/README.md), [final audit](FINAL-AUDIT.md).
+
+## Two ways to run a review
+
+```mermaid
+flowchart TD
+  Agent[Coding agent] -->|Streamable HTTP| Tools["/api/mcp • check_package • check_manifest"]
+  Browser[Web dashboard] -->|POST /api/scan| Scan[Shared scan and deterministic rules]
+  Tools --> Scan
+  Scan -->|MCP search and execute| P[Produck Code Mode]
+  P --> A[OSV / GitHub / Exa]
+  Scan -->|Direct metadata| R[npm / PyPI / raw GitHub]
+  Browser -->|Separate requests| Follow[Project summary and manual investigation]
+  Follow --> P
+  Follow --> R
+  Follow --> M[Optional model]
+  Scan -->|Optional explanation| M
+  Scan -->|SSE findings and trace| Browser
+  Tools -->|Structured result| Agent
+```
+
+In the browser, choose **Repository** and enter a public GitHub URL, or choose **Upload a file** to select, drop or paste a supported file. Choose **Preset** for the offline replay or an authorized live example. Start the scan, inspect activity, then open a finding with **View evidence**. Review the gaps before following any suggestion. **Download trace** saves the scan events. Project summaries and manual reviews have their own activity lists.
 
 ## Setup
 
@@ -73,7 +94,14 @@ npx playwright install chromium
 npm run test:ui
 ```
 
-`npm run test:ui` builds the app and tests it in a browser with all keys blanked. The Playwright install is needed once. The evaluation has its own commands in [eval/README.md](eval/README.md).
+The evaluation tests are separate:
+
+```sh
+node --conditions=react-server --experimental-strip-types --test "eval/*.test.ts"
+node --conditions=react-server --experimental-strip-types eval/run.ts --check
+```
+
+`npm run test:ui` builds the app and tests it in a browser with all keys blanked. The Playwright install is needed once. `--check` rescores the latest saved run offline. See [eval/README.md](eval/README.md).
 
 <!-- P1-DEPLOYMENT-NOTES: start -->
 ## Deployment
@@ -89,32 +117,66 @@ The app is also an MCP server, at `/api/mcp`. For Claude Code, against a local s
 claude mcp add --transport http phantomsbom http://localhost:3000/api/mcp
 ```
 
-With `DEMO_PASSWORD` set, add `--header "Authorization: Basic <base64 of demo:password>"`.
+For protected servers use your client’s secret store for HTTP Basic authentication as `demo`. Keep credentials out of commands, URLs and recordings.
 
 | Tool | Input | Answer |
 | --- | --- | --- |
 | `check_package` | npm or PyPI, a name and optionally an exact version. Without one it checks the latest | One decision for that release |
 | `check_manifest` | The text of a supported dependency file | Packages that need review or are incomplete, and counts |
 
-The decision is `stop_and_review`, `incomplete` or `no_alert`. The answer holds IDs, numbers and links, but no text from registries, advisories or web pages, because an agent might follow instructions hidden in it. Each call runs the same scan as the page and counts toward the same limits. In our tests one package took about 4 seconds.
+### Reproducible local SDK demo
+
+Start the app on port 3000. Run the official SDK client in another terminal. Set `PORT` in that shell for another local port. With Basic authentication enabled, load the password locally using Node’s `--env-file=.env.local` option. Each command starts an independent scan.
+
+```sh
+node demo/mcp.mjs
+node demo/mcp.mjs --manifest
+```
+
+The requests and complete captured replies are in [package example](demo/latest-mcp-example.json) and [manifest example](demo/latest-mcp-manifest.json). The demo prints the result and never installs anything.
+
+```json
+{"name":"check_package","arguments":{"ecosystem":"npm","name":"lodash","version":"4.17.20"}}
+```
+
+```json
+{"name":"check_manifest","arguments":{"filename":"requirements.txt","content":"requests>=2; os_name==\"posix\""}}
+```
+
+Part of the real reply for lodash 4.17.20, from a local production server on 31 December 2026:
+
+```json
+{
+  "package": "lodash", "version": "4.17.20", "decision": "stop_and_review", "triageScore": 25,
+  "advisoryCoverage": "full", "comparisonCoverage": "full",
+  "suggestedVersion": "4.18.0", "suggestedVersionVerified": false,
+  "humanReview": "stop_before_install",
+  "signals": [{ "id": "PUBLISHER_CHANGED", "weight": 25 }],
+  "notChecked": ["REPOSITORY_IDENTITY_OR_STATUS"]
+}
+```
+
+The full reply also lists four advisories. OSV answered through Produck, and both GitHub calls failed. The manifest example is incomplete on purpose. It has a range and a condition, so nothing was looked up.
+
+A decision can be `stop_and_review`, `incomplete` or `no_alert`. Each listed entry includes version source, conditional status, coverage, advisory IDs, signal weights and a human review step. Headline prose stays out. The response separates unverified links from advisories. No suggested version or installation is verified. Without an explicit version, a registry selection may differ from the local resolver. An unavailable selection has no established release.
+
+Manifest output lists up to 50 review entries. Check `unlisted` and `truncation`, then open the file in the dashboard to review all retained entries. The 500-entry parser limit is separate. The same response includes scan activity. Browser scans have different IDs and review sessions.
 
 ## How a scan works
 
-1. **Manifest.** Read the entries and their exact versions. A repository is read at its default branch, in the root folder only. A lockfile is used before the file it was made from, in this order: `package-lock.json`, `yarn.lock`, `pnpm-lock.yaml`, then `package.json`. For Python the first of `uv.lock`, `poetry.lock` and `Pipfile.lock` is read, and `requirements.txt` adds only what that lockfile does not cover.
+1. **Manifest.** Read the repository root at its default branch. Compare `package.json` with the first readable lock in npm, Yarn, pnpm order. Compare `requirements.txt` with the first readable lock in uv, Poetry, Pipfile order. Missing, incompatible and uncertain declarations remain visible. Supported ranges can use a unique compatible lock resolution. A standalone upload has no companion files.
 2. **Advisories.** Ask Produck about each exact version. Above 10 versions, one Produck call looks up 20 of them inside its sandbox and returns only the fields we use, so 500 entries need about 25 calls.
 3. **Release metadata.** Compare up to 150 releases, six at a time, with up to 10 earlier stable versions on the same major line. For Python, this includes PyPI's upload proofs.
 4. **Investigation.** For suspicious releases, look for GitHub releases, GitHub issues and reports on the web. You can also ask for this from the evidence panel.
 5. **Report.** Show verdicts, signals, gaps and the calls made.
 
-In a test on 31 December 2026, all 146 readable npm entries of [openclaw](https://github.com/openclaw/openclaw) got both checks in 31 seconds.
-
 ### About this project
 
-For a repository, the page also says what the project is. The server reads its README and GitHub details, searches the web for it, and asks the model for a summary of at most 80 words. This is labelled as AI text and never reaches a verdict or the trace. Without a model, the page shows the GitHub description.
+The server validates the GitHub owner and repository name before using facts. A README from the requested path can still support a summary if repository details fail. Exa links require a project-specific URL and remain unverified. The optional AI summary uses the README and matched metadata. It cannot influence a verdict. A matching GitHub description can serve as fallback.
 
 ### Web evidence
 
-The web search runs through Produck with Exa. It keeps up to three results from a [fixed list of security publishers](src/lib/agent/web.ts), and only if the title names the package and a security concern. They are links to read. They never change a score or a verdict. A package is searched only if a public registry record confirms its name.
+Produck searches via Exa. Up to three [approved publisher](src/lib/agent/web.ts) headlines are shown as unverified leads with publisher, available date, link, version scope and any reassuring language detected. A version mention establishes no impact. Neither search headlines nor issue titles count as evidence for the concern. Failed or empty searches cannot establish safety.
 
 ### Where Produck runs
 
@@ -130,9 +192,11 @@ When a scan needs a kind of data for the first time, the server searches Produck
 | Exa web search | Security reports in investigations, and project pages | Works. May use paid credits |
 | GitHub releases, tags, global advisories | Matching releases and source tags, second advisory source | Refused. Need a GitHub account connected in Produck |
 
-The [saved live scan](traces/final-stack.json) found four known advisories in 8.9 seconds. It used 2 Produck searches, 8 Produck calls and 4 direct npm reads. OSV and GitHub both answered. Three GitHub calls failed, and none was recovered by a retry. GitHub later refused every public read with HTTP 403, so a scan today may show OSV only. The [probe notes](produck-check.md) list every service we tried.
+The [latest saved scan](traces/latest-live-scan.json) of four old npm packages found known advisories in all four in 8.6 seconds. It used 2 Produck searches, 7 Produck calls and 4 direct npm reads. OSV answered every lookup. All three GitHub calls failed, two of them with HTTP 502, and the retry did not help. An [earlier scan](traces/final-stack.json) did get one GitHub answer, so expect it to vary.
 
-Discovery is dynamic within limits. The server asks Produck at runtime which service and route fit a goal, and whether we have access. The goals and the routes it may accept are a fixed list, so it cannot invent a new operation. If OSV is unavailable, the scan can look for a match in GitHub's advisories, but that alone never counts as a complete check.
+The [latest repository scan](traces/latest-repository.json), of `surikov/webaudiofont`, covered 20 packages in 20.8 seconds. It found four packages with known advisories and one suspicious release. Five packages were incomplete. One Produck call looked up all 20 advisories: 147 KB was read in the sandbox and 41 KB came back. The [probe notes](produck-check.md) list every service we tried.
+
+PhantomSBOM dynamically discovers and validates available services within an approved set of defensive capabilities. The server asks Produck at runtime which service and route fit a goal, and whether we have access. The goals and the routes it may accept are a fixed list, so it cannot invent a new operation. If OSV is unavailable, the scan can look for a match in GitHub's advisories, but that alone never counts as a complete check.
 
 A read that fails with 502, 503 or 504 is retried once. The report counts a recovery only if the retry worked. No live scan has had one so far.
 
@@ -149,7 +213,7 @@ These calls do not go through Produck. The report labels them "Direct call".
 
 ### What the model does
 
-The model has two jobs. It writes the summary in "About this project", from the README, GitHub details and web page titles.
+The model has two jobs. It writes the summary in "About this project", from available README text and validated GitHub details.
 
 In an investigation, it picks one alternative explanation from a short fixed list of those that fit the signals. It never changes a score or a verdict, and here it cannot add text or links. For this it receives signal names, the list and four yes or no facts about the evidence, not package names or your manifest. If the model is unavailable, fixed rules pick instead and the report says so.
 
@@ -181,15 +245,17 @@ The first matching row decides the verdict:
 
 ## Results
 
-We fixed the rules and chose 20 current releases before scoring them, then ran the same set three times on 31 December 2026. Every run is kept.
+We fixed the rules and chose 20 current releases before scoring them, then ran the same set five times on 31 December 2026. Every run is kept.
 
 | Run | Completed | Incomplete | Flagged | Median, completed |
 | --- | ---: | ---: | ---: | ---: |
 | `initial` | 11 | 9 | 0 | 2.7 s |
 | `stabilization` | 4 | 16 | 0 | 3.6 s |
 | `postbuild` | 11 | 9 | 0 | 3.5 s |
+| `audit-v3` | 14 | 6 | 0 | 6.4 s |
+| `python-comparison`, current code | 18 | 2 | 0 | 6.5 s |
 
-The middle run lost its first 12 advisory lookups to a temporary problem reaching the service. Zero flags in 11 completed releases is not a false alarm rate. The sample is small and hand-picked, and incomplete cases are not passes. See the [method and limitations](eval/README.md).
+The `stabilization` run lost its first 12 advisory lookups to a temporary problem reaching the service. In `audit-v3`, three npm releases completed that were too large to read before. `python-comparison` completed the four Python packages, because we changed how Python releases are compared after seeing the earlier runs. TypeScript and commander stayed incomplete. Zero flags in 18 completed releases is not a false alarm rate. The sample is small and hand-picked, and incomplete cases are not passes. See the [method and limitations](eval/README.md).
 
 **REPLAY, offline.** Two axios releases from one incident, rebuilt from later public reports, with the advisory check turned off. They do not measure accuracy.
 
@@ -197,8 +263,6 @@ The middle run lost its first 12 advisory lookups to a temporary problem reachin
 | --- | ---: | --- |
 | axios 1.14.1 | 100 | Suspicious release, five signals |
 | axios 0.30.4 | 55 | Incomplete. Essential evidence is missing |
-
-Our live scans found known advisories. The openclaw scan also flagged two releases, jszip 3.10.2 and music-metadata 12.8.5, because their publishing changed. The investigations found no report about either, so these may be ordinary changes.
 
 ## Privacy and coverage
 
@@ -210,10 +274,10 @@ Distinct Python conditions stay separate. We count declarations after deduplicat
 
 - **GitHub is not connected in Produck.** Tags, releases and global advisories are unavailable. A release without a recorded source commit gets a gap instead of a source check.
 - **Archived status is often unknown.** The scan looks it up last, for 5 seconds at most, and only with calls it can spare. Missing or renamed repository identities leave status unknown. Check the evidence gaps.
-- **Python checks rest on less data.** PyPI shows whether a release has an upload proof from trusted publishing, but not who uploaded it or its source commit. A trusted upload that skipped the proof counts as having none. A release with a wheel counts as having no install code, because installing a wheel only copies files. We do not open the wheel, so code that runs later, on import or when Python starts, is not covered. A release with only a source archive stays incomplete.
+- **Python distribution uncertainty.** Upload proofs and available wheels or sources describe published files. We do not know which file an installer will pick, and we do not read build code. We check whether a release relies more on building from source than the previous one did. If it does, or if we cannot tell, the result is incomplete unless a known advisory takes priority. A change inside existing build code is not seen.
 - **Large projects get fewer release comparisons.** A scan stops at 60 seconds, 400 outside calls, 500 entries and 150 release comparisons. Every exact version can still get its advisory lookup. The report lists what was left out.
 - **A web search can miss a report.** Finding nothing is not evidence that a release is fine.
-- **Version ranges are not resolved.** An entry without an exact version is incomplete, so a lockfile gives better results than `package.json`.
+- **Arbitrary ranges are not resolved.** An entry without an exact version is incomplete, so a lockfile gives better results than `package.json`.
 - **Private sources are skipped.** This covers Git, URL and file dependencies, other registries and private repositories.
 - **State lives in the memory of one process.** Follow-up investigations work for 15 minutes after a scan, and a restart ends them.
 - **The rules can flag a normal release.** The evaluation notes one case, axios 0.30.3.

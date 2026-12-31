@@ -19,9 +19,9 @@ export function metadataKey(d: Pick<Dependency, "ecosystem" | "name" | "version"
   return JSON.stringify([d.ecosystem, d.name, d.version ?? d.declaredRange]);
 }
 
-/** Distinct Python declarations can share one exact release lookup. */
+/** Distinct Python declarations and npm aliases can share one exact release lookup. */
 export function packageKey(d: Parameters<typeof metadataKey>[0] & { declaration?: string }): string {
-  return d.ecosystem === "PyPI"
+  return d.ecosystem === "PyPI" || d.declaration
     ? JSON.stringify([d.ecosystem, d.name, d.version, d.declaration ?? d.declaredRange])
     : metadataKey(d);
 }
@@ -69,6 +69,8 @@ export type Release = {
   dependencyFirstPublishedAt: Record<string, string | null>;
   installHooks: string[] | null; // Names only. Never include script bodies.
   dependenciesWithInstallHooks: string[] | null;
+  /** PyPI only. How much an ordinary install relies on building the source archive, judged from the listed files. */
+  buildFromSource?: "not_needed" | "some_systems" | "required" | null;
 };
 export type ReleaseEvidence = {
   dependency: Dependency;

@@ -1766,6 +1766,1050 @@
           "repeatable": true
         }
       ]
+    },
+    {
+      "label": "audit-v3",
+      "reason": "Verify frozen comparisons after registry identity, batching and distribution changes",
+      "startedAt": "2026-12-31T15:03:15.683Z",
+      "testedCommit": "f36a0d8ca0a0f4ff55207f3b649dc12ea5a122ab",
+      "detectionCodeChangedSinceCommit": false,
+      "node": "v24.14.1",
+      "frozenVersionsSha256": "2cca5d6c9f322e5cdde7b8a6a6c6d7f34526eb02510fddc91a05dc889cceefa3",
+      "summary": {
+        "total": 20,
+        "completed": 14,
+        "incomplete": 6,
+        "knownAdvisory": 0,
+        "flagged": 0,
+        "belowThreshold": 14,
+        "potentialFalseAlarms": {
+          "count": 0,
+          "completedNormal": 14,
+          "rate": 0,
+          "ofAllCases": "0 of 20",
+          "names": []
+        },
+        "confirmedFalseAlarms": [],
+        "incompleteAtOrAboveThreshold": [],
+        "medianDurationMs": {
+          "value": 6382,
+          "completedCases": 14
+        }
+      },
+      "replays": {
+        "networkAttempts": 0,
+        "repeatable": true,
+        "cases": [
+          {
+            "name": "axios@1.14.1",
+            "outcome": "flagged",
+            "verdict": "ORANGE_SUSPICIOUS_RELEASE",
+            "score": 100,
+            "behavioralSignals": [
+              {
+                "signalId": "LOST_TRUSTED_PUBLISHING",
+                "weight": 40,
+                "evidence": "9 of 10 earlier releases had trusted publishing or provenance. This one does not.",
+                "sourceUrl": null,
+                "before": "9 of 10 releases",
+                "after": "None"
+              },
+              {
+                "signalId": "NEW_YOUNG_DEPENDENCY",
+                "weight": 30,
+                "evidence": "New dependency first published less than 7 days earlier: plain-crypto-js (18 hours).",
+                "sourceUrl": null,
+                "before": "Not a dependency",
+                "after": "plain-crypto-js"
+              },
+              {
+                "signalId": "PUBLISHER_CHANGED",
+                "weight": 25,
+                "evidence": "Publisher email changed.",
+                "sourceUrl": null,
+                "before": "github actions, jasonsaayman",
+                "after": "jasonsaayman"
+              },
+              {
+                "signalId": "NEW_INSTALL_SCRIPT",
+                "weight": 25,
+                "evidence": "New since the previous release: install script in new dependency plain-crypto-js.",
+                "sourceUrl": null,
+                "before": "None",
+                "after": "install script in new dependency plain-crypto-js"
+              },
+              {
+                "signalId": "NO_MATCHING_SOURCE",
+                "weight": 20,
+                "evidence": "10 of 10 earlier releases had a gitHead or matching tag. This one does not.",
+                "sourceUrl": null,
+                "before": "10 of 10 releases",
+                "after": "None"
+              }
+            ],
+            "couldNotCheck": [],
+            "action": "REVIEW_PREVIOUS"
+          },
+          {
+            "name": "axios@0.30.4",
+            "outcome": "incomplete",
+            "verdict": "GREY_INCOMPLETE",
+            "score": 55,
+            "behavioralSignals": [
+              {
+                "signalId": "NEW_YOUNG_DEPENDENCY",
+                "weight": 30,
+                "evidence": "New dependency first published less than 7 days earlier: plain-crypto-js (19 hours).",
+                "sourceUrl": null,
+                "before": "Not a dependency",
+                "after": "plain-crypto-js"
+              },
+              {
+                "signalId": "NEW_INSTALL_SCRIPT",
+                "weight": 25,
+                "evidence": "New since the previous release: install script in new dependency plain-crypto-js.",
+                "sourceUrl": null,
+                "before": "None",
+                "after": "install script in new dependency plain-crypto-js"
+              }
+            ],
+            "couldNotCheck": [
+              "LOST_TRUSTED_PUBLISHING: trusted publishing or provenance unknown for this release",
+              "PUBLISHER_CHANGED: publisher name or email could not be compared",
+              "NO_MATCHING_SOURCE: a gitHead or matching tag unknown for this release"
+            ],
+            "action": "AUDIT_BEFORE_MERGE"
+          }
+        ]
+      },
+      "cases": [
+        {
+          "name": "express",
+          "version": "5.3.0",
+          "ecosystem": "npm",
+          "publishedAt": "2026-10-09T12:56:54.505Z",
+          "outcome": "below threshold",
+          "verdict": "GREEN_NO_SIGNALS",
+          "score": 0,
+          "durationMs": 6624,
+          "knownMalware": false,
+          "advisoryCoverage": "full",
+          "vulnerabilities": [],
+          "behavioralSignals": [],
+          "couldNotCheck": [],
+          "incompleteReasons": [],
+          "action": "NO_ACTION",
+          "repeatable": true
+        },
+        {
+          "name": "react",
+          "version": "19.3.1",
+          "ecosystem": "npm",
+          "publishedAt": "2026-10-14T16:47:15.290Z",
+          "outcome": "below threshold",
+          "verdict": "GREEN_NO_SIGNALS",
+          "score": 0,
+          "durationMs": 6455,
+          "knownMalware": false,
+          "advisoryCoverage": "full",
+          "vulnerabilities": [],
+          "behavioralSignals": [],
+          "couldNotCheck": [],
+          "incompleteReasons": [],
+          "action": "NO_ACTION",
+          "repeatable": true
+        },
+        {
+          "name": "lodash",
+          "version": "4.18.1",
+          "ecosystem": "npm",
+          "publishedAt": "2026-04-01T21:01:20.458Z",
+          "outcome": "below threshold",
+          "verdict": "GREEN_NO_SIGNALS",
+          "score": 0,
+          "durationMs": 5734,
+          "knownMalware": false,
+          "advisoryCoverage": "full",
+          "vulnerabilities": [],
+          "behavioralSignals": [],
+          "couldNotCheck": [],
+          "incompleteReasons": [],
+          "action": "NO_ACTION",
+          "repeatable": true
+        },
+        {
+          "name": "typescript",
+          "version": "7.1.2",
+          "ecosystem": "npm",
+          "publishedAt": "2026-12-17T21:07:07.951Z",
+          "outcome": "incomplete",
+          "verdict": "GREY_INCOMPLETE",
+          "score": 0,
+          "durationMs": 6974,
+          "knownMalware": false,
+          "advisoryCoverage": "full",
+          "vulnerabilities": [],
+          "behavioralSignals": [],
+          "couldNotCheck": [
+            "LOST_TRUSTED_PUBLISHING: fewer than two earlier releases to compare"
+          ],
+          "incompleteReasons": [
+            "Missing essential checks: 1"
+          ],
+          "action": "AUDIT_BEFORE_MERGE",
+          "repeatable": true
+        },
+        {
+          "name": "vite",
+          "version": "8.4.6",
+          "ecosystem": "npm",
+          "publishedAt": "2026-12-24T05:15:29.329Z",
+          "outcome": "below threshold",
+          "verdict": "GREEN_NO_SIGNALS",
+          "score": 0,
+          "durationMs": 8379,
+          "knownMalware": false,
+          "advisoryCoverage": "full",
+          "vulnerabilities": [],
+          "behavioralSignals": [],
+          "couldNotCheck": [
+            "NO_MATCHING_SOURCE: a gitHead or matching tag unknown for 10 earlier release(s)",
+            "Source tags could not be checked completely"
+          ],
+          "incompleteReasons": [],
+          "action": "NO_ACTION",
+          "repeatable": true
+        },
+        {
+          "name": "zod",
+          "version": "4.6.7",
+          "ecosystem": "npm",
+          "publishedAt": "2026-10-12T16:29:37.778Z",
+          "outcome": "below threshold",
+          "verdict": "GREEN_NO_SIGNALS",
+          "score": 0,
+          "durationMs": 6113,
+          "knownMalware": false,
+          "advisoryCoverage": "full",
+          "vulnerabilities": [],
+          "behavioralSignals": [],
+          "couldNotCheck": [],
+          "incompleteReasons": [],
+          "action": "NO_ACTION",
+          "repeatable": true
+        },
+        {
+          "name": "commander",
+          "version": "15.1.0",
+          "ecosystem": "npm",
+          "publishedAt": "2026-11-07T01:27:22.311Z",
+          "outcome": "incomplete",
+          "verdict": "GREY_INCOMPLETE",
+          "score": 0,
+          "durationMs": 5853,
+          "knownMalware": false,
+          "advisoryCoverage": "full",
+          "vulnerabilities": [],
+          "behavioralSignals": [],
+          "couldNotCheck": [
+            "LOST_TRUSTED_PUBLISHING: fewer than two earlier releases to compare"
+          ],
+          "incompleteReasons": [
+            "Missing essential checks: 1"
+          ],
+          "action": "AUDIT_BEFORE_MERGE",
+          "repeatable": true
+        },
+        {
+          "name": "semver",
+          "version": "7.8.6",
+          "ecosystem": "npm",
+          "publishedAt": "2026-11-02T17:05:43.359Z",
+          "outcome": "below threshold",
+          "verdict": "GREEN_NO_SIGNALS",
+          "score": 0,
+          "durationMs": 6316,
+          "knownMalware": false,
+          "advisoryCoverage": "full",
+          "vulnerabilities": [],
+          "behavioralSignals": [],
+          "couldNotCheck": [],
+          "incompleteReasons": [],
+          "action": "NO_ACTION",
+          "repeatable": true
+        },
+        {
+          "name": "esbuild",
+          "version": "0.28.2",
+          "ecosystem": "npm",
+          "publishedAt": "2026-08-08T20:00:55.454Z",
+          "outcome": "below threshold",
+          "verdict": "GREEN_NO_SIGNALS",
+          "score": 0,
+          "durationMs": 6048,
+          "knownMalware": false,
+          "advisoryCoverage": "full",
+          "vulnerabilities": [],
+          "behavioralSignals": [],
+          "couldNotCheck": [],
+          "incompleteReasons": [],
+          "action": "NO_ACTION",
+          "repeatable": true
+        },
+        {
+          "name": "sharp",
+          "version": "0.35.6",
+          "ecosystem": "npm",
+          "publishedAt": "2026-11-28T19:02:33.435Z",
+          "outcome": "below threshold",
+          "verdict": "GREEN_NO_SIGNALS",
+          "score": 0,
+          "durationMs": 6062,
+          "knownMalware": false,
+          "advisoryCoverage": "full",
+          "vulnerabilities": [],
+          "behavioralSignals": [],
+          "couldNotCheck": [],
+          "incompleteReasons": [],
+          "action": "NO_ACTION",
+          "repeatable": true
+        },
+        {
+          "name": "@babel/core",
+          "version": "8.1.9",
+          "ecosystem": "npm",
+          "publishedAt": "2026-12-18T18:39:44.876Z",
+          "outcome": "below threshold",
+          "verdict": "GREEN_NO_SIGNALS",
+          "score": 0,
+          "durationMs": 6785,
+          "knownMalware": false,
+          "advisoryCoverage": "full",
+          "vulnerabilities": [],
+          "behavioralSignals": [],
+          "couldNotCheck": [
+            "NO_MATCHING_SOURCE: a gitHead or matching tag unknown for 10 earlier release(s)",
+            "Source tags could not be checked completely"
+          ],
+          "incompleteReasons": [],
+          "action": "NO_ACTION",
+          "repeatable": true
+        },
+        {
+          "name": "@types/node",
+          "version": "26.6.12",
+          "ecosystem": "npm",
+          "publishedAt": "2026-12-10T11:38:42.682Z",
+          "outcome": "below threshold",
+          "verdict": "GREEN_NO_SIGNALS",
+          "score": 0,
+          "durationMs": 7089,
+          "knownMalware": false,
+          "advisoryCoverage": "full",
+          "vulnerabilities": [],
+          "behavioralSignals": [],
+          "couldNotCheck": [
+            "NO_MATCHING_SOURCE: a gitHead or matching tag unknown for 10 earlier release(s)",
+            "Source tags could not be checked completely"
+          ],
+          "incompleteReasons": [],
+          "action": "NO_ACTION",
+          "repeatable": true
+        },
+        {
+          "name": "prettier",
+          "version": "3.10.3",
+          "ecosystem": "npm",
+          "publishedAt": "2026-12-14T03:00:08.820Z",
+          "outcome": "below threshold",
+          "verdict": "GREEN_NO_SIGNALS",
+          "score": 0,
+          "durationMs": 6594,
+          "knownMalware": false,
+          "advisoryCoverage": "full",
+          "vulnerabilities": [],
+          "behavioralSignals": [],
+          "couldNotCheck": [],
+          "incompleteReasons": [],
+          "action": "NO_ACTION",
+          "repeatable": true
+        },
+        {
+          "name": "yargs",
+          "version": "18.2.1",
+          "ecosystem": "npm",
+          "publishedAt": "2026-12-08T03:10:54.398Z",
+          "outcome": "below threshold",
+          "verdict": "GREEN_NO_SIGNALS",
+          "score": 0,
+          "durationMs": 6195,
+          "knownMalware": false,
+          "advisoryCoverage": "full",
+          "vulnerabilities": [],
+          "behavioralSignals": [],
+          "couldNotCheck": [],
+          "incompleteReasons": [],
+          "action": "NO_ACTION",
+          "repeatable": true
+        },
+        {
+          "name": "uuid",
+          "version": "14.0.3",
+          "ecosystem": "npm",
+          "publishedAt": "2026-10-10T00:30:19.423Z",
+          "outcome": "below threshold",
+          "verdict": "GREEN_NO_SIGNALS",
+          "score": 0,
+          "durationMs": 6358,
+          "knownMalware": false,
+          "advisoryCoverage": "full",
+          "vulnerabilities": [],
+          "behavioralSignals": [],
+          "couldNotCheck": [],
+          "incompleteReasons": [],
+          "action": "NO_ACTION",
+          "repeatable": true
+        },
+        {
+          "name": "follow-redirects",
+          "version": "1.16.3",
+          "ecosystem": "npm",
+          "publishedAt": "2026-11-08T16:53:16.878Z",
+          "outcome": "below threshold",
+          "verdict": "GREEN_NO_SIGNALS",
+          "score": 0,
+          "durationMs": 6405,
+          "knownMalware": false,
+          "advisoryCoverage": "full",
+          "vulnerabilities": [],
+          "behavioralSignals": [],
+          "couldNotCheck": [],
+          "incompleteReasons": [],
+          "action": "NO_ACTION",
+          "repeatable": true
+        },
+        {
+          "name": "requests",
+          "version": "2.34.2",
+          "ecosystem": "PyPI",
+          "publishedAt": "2026-05-14T19:25:26.443000Z",
+          "outcome": "incomplete",
+          "verdict": "GREY_INCOMPLETE",
+          "score": 0,
+          "durationMs": 7636,
+          "knownMalware": false,
+          "advisoryCoverage": "full",
+          "vulnerabilities": [],
+          "behavioralSignals": [],
+          "couldNotCheck": [
+            "NEW_INSTALL_SCRIPT: install scripts could not be compared",
+            "NO_MATCHING_SOURCE: a gitHead or matching tag unknown for 10 earlier release(s)",
+            "PyPI does not show who uploaded a release or its source commit",
+            "Wheels and source archives are listed. The selected artifact and build behavior depend on the environment.",
+            "Source tags could not be checked completely"
+          ],
+          "incompleteReasons": [
+            "Missing essential checks: 1"
+          ],
+          "action": "AUDIT_BEFORE_MERGE",
+          "repeatable": true
+        },
+        {
+          "name": "flask",
+          "version": "3.1.3",
+          "ecosystem": "PyPI",
+          "publishedAt": "2026-02-19T05:00:56.027585Z",
+          "outcome": "incomplete",
+          "verdict": "GREY_INCOMPLETE",
+          "score": 0,
+          "durationMs": 7090,
+          "knownMalware": false,
+          "advisoryCoverage": "full",
+          "vulnerabilities": [],
+          "behavioralSignals": [],
+          "couldNotCheck": [
+            "NEW_INSTALL_SCRIPT: install scripts could not be compared",
+            "NO_MATCHING_SOURCE: a gitHead or matching tag unknown for 7 earlier release(s)",
+            "PyPI does not show who uploaded a release or its source commit",
+            "Wheels and source archives are listed. The selected artifact and build behavior depend on the environment.",
+            "Source tags could not be checked completely"
+          ],
+          "incompleteReasons": [
+            "Missing essential checks: 1"
+          ],
+          "action": "AUDIT_BEFORE_MERGE",
+          "repeatable": true
+        },
+        {
+          "name": "numpy",
+          "version": "2.6.0",
+          "ecosystem": "PyPI",
+          "publishedAt": "2026-12-28T19:11:19.567099Z",
+          "outcome": "incomplete",
+          "verdict": "GREY_INCOMPLETE",
+          "score": 0,
+          "durationMs": 6814,
+          "knownMalware": false,
+          "advisoryCoverage": "full",
+          "vulnerabilities": [],
+          "behavioralSignals": [],
+          "couldNotCheck": [
+            "NEW_YOUNG_DEPENDENCY: dependency lists could not be compared",
+            "NEW_INSTALL_SCRIPT: install scripts could not be compared",
+            "NO_MATCHING_SOURCE: a gitHead or matching tag unknown for 10 earlier release(s)",
+            "PyPI does not show who uploaded a release or its source commit",
+            "Wheels and source archives are listed. The selected artifact and build behavior depend on the environment.",
+            "Requirements for this PyPI release could not be verified",
+            "Source tags could not be checked completely"
+          ],
+          "incompleteReasons": [
+            "Missing essential checks: 1"
+          ],
+          "action": "AUDIT_BEFORE_MERGE",
+          "repeatable": true
+        },
+        {
+          "name": "pydantic",
+          "version": "2.14.4",
+          "ecosystem": "PyPI",
+          "publishedAt": "2026-11-19T12:57:37.688752Z",
+          "outcome": "incomplete",
+          "verdict": "GREY_INCOMPLETE",
+          "score": 0,
+          "durationMs": 6942,
+          "knownMalware": false,
+          "advisoryCoverage": "full",
+          "vulnerabilities": [],
+          "behavioralSignals": [],
+          "couldNotCheck": [
+            "NEW_INSTALL_SCRIPT: install scripts could not be compared",
+            "NO_MATCHING_SOURCE: a gitHead or matching tag unknown for 10 earlier release(s)",
+            "PyPI does not show who uploaded a release or its source commit",
+            "Wheels and source archives are listed. The selected artifact and build behavior depend on the environment.",
+            "Source tags could not be checked completely"
+          ],
+          "incompleteReasons": [
+            "Missing essential checks: 1"
+          ],
+          "action": "AUDIT_BEFORE_MERGE",
+          "repeatable": true
+        }
+      ]
+    },
+    {
+      "label": "python-comparison",
+      "reason": "Python releases are now compared with earlier ones on whether they rely more on a source build. The rules, weights, threshold and frozen list are unchanged.",
+      "startedAt": "2026-12-31T15:41:11.727Z",
+      "testedCommit": "f50eec04425f86ade9709aaffae5d299060ec406",
+      "detectionCodeChangedSinceCommit": false,
+      "node": "v24.14.1",
+      "frozenVersionsSha256": "2cca5d6c9f322e5cdde7b8a6a6c6d7f34526eb02510fddc91a05dc889cceefa3",
+      "summary": {
+        "total": 20,
+        "completed": 18,
+        "incomplete": 2,
+        "knownAdvisory": 0,
+        "flagged": 0,
+        "belowThreshold": 18,
+        "potentialFalseAlarms": {
+          "count": 0,
+          "completedNormal": 18,
+          "rate": 0,
+          "ofAllCases": "0 of 20",
+          "names": []
+        },
+        "confirmedFalseAlarms": [],
+        "incompleteAtOrAboveThreshold": [],
+        "medianDurationMs": {
+          "value": 6524,
+          "completedCases": 18
+        }
+      },
+      "replays": {
+        "networkAttempts": 0,
+        "repeatable": true,
+        "cases": [
+          {
+            "name": "axios@1.14.1",
+            "outcome": "flagged",
+            "verdict": "ORANGE_SUSPICIOUS_RELEASE",
+            "score": 100,
+            "behavioralSignals": [
+              {
+                "signalId": "LOST_TRUSTED_PUBLISHING",
+                "weight": 40,
+                "evidence": "9 of 10 earlier releases had trusted publishing or provenance. This one does not.",
+                "sourceUrl": null,
+                "before": "9 of 10 releases",
+                "after": "None"
+              },
+              {
+                "signalId": "NEW_YOUNG_DEPENDENCY",
+                "weight": 30,
+                "evidence": "New dependency first published less than 7 days earlier: plain-crypto-js (18 hours).",
+                "sourceUrl": null,
+                "before": "Not a dependency",
+                "after": "plain-crypto-js"
+              },
+              {
+                "signalId": "PUBLISHER_CHANGED",
+                "weight": 25,
+                "evidence": "Publisher email changed.",
+                "sourceUrl": null,
+                "before": "github actions, jasonsaayman",
+                "after": "jasonsaayman"
+              },
+              {
+                "signalId": "NEW_INSTALL_SCRIPT",
+                "weight": 25,
+                "evidence": "New since the previous release: install script in new dependency plain-crypto-js.",
+                "sourceUrl": null,
+                "before": "None",
+                "after": "install script in new dependency plain-crypto-js"
+              },
+              {
+                "signalId": "NO_MATCHING_SOURCE",
+                "weight": 20,
+                "evidence": "10 of 10 earlier releases had a gitHead or matching tag. This one does not.",
+                "sourceUrl": null,
+                "before": "10 of 10 releases",
+                "after": "None"
+              }
+            ],
+            "couldNotCheck": [],
+            "action": "REVIEW_PREVIOUS"
+          },
+          {
+            "name": "axios@0.30.4",
+            "outcome": "incomplete",
+            "verdict": "GREY_INCOMPLETE",
+            "score": 55,
+            "behavioralSignals": [
+              {
+                "signalId": "NEW_YOUNG_DEPENDENCY",
+                "weight": 30,
+                "evidence": "New dependency first published less than 7 days earlier: plain-crypto-js (19 hours).",
+                "sourceUrl": null,
+                "before": "Not a dependency",
+                "after": "plain-crypto-js"
+              },
+              {
+                "signalId": "NEW_INSTALL_SCRIPT",
+                "weight": 25,
+                "evidence": "New since the previous release: install script in new dependency plain-crypto-js.",
+                "sourceUrl": null,
+                "before": "None",
+                "after": "install script in new dependency plain-crypto-js"
+              }
+            ],
+            "couldNotCheck": [
+              "LOST_TRUSTED_PUBLISHING: trusted publishing or provenance unknown for this release",
+              "PUBLISHER_CHANGED: publisher name or email could not be compared",
+              "NO_MATCHING_SOURCE: a gitHead or matching tag unknown for this release"
+            ],
+            "action": "AUDIT_BEFORE_MERGE"
+          }
+        ]
+      },
+      "cases": [
+        {
+          "name": "express",
+          "version": "5.3.0",
+          "ecosystem": "npm",
+          "publishedAt": "2026-10-09T12:56:54.505Z",
+          "outcome": "below threshold",
+          "verdict": "GREEN_NO_SIGNALS",
+          "score": 0,
+          "durationMs": 7973,
+          "knownMalware": false,
+          "advisoryCoverage": "full",
+          "vulnerabilities": [],
+          "behavioralSignals": [],
+          "couldNotCheck": [],
+          "incompleteReasons": [],
+          "action": "NO_ACTION",
+          "repeatable": true
+        },
+        {
+          "name": "react",
+          "version": "19.3.1",
+          "ecosystem": "npm",
+          "publishedAt": "2026-10-14T16:47:15.290Z",
+          "outcome": "below threshold",
+          "verdict": "GREEN_NO_SIGNALS",
+          "score": 0,
+          "durationMs": 6298,
+          "knownMalware": false,
+          "advisoryCoverage": "full",
+          "vulnerabilities": [],
+          "behavioralSignals": [],
+          "couldNotCheck": [],
+          "incompleteReasons": [],
+          "action": "NO_ACTION",
+          "repeatable": true
+        },
+        {
+          "name": "lodash",
+          "version": "4.18.1",
+          "ecosystem": "npm",
+          "publishedAt": "2026-04-01T21:01:20.458Z",
+          "outcome": "below threshold",
+          "verdict": "GREEN_NO_SIGNALS",
+          "score": 0,
+          "durationMs": 6061,
+          "knownMalware": false,
+          "advisoryCoverage": "full",
+          "vulnerabilities": [],
+          "behavioralSignals": [],
+          "couldNotCheck": [],
+          "incompleteReasons": [],
+          "action": "NO_ACTION",
+          "repeatable": true
+        },
+        {
+          "name": "typescript",
+          "version": "7.1.2",
+          "ecosystem": "npm",
+          "publishedAt": "2026-12-17T21:07:07.951Z",
+          "outcome": "incomplete",
+          "verdict": "GREY_INCOMPLETE",
+          "score": 0,
+          "durationMs": 6609,
+          "knownMalware": false,
+          "advisoryCoverage": "full",
+          "vulnerabilities": [],
+          "behavioralSignals": [],
+          "couldNotCheck": [
+            "LOST_TRUSTED_PUBLISHING: fewer than two earlier releases to compare"
+          ],
+          "incompleteReasons": [
+            "Missing essential checks: 1"
+          ],
+          "action": "AUDIT_BEFORE_MERGE",
+          "repeatable": true
+        },
+        {
+          "name": "vite",
+          "version": "8.4.6",
+          "ecosystem": "npm",
+          "publishedAt": "2026-12-24T05:15:29.329Z",
+          "outcome": "below threshold",
+          "verdict": "GREEN_NO_SIGNALS",
+          "score": 0,
+          "durationMs": 8750,
+          "knownMalware": false,
+          "advisoryCoverage": "full",
+          "vulnerabilities": [],
+          "behavioralSignals": [],
+          "couldNotCheck": [
+            "NO_MATCHING_SOURCE: a gitHead or matching tag unknown for 10 earlier release(s)",
+            "Source tags could not be checked completely"
+          ],
+          "incompleteReasons": [],
+          "action": "NO_ACTION",
+          "repeatable": true
+        },
+        {
+          "name": "zod",
+          "version": "4.6.7",
+          "ecosystem": "npm",
+          "publishedAt": "2026-10-12T16:29:37.778Z",
+          "outcome": "below threshold",
+          "verdict": "GREEN_NO_SIGNALS",
+          "score": 0,
+          "durationMs": 6296,
+          "knownMalware": false,
+          "advisoryCoverage": "full",
+          "vulnerabilities": [],
+          "behavioralSignals": [],
+          "couldNotCheck": [],
+          "incompleteReasons": [],
+          "action": "NO_ACTION",
+          "repeatable": true
+        },
+        {
+          "name": "commander",
+          "version": "15.1.0",
+          "ecosystem": "npm",
+          "publishedAt": "2026-11-07T01:27:22.311Z",
+          "outcome": "incomplete",
+          "verdict": "GREY_INCOMPLETE",
+          "score": 0,
+          "durationMs": 6209,
+          "knownMalware": false,
+          "advisoryCoverage": "full",
+          "vulnerabilities": [],
+          "behavioralSignals": [],
+          "couldNotCheck": [
+            "LOST_TRUSTED_PUBLISHING: fewer than two earlier releases to compare"
+          ],
+          "incompleteReasons": [
+            "Missing essential checks: 1"
+          ],
+          "action": "AUDIT_BEFORE_MERGE",
+          "repeatable": true
+        },
+        {
+          "name": "semver",
+          "version": "7.8.6",
+          "ecosystem": "npm",
+          "publishedAt": "2026-11-02T17:05:43.359Z",
+          "outcome": "below threshold",
+          "verdict": "GREEN_NO_SIGNALS",
+          "score": 0,
+          "durationMs": 6027,
+          "knownMalware": false,
+          "advisoryCoverage": "full",
+          "vulnerabilities": [],
+          "behavioralSignals": [],
+          "couldNotCheck": [],
+          "incompleteReasons": [],
+          "action": "NO_ACTION",
+          "repeatable": true
+        },
+        {
+          "name": "esbuild",
+          "version": "0.28.2",
+          "ecosystem": "npm",
+          "publishedAt": "2026-08-08T20:00:55.454Z",
+          "outcome": "below threshold",
+          "verdict": "GREEN_NO_SIGNALS",
+          "score": 0,
+          "durationMs": 6576,
+          "knownMalware": false,
+          "advisoryCoverage": "full",
+          "vulnerabilities": [],
+          "behavioralSignals": [],
+          "couldNotCheck": [],
+          "incompleteReasons": [],
+          "action": "NO_ACTION",
+          "repeatable": true
+        },
+        {
+          "name": "sharp",
+          "version": "0.35.6",
+          "ecosystem": "npm",
+          "publishedAt": "2026-11-28T19:02:33.435Z",
+          "outcome": "below threshold",
+          "verdict": "GREEN_NO_SIGNALS",
+          "score": 0,
+          "durationMs": 7082,
+          "knownMalware": false,
+          "advisoryCoverage": "full",
+          "vulnerabilities": [],
+          "behavioralSignals": [],
+          "couldNotCheck": [],
+          "incompleteReasons": [],
+          "action": "NO_ACTION",
+          "repeatable": true
+        },
+        {
+          "name": "@babel/core",
+          "version": "8.1.9",
+          "ecosystem": "npm",
+          "publishedAt": "2026-12-18T18:39:44.876Z",
+          "outcome": "below threshold",
+          "verdict": "GREEN_NO_SIGNALS",
+          "score": 0,
+          "durationMs": 7405,
+          "knownMalware": false,
+          "advisoryCoverage": "full",
+          "vulnerabilities": [],
+          "behavioralSignals": [],
+          "couldNotCheck": [
+            "NO_MATCHING_SOURCE: a gitHead or matching tag unknown for 10 earlier release(s)",
+            "Source tags could not be checked completely"
+          ],
+          "incompleteReasons": [],
+          "action": "NO_ACTION",
+          "repeatable": true
+        },
+        {
+          "name": "@types/node",
+          "version": "26.6.12",
+          "ecosystem": "npm",
+          "publishedAt": "2026-12-10T11:38:42.682Z",
+          "outcome": "below threshold",
+          "verdict": "GREEN_NO_SIGNALS",
+          "score": 0,
+          "durationMs": 7187,
+          "knownMalware": false,
+          "advisoryCoverage": "full",
+          "vulnerabilities": [],
+          "behavioralSignals": [],
+          "couldNotCheck": [
+            "NO_MATCHING_SOURCE: a gitHead or matching tag unknown for 10 earlier release(s)",
+            "Source tags could not be checked completely"
+          ],
+          "incompleteReasons": [],
+          "action": "NO_ACTION",
+          "repeatable": true
+        },
+        {
+          "name": "prettier",
+          "version": "3.10.3",
+          "ecosystem": "npm",
+          "publishedAt": "2026-12-14T03:00:08.820Z",
+          "outcome": "below threshold",
+          "verdict": "GREEN_NO_SIGNALS",
+          "score": 0,
+          "durationMs": 5940,
+          "knownMalware": false,
+          "advisoryCoverage": "full",
+          "vulnerabilities": [],
+          "behavioralSignals": [],
+          "couldNotCheck": [],
+          "incompleteReasons": [],
+          "action": "NO_ACTION",
+          "repeatable": true
+        },
+        {
+          "name": "yargs",
+          "version": "18.2.1",
+          "ecosystem": "npm",
+          "publishedAt": "2026-12-08T03:10:54.398Z",
+          "outcome": "below threshold",
+          "verdict": "GREEN_NO_SIGNALS",
+          "score": 0,
+          "durationMs": 6004,
+          "knownMalware": false,
+          "advisoryCoverage": "full",
+          "vulnerabilities": [],
+          "behavioralSignals": [],
+          "couldNotCheck": [],
+          "incompleteReasons": [],
+          "action": "NO_ACTION",
+          "repeatable": true
+        },
+        {
+          "name": "uuid",
+          "version": "14.0.3",
+          "ecosystem": "npm",
+          "publishedAt": "2026-10-10T00:30:19.423Z",
+          "outcome": "below threshold",
+          "verdict": "GREEN_NO_SIGNALS",
+          "score": 0,
+          "durationMs": 6048,
+          "knownMalware": false,
+          "advisoryCoverage": "full",
+          "vulnerabilities": [],
+          "behavioralSignals": [],
+          "couldNotCheck": [],
+          "incompleteReasons": [],
+          "action": "NO_ACTION",
+          "repeatable": true
+        },
+        {
+          "name": "follow-redirects",
+          "version": "1.16.3",
+          "ecosystem": "npm",
+          "publishedAt": "2026-11-08T16:53:16.878Z",
+          "outcome": "below threshold",
+          "verdict": "GREEN_NO_SIGNALS",
+          "score": 0,
+          "durationMs": 5977,
+          "knownMalware": false,
+          "advisoryCoverage": "full",
+          "vulnerabilities": [],
+          "behavioralSignals": [],
+          "couldNotCheck": [],
+          "incompleteReasons": [],
+          "action": "NO_ACTION",
+          "repeatable": true
+        },
+        {
+          "name": "requests",
+          "version": "2.34.2",
+          "ecosystem": "PyPI",
+          "publishedAt": "2026-05-14T19:25:26.443000Z",
+          "outcome": "below threshold",
+          "verdict": "GREEN_NO_SIGNALS",
+          "score": 0,
+          "durationMs": 6472,
+          "knownMalware": false,
+          "advisoryCoverage": "full",
+          "vulnerabilities": [],
+          "behavioralSignals": [],
+          "couldNotCheck": [
+            "NO_MATCHING_SOURCE: a gitHead or matching tag unknown for 10 earlier release(s)",
+            "PyPI does not show who uploaded a release or its source commit",
+            "Wheels and source archives are listed. The selected artifact and build behavior depend on the environment.",
+            "Source tags could not be checked completely"
+          ],
+          "incompleteReasons": [],
+          "action": "NO_ACTION",
+          "repeatable": true
+        },
+        {
+          "name": "flask",
+          "version": "3.1.3",
+          "ecosystem": "PyPI",
+          "publishedAt": "2026-02-19T05:00:56.027585Z",
+          "outcome": "below threshold",
+          "verdict": "GREEN_NO_SIGNALS",
+          "score": 0,
+          "durationMs": 7175,
+          "knownMalware": false,
+          "advisoryCoverage": "full",
+          "vulnerabilities": [],
+          "behavioralSignals": [],
+          "couldNotCheck": [
+            "NO_MATCHING_SOURCE: a gitHead or matching tag unknown for 7 earlier release(s)",
+            "PyPI does not show who uploaded a release or its source commit",
+            "Wheels and source archives are listed. The selected artifact and build behavior depend on the environment.",
+            "Source tags could not be checked completely"
+          ],
+          "incompleteReasons": [],
+          "action": "NO_ACTION",
+          "repeatable": true
+        },
+        {
+          "name": "numpy",
+          "version": "2.6.0",
+          "ecosystem": "PyPI",
+          "publishedAt": "2026-12-28T19:11:19.567099Z",
+          "outcome": "below threshold",
+          "verdict": "GREEN_NO_SIGNALS",
+          "score": 0,
+          "durationMs": 6892,
+          "knownMalware": false,
+          "advisoryCoverage": "full",
+          "vulnerabilities": [],
+          "behavioralSignals": [],
+          "couldNotCheck": [
+            "NO_MATCHING_SOURCE: a gitHead or matching tag unknown for 10 earlier release(s)",
+            "PyPI does not show who uploaded a release or its source commit",
+            "Wheels and source archives are listed. The selected artifact and build behavior depend on the environment.",
+            "Source tags could not be checked completely"
+          ],
+          "incompleteReasons": [],
+          "action": "NO_ACTION",
+          "repeatable": true
+        },
+        {
+          "name": "pydantic",
+          "version": "2.14.4",
+          "ecosystem": "PyPI",
+          "publishedAt": "2026-11-19T12:57:37.688752Z",
+          "outcome": "below threshold",
+          "verdict": "GREEN_NO_SIGNALS",
+          "score": 0,
+          "durationMs": 6726,
+          "knownMalware": false,
+          "advisoryCoverage": "full",
+          "vulnerabilities": [],
+          "behavioralSignals": [],
+          "couldNotCheck": [
+            "NO_MATCHING_SOURCE: a gitHead or matching tag unknown for 10 earlier release(s)",
+            "PyPI does not show who uploaded a release or its source commit",
+            "Wheels and source archives are listed. The selected artifact and build behavior depend on the environment.",
+            "Source tags could not be checked completely"
+          ],
+          "incompleteReasons": [],
+          "action": "NO_ACTION",
+          "repeatable": true
+        }
+      ]
     }
   ]
 }

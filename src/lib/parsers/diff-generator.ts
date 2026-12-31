@@ -18,7 +18,7 @@ function pinDiff(d: Dependency, version: string): string {
     return 'Illustrative change in requirements.txt\n-' + original + '\n+' + next + '\n';
   }
   if (file !== "package.json") return "";
-  if (d.declaration) {
+  if (d.declaration?.includes('": "npm:')) {
     const next = d.declaration.replace(/@([=v]*)[\w.+-]+"$/, (_, prefix) => "@" + prefix + version + '"');
     return "Illustrative change in package.json\n-" + d.declaration + "\n+" + next + "\n";
   }

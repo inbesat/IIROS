@@ -31,6 +31,24 @@ export function InvestigationDetails({ investigation: i }: { investigation: Inve
       <p>This does not change the verdict or score.</p>
       <EvidenceList title="Supports the concern" items={i.evidenceFor} />
       <EvidenceList title="Against the concern" items={i.evidenceAgainst} />
+      {i.issueLeads?.length ? <EvidenceList title="Unverified issue leads" items={i.issueLeads} /> : null}
+      {i.webReports?.length ? (
+        <div className="mt-4">
+          <h4 className="font-semibold">Unverified web leads</h4>
+          <p className="text-muted">Headlines alone cannot establish whether this release was affected.</p>
+          <ul className="mt-2 space-y-3">
+            {i.webReports.map(r => <li key={r.url}>
+              <p><Plain>{r.text}</Plain></p>
+              <p className="text-sm text-muted">
+                {r.scope === "version_mentioned" ? "Version mentioned" : r.scope === "other_version" ? "Another version mentioned" : "Package context"}
+                {r.tone === "reassuring" && " · Reassuring language"}
+                {" · "}{r.publishedDate ?? "Date unavailable"}
+              </p>
+              <SourceLink url={r.url} />
+            </li>)}
+          </ul>
+        </div>
+      ) : null}
       {i.repositoryContext && <EvidenceList title="Repository context" items={i.repositoryContext} />}
       <h4 className="mt-4 font-semibold">Alternative explanation</h4>
       <p>{i.innocentExplanation ? <Plain>{i.innocentExplanation}</Plain> : "None recorded"}</p>
@@ -97,6 +115,12 @@ export function Evidence({ finding: p, titleId, investigation, alert }: {
       </Section>
 
       <Section title="Coverage">
+        {p.sourceFiles?.length ? <p><strong>Source files</strong> <Plain>{p.sourceFiles.join(", ")}</Plain></p> : null}
+        {repo.distributions && (
+          <p className="my-2"><strong>Published distributions</strong> {{
+            wheel_only: "Wheels only.", source_only: "Source only.", mixed: "Wheels and source.", unknown: "Incomplete file metadata.",
+          }[repo.distributions]} Platform compatibility and the file an installer would choose are unknown.</p>
+        )}
         <p>{coverageLabel(p)}</p>
         {p.currentVersion === null && <p className="mt-2">No exact version. Release checks did not run.</p>}
         {(checks.cutoff || checks.advisoriesOff) && (

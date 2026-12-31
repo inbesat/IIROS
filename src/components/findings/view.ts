@@ -77,7 +77,11 @@ export function coverageLabel(p: PackageFinding): string {
 }
 
 export function versionLabel(p: PackageFinding): string {
-  if (p.declaration) return p.declaration;
+  if (p.currentVersion && p.versionSource === "lock") {
+    const declared = p.declaration ?? p.declaredRange;
+    if (declared && declared !== p.currentVersion) return p.currentVersion + " (locked) · " + declared;
+  }
+  if (p.declaration) return p.currentVersion ? p.declaration : p.declaration + " (no exact version)";
   if (p.currentVersion !== null) return p.currentVersion;
   return p.declaredRange === null ? "No exact version" : `${p.declaredRange} (range, no exact version)`;
 }

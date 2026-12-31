@@ -9,6 +9,9 @@ type Body = Record<string, string>;
 type Reply = { status?: number; json: unknown };
 const message = "PhantomSBOM review · npm sample-threshold 1.0.0 · TEST exact  message";
 const investigation = { innocentExplanation: "TEST planned migration", notFound: ["TEST no issue page"],
+  webStatus: "leads",
+  webReports: [{ publisher: "socket.dev", url: "https://socket.dev/test", text: "No malware found in phantom-demo 1.0.0",
+    publishedDate: null, tone: "reassuring", scope: "version_mentioned", verification: "unverified" }],
   evidenceFor: [{ text: "TEST for <b>x</b>", url: "https://github.com/a/b/issues/1" }],
   evidenceAgainst: [{ text: "TEST against", url: "https://github.com/a/b/releases/tag/1" }] };
 const call = { type: "mcp_execute", payload: { id: "1", durationMs: 9, purpose: "TEST releases", servicesCalled: ["github"],
@@ -52,6 +55,7 @@ test("a clean result investigates nothing until asked, and keeps its verdict", a
   await expect(drawer(page).getByRole("status")).toHaveText("Investigation finished.");
   await expect(drawer(page).getByRole("status")).toBeFocused();
   for (const part of ["TEST for <b>x</b>", "TEST against", "TEST planned migration", "TEST no issue page", "TEST releases", "not in the trace download",
+    "Unverified web leads", "No malware found in phantom-demo", "Version mentioned", "Date unavailable", "Reassuring language",
     "This does not change the verdict or score."]) await expect(drawer(page)).toContainText(part);
   await expect(verdict).toHaveText("No signals found");
   expect(calls).toHaveLength(1);

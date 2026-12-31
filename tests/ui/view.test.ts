@@ -96,3 +96,10 @@ test("the block grid fits every package without spare layers", () => {
     assert.ok(w * h * d >= n && w * (h - 1) * d < n, String(n));
   }
 });
+
+test("merged declarations retain the lock resolution and uncertainty stays visible", () => {
+  const p = { ...f.clean, versionSource: "lock" as const, currentVersion: "1.2.0" };
+  assert.equal(versionLabel({ ...p, declaration: "demo>=1" }), "1.2.0 (locked) · demo>=1");
+  assert.equal(versionLabel({ ...p, declaredRange: "^1.0.0" }), "1.2.0 (locked) · ^1.0.0");
+  assert.match(versionLabel({ ...f.range, declaration: "demo>=2" }), /demo>=2 .*no exact version/);
+});

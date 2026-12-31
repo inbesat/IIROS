@@ -1,10 +1,11 @@
 import "server-only";
 import { metadataKey, type AdvisoryCheck, type Dependency, type DetectionPorts,
   type ReleaseEvidence, type ScoreResult } from "../schemas/ports.ts";
-import { type DependencyRiskReport, type PackageFinding, type ScanRequest } from "../schemas/scan.ts";
+import { ManifestFilename, type DependencyRiskReport, type PackageFinding, type ScanRequest } from "../schemas/scan.ts";
 import { now, type createContext } from "../mcp/context.ts";
 import { githubGap, repositoryStatus } from "./repository.ts";
 import { markerOf } from "../parsers/marker.ts";
+import type { MergeNote } from "../parsers/reconcile.ts";
 import type { ParsedRepository } from "../parsers/index.ts";
 import { INVESTIGATION_CALLS, investigate } from "./prompts.ts";
 
@@ -42,7 +43,7 @@ function publicName(name: string | null) {
 }
 
 export function finding(ports: Detection, evidence: ReleaseEvidence, check: AdvisoryCheck | null,
-  checksRun: string[]): PackageFinding {
+  checksRun: string[], merge?: MergeNote): PackageFinding {
   const d = evidence.dependency;
   const result = ports.scoreRelease(evidence);
   const status = verdict(d.version, check, result, ports.isSuspicious);
@@ -50,15 +51,21 @@ export function finding(ports: Detection, evidence: ReleaseEvidence, check: Advi
   const gaps = unique([...result.missingChecks, ...evidence.couldNotCheck, ...(check?.couldNotCheck ?? [])]);
   if (check && check.coverage !== "full" && !check.couldNotCheck.length) gaps.push("Incomplete advisory lookup");
   if (!d.version) gaps.push("Exact version unknown");
+  if (merge?.gap) gaps.push(merge.gap);
   const marker = markerOf(d);
   if (marker) gaps.push("Environment marker not evaluated, so this version may not be installed: " + marker);
   let remediation = ports.suggestFix(d, evidence, advisories);
   if ((gaps.length && remediation.action === "REVIEW_PREVIOUS") ||
-      (status === "GREY_INCOMPLETE" && remediation.action === "NO_ACTION")) {
+      ((status === "GREY_INCOMPLETE" || merge?.gap) && remediation.action === "NO_ACTION")) {
     remediation = { action: "AUDIT_BEFORE_MERGE", recommendedVersion: null, patchDiff: "",
       rationale: "Resolve missing evidence before choosing a version." };
   }
-  return { name: d.name, ecosystem: d.ecosystem, currentVersion: d.version, ...(d.declaration && { declaration: d.declaration }), declaredRange: d.declaredRange,
+  const file = ManifestFilename.safeParse(d.sourceFile);
+  return {
+    ...(file.success && { sourceFiles: merge?.declaredIn ? [file.data, merge.declaredIn] : [file.data] }),
+    ...(check && { advisoryCoverage: check.coverage }),
+    comparisonCoverage: !evidence.release ? "failed" : result.missingChecks.length || evidence.couldNotCheck.length ? "limited" : "full",
+    name: d.name, ecosystem: d.ecosystem, currentVersion: d.version, ...(d.declaration && { declaration: d.declaration }), declaredRange: d.declaredRange,
     versionSource: d.versionSource, verdict: status, takeoverRiskScore: result.score,
     behavioralSignals: result.signals, vulnerabilities: advisories,
     repoMetadata: { ...evidence.repoMetadata, latestAuthor: publicName(evidence.repoMetadata.latestAuthor) },
@@ -138,7 +145,7 @@ export async function scan(input: ScanRequest, scope: Scope, ports: Detection): 
       label = "Old npm stack";
       reasons.push("Python manifest unavailable in this preset");
     }
-    const { dependencies, skipped, unreadable = [] } = await ports.parseInput(input, ctx).catch(() => {
+    const { dependencies, skipped, unreadable = [], merge } = await ports.parseInput(input, ctx).catch(() => {
       ctx.signal.throwIfAborted();
       throw new UnreadableInput(source.inputType === "github_url"
         ? "No supported manifest could be read from this repository." : "The manifest could not be read.");
@@ -147,6 +154,7 @@ export async function scan(input: ScanRequest, scope: Scope, ports: Detection): 
     discovered = dependencies.length + unsupported + invalid + truncated;
     for (const [kind, count] of Object.entries(skipped)) if (count) reasons.push(kind + " entries: " + count);
     for (const file of unreadable) reasons.push(file + " could not be read");
+    if (merge) for (const { gap } of merge.values()) if (gap) reasons.push(gap);
     const conditional = dependencies.filter(markerOf).length;
     if (conditional) reasons.push("Environment markers not evaluated: " + conditional);
     phase(0, "completed", dependencies.length + " dependencies");
@@ -211,7 +219,7 @@ export async function scan(input: ScanRequest, scope: Scope, ports: Detection): 
           evidence = unavailable(d, !d.version ? "Exact version unknown" :
             stopped ? "Scan budget exhausted" : "Deep review limit reached");
         }
-        packages.push(finding(ports, evidence, check, checksRun));
+        packages.push(finding(ports, evidence, check, checksRun, merge?.get(d)));
       }
     });
     deep = packages.filter(p => p.checksRun.includes("Release comparison")).length;

@@ -47,13 +47,13 @@ function readYarnClassic(lock: Json, collector: Collector) {
     const resolved = text(entry.resolved);
     if (wanted.some(([, range]) => /[:/]/.test(plainRange(range))) ||
         (resolved !== null && !NPM_REGISTRIES.some(registry => resolved.startsWith(registry)))) {
-      collector.result.unsupported++;
+      collector.exclude(...wanted.flatMap(([name, range]) => [name, /^npm:((?:@[^/@]+\/)?[^/@]+)@/.exec(range)?.[1] ?? ""]));
       continue;
     }
     const alias = /^npm:((?:@[^/@]+\/)?[^/@]+)@/.exec(wanted[0][1])?.[1];
     // Yarn 1 does not list direct dependencies. A range that no other package asks for must be one.
     const direct = wanted.find(([name, range]) => !required.has(name + "@" + range));
-    collector.addLocked(alias ?? wanted[0][0], text(entry.version), direct ? plainRange(direct[1]) : null, !!direct);
+    collector.addLocked(alias ?? wanted[0][0], text(entry.version), direct ? plainRange(direct[1]) : null, !!direct, wanted.map(([name]) => name));
   }
 }
 
@@ -61,11 +61,15 @@ function readBerry(lock: Json, collector: Collector) {
   const entries = Object.entries(lock).filter(([heading]) => heading !== "__metadata");
   const resolutionOf = (entry: unknown) => NAMED.exec((isObject(entry) && text(entry.resolution)) || "");
   const direct = new Set<string>();
+  const root = new Set<string>();
   for (const [, entry] of entries) {
     if (!isObject(entry) || !resolutionOf(entry)?.[2].startsWith("workspace:")) continue;
     // Older files leave out "npm:" here, but not in the headings.
-    for (const [name, range] of entriesOf(entry.dependencies))
-      direct.add(name + "@" + (/^[a-z]+:/.test(String(range)) ? range : "npm:" + range));
+    for (const [name, range] of entriesOf(entry.dependencies)) {
+      const key = name + "@" + (/^[a-z]+:/.test(String(range)) ? range : "npm:" + range);
+      direct.add(key);
+      if (resolutionOf(entry)?.[2] === "workspace:.") root.add(key);
+    }
   }
   for (const [heading, entry] of entries) {
     const resolution = resolutionOf(entry);
@@ -73,9 +77,14 @@ function readBerry(lock: Json, collector: Collector) {
     const [, name, source] = resolution;
     if (source === "workspace:.") continue;
     const [, version, archive] = /^npm:([^:]+)(?:::__archiveUrl=(.+))?$/.exec(source) ?? [];
-    if (!version || (archive && !archive.startsWith(encodeURIComponent(REGISTRY)))) { collector.result.unsupported++; continue; }
-    const declared = descriptors(heading).find(([wanted, range]) => direct.has(wanted + "@" + range));
-    collector.addLocked(name, version, declared ? plainRange(declared[1]) : null, !!declared);
+    const wanted = descriptors(heading);
+    if (!version || (archive && !archive.startsWith(encodeURIComponent(REGISTRY)))) {
+      collector.exclude(name, ...wanted.map(([key]) => key));
+      continue;
+    }
+    const declared = wanted.find(([key, range]) => direct.has(key + "@" + range));
+    const roots = wanted.filter(([key, range]) => root.has(key + "@" + range)).map(([key]) => key);
+    collector.addLocked(name, version, declared ? plainRange(declared[1]) : null, !!declared, roots);
   }
 }
 
@@ -107,14 +116,22 @@ function readPnpm(lock: Json, collector: Collector) {
   };
   const importers = lock.importers ?? lock.projects;
   const direct = new Map<string, string | null>();
-  for (const importer of isObject(importers) ? Object.values(importers) : [lock]) {
+  const roots = new Map<string, string[]>();
+  for (const [project, importer] of Object.entries(isObject(importers) ? importers : { ".": lock })) {
     if (!isObject(importer)) continue;
     for (const group of ["dependencies", "devDependencies", "optionalDependencies"]) {
       for (const [name, entry] of entriesOf(importer[group])) {
         const [version, range] = isObject(entry) ? [text(entry.version), text(entry.specifier)]
           : [text(entry), isObject(importer.specifiers) ? text(importer.specifiers[name]) : null];
         const found = version && (/^\d/.test(version) ? [name, version.replace(/[(_].*$/, "")] : locate(version));
-        if (found) direct.set(found.join("@"), range && plainRange(range));
+        if (found) {
+          const key = found.join("@");
+          direct.set(key, range && plainRange(range));
+          if (project === ".") {
+            if (!roots.has(key)) roots.set(key, []);
+            roots.get(key)!.push(name);
+          }
+        } else if (version) collector.result.excluded.add(name);
       }
     }
   }
@@ -125,11 +142,12 @@ function readPnpm(lock: Json, collector: Collector) {
     const tarball = field("tarball");
     const found = locate(path);
     if (!found || !field("integrity") || field("type") || (tarball && !tarball.startsWith(REGISTRY))) {
-      collector.result.unsupported++;
+      collector.exclude(found?.[0] ?? text(isObject(entry) && entry.name) ??
+        /(?:^|\/)((?:@[^/@]+\/)?[^/@]+)(?:@|\/)\d/.exec(path)?.[1] ?? "");
       continue;
     }
     const key = found.join("@");
-    collector.addLocked(...found, direct.get(key) ?? null, direct.has(key));
+    collector.addLocked(...found, direct.get(key) ?? null, direct.has(key), roots.get(key));
   }
 }
 
@@ -146,21 +164,22 @@ export function parsePoetryLock(content: string): Collected {
     for (const entry of packages) {
       const source = entry.source;
       if (source !== undefined && !(isObject(source) && source.type === "legacy" && PYPI.test(text(source.url) ?? ""))) {
-        collector.result.unsupported++;
+        collector.exclude(pythonName(text(entry.name) ?? ""));
         continue;
       }
       const name = text(entry.name);
       // Poetry does not list direct dependencies. A package that nothing requires must be one.
-      collector.addLockedPython(name, text(entry.version), null, poetryCondition(entry), name !== null && !required.has(pythonName(name)));
+      for (const marker of poetryConditions(entry))
+        collector.addLockedPython(name, text(entry.version), null, marker, name !== null && !required.has(pythonName(name)));
     }
   });
 }
 
-function poetryCondition({ markers, groups }: Json): string | null {
-  if (!isObject(markers)) return text(markers);
-  const conditions = Object.values(markers).filter(marker => typeof marker === "string");
-  // A group without a condition always installs the package.
-  return Array.isArray(groups) && groups.length > conditions.length ? null : either(conditions);
+function poetryConditions({ markers, groups }: Json): (string | null)[] {
+  if (!isObject(markers)) return [text(markers)];
+  const conditions = Object.values(markers).map(text);
+  if (Array.isArray(groups) && groups.some(group => !Object.hasOwn(markers, group))) conditions.push(null);
+  return conditions.length ? conditions : [null];
 }
 
 /** A dependency list in uv.lock only repeats the version when the name alone is not enough. */
@@ -195,7 +214,7 @@ export function parseUvLock(content: string): Collected {
 
     for (const entry of packages) {
       if (localPath(entry) === ".") continue;
-      if (!PYPI.test(text(sourceOf(entry).registry) ?? "")) { collector.result.unsupported++; continue; }
+      if (!PYPI.test(text(sourceOf(entry).registry) ?? "")) { collector.exclude(pythonName(text(entry.name) ?? "")); continue; }
       const name = text(entry.name) ?? "";
       const version = text(entry.version);
       const keys = edgeKeys(name, version);
@@ -211,17 +230,18 @@ export function parseUvLock(content: string): Collected {
 export function parsePipfileLock(content: string): Collected {
   return collect("Pipfile.lock", collector => {
     const lock = readJson("Pipfile.lock", content);
-    if (!isObject(lock.default) && !isObject(lock.develop)) throw new Error();
+    const groups = Object.entries(lock).filter(([key, group]) => key !== "_meta" && isObject(group));
+    if (!groups.length || (!isObject(lock.default) && !isObject(lock.develop) && !isObject(lock._meta))) throw new Error();
     const sources = isObject(lock._meta) && Array.isArray(lock._meta.sources) ? lock._meta.sources.filter(isObject) : [];
     const [trusted, foreign] = [true, false].map(wanted => sources.filter(s => PYPI.test(text(s.url) ?? "") === wanted).map(s => text(s.name)));
     const official = new Set(trusted.filter(name => !foreign.includes(name)));
     const onlyOfficial = trusted.length > 0 && !foreign.length;
-    for (const [name, entry] of [...entriesOf(lock.default), ...entriesOf(lock.develop)]) {
+    for (const [name, entry] of groups.flatMap(([, group]) => entriesOf(group))) {
       if (!isObject(entry)) { collector.result.invalid++; continue; }
       const index = text(entry.index);
       // Without an index the package can come from any listed source, and a private name must not be looked up.
       if (["git", "hg", "svn", "bzr", "path", "file", "editable"].some(key => Object.hasOwn(entry, key)) ||
-          !(index ? official.has(index) : onlyOfficial)) { collector.result.unsupported++; continue; }
+          !(index ? official.has(index) : onlyOfficial)) { collector.exclude(pythonName(name)); continue; }
       const version = /^==\s*([0-9][\w.+!-]*)$/.exec(text(entry.version) ?? "")?.[1] ?? null;
       // Pipenv records the index of direct dependencies only.
       collector.addLockedPython(name, version, null, text(entry.markers), index !== null);

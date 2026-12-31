@@ -153,7 +153,7 @@ test("a repository is read from its lockfile first, with Python alongside", asyn
     "raw:package.json": '{"dependencies":{"a":"^1.0.0"}}' });
   const result = await parseInput(repo, ctx);
   assert.equal(result.dependencies.length, 6);
-  assert.deepEqual(reads.sort(), ["raw:Pipfile.lock", "raw:package-lock.json", "raw:poetry.lock", "raw:requirements.txt", "raw:uv.lock"]);
+  assert.deepEqual(reads.sort(), ["raw:Pipfile.lock", "raw:package-lock.json", "raw:package.json", "raw:poetry.lock", "raw:requirements.txt", "raw:uv.lock"]);
 });
 test("a repository without a readable lockfile falls back to package.json", async () => {
   for (const missing of [fail("unavailable"), "{broken"]) {

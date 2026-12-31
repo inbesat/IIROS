@@ -5,10 +5,11 @@ import type { Dependency, ParsedInput, ScanContext } from "../schemas/ports.ts";
 import type { ScanRequest } from "../schemas/scan.ts";
 import { Collector, entriesOf, isObject, NPM_EXACT, pythonName, readJson, REGISTRY, resolveAlias, text,
   type Collected, type Filename, type Json } from "./collector.ts";
+import { reconcile, type MergeNotes } from "./reconcile.ts";
 import { parsePipfileLock, parsePnpmLock, parsePoetryLock, parseUvLock, parseYarnLock } from "./lockfiles.ts";
 
 /** unreadable names repository files that exist or may exist but could not be used. */
-export type ParsedRepository = ParsedInput & { unreadable?: string[] };
+export type ParsedRepository = ParsedInput & { unreadable?: string[]; merge?: MergeNotes };
 
 const ENTRY_LIMIT = 500;
 
@@ -21,11 +22,11 @@ function parsePackageJson(content: string): Collected {
       if (raw === null) { collector.result.invalid++; continue; }
       const [name, range] = resolveAlias(key, raw.trim());
       // Files, git, URLs, workspaces and GitHub shorthand do not come from the registry.
-      if (/[:/]/.test(range)) { collector.result.unsupported++; continue; }
+      if (/[:/]/.test(range)) { collector.exclude(key, name); continue; }
       const exact = NPM_EXACT.exec(range)?.[1] ?? null;
-      const declaration = key === name ? undefined : JSON.stringify(key) + ": " + JSON.stringify(raw);
+      const declaration = !raw.trim().startsWith("npm:") ? undefined : JSON.stringify(key) + ": " + JSON.stringify(raw);
       collector.add({ ecosystem: "npm", ...(declaration && { declaration }), name, version: exact, declaredRange: range || "*", isDirect: true,
-        versionSource: exact ? "exact" : "range" });
+        versionSource: exact ? "exact" : "range" }, [key]);
     }
   }
   return collector.result;
@@ -59,12 +60,14 @@ function readLockPackages(packages: Json, collector: Collector) {
     if (at < 0) continue;
     if (!isObject(entry)) { collector.result.invalid++; continue; }
     const resolved = text(entry.resolved);
+    const key = path.slice(at + marker.length);
+    const [target] = resolveAlias(key, direct.get(path) ?? "");
+    const name = text(entry.name) ?? target;
     if (entry.link === true || (resolved !== null && !resolved.startsWith(REGISTRY))) {
-      collector.result.unsupported++;
+      collector.exclude(key, name);
       continue;
     }
-    collector.addLocked(text(entry.name) ?? path.slice(at + marker.length), text(entry.version),
-      direct.get(path) ?? null, direct.has(path));
+    collector.addLocked(name, text(entry.version), direct.get(path) ?? null, direct.has(path), at === 0 ? [key] : []);
   }
 }
 
@@ -86,11 +89,11 @@ function readLockTree(tree: Json, collector: Collector) {
     const [name, version] = resolveAlias(key, raw);
     const resolved = text(entry.resolved);
     if (/[:/]/.test(version) || (resolved !== null && !resolved.startsWith(REGISTRY))) {
-      collector.result.unsupported++;
+      collector.exclude(key, name);
       continue;
     }
     // Version 1 does not list direct dependencies. A top-level package that nothing requires must be one.
-    collector.addLocked(name, version, null, top && !required.has(key));
+    collector.addLocked(name, version, null, top && !required.has(key), top ? [key] : []);
   }
 }
 
@@ -109,7 +112,7 @@ function parseRequirements(content: string): Collected {
     }
     if (/\s(?:--(?:no-index|index-url|extra-index-url|find-links)|-[if])(?:[\s=]|$)/.test(entry)) {
       foreignIndex = true;
-      collector.result.unsupported++;
+      collector.exclude(pythonName(/^[\w.-]+/.exec(entry)?.[0] ?? ""));
       continue;
     }
     const [requirement, ...rest] = entry.replace(/\s--hash[=\s].*$/, "").split(";").map(part => part.trim());
@@ -119,8 +122,12 @@ function parseRequirements(content: string): Collected {
       continue;
     }
     // Markers are opaque. Never turn an empty condition into an unconditional pin.
-    if (rest.length && !marker) { collector.result.invalid++; continue; }
-    if (/[@/]|:/.test(requirement)) { collector.result.unsupported++; continue; }
+    if (rest.length && (!marker || marker.length > 400)) { collector.result.invalid++; continue; }
+    if (/[@/]|:/.test(requirement)) {
+      const name = /^([\w.-]+)(?:\[[^\]]*\])?\s*@/.exec(requirement)?.[1];
+      collector.exclude(pythonName(name ?? ""));
+      continue;
+    }
     const match = /^([A-Za-z0-9](?:[\w.-]*[A-Za-z0-9])?)\s*(?:\[[^\]]*\])?\s*((?:[=<>!~]=?=?[^=<>!~].*)?)$/.exec(requirement);
     if (!match) { collector.result.invalid++; continue; }
     const pin = /^={2,3}\s*([0-9][\w.+!-]*)$/.exec(match[2].trim())?.[1] ?? null;
@@ -130,7 +137,7 @@ function parseRequirements(content: string): Collected {
   }
   // Names on a private index may be confidential, and PyPI may hold unrelated packages with the same names.
   if (foreignIndex) {
-    collector.result.unsupported += collector.result.dependencies.length;
+    for (const d of collector.result.dependencies) collector.exclude(d.name);
     collector.result.dependencies = [];
   }
   return collector.result;
@@ -142,23 +149,17 @@ const parsers: Record<Filename, (content: string) => Collected> = {
   "Pipfile.lock": parsePipfileLock,
 };
 
-function finish(...parts: Collected[]): ParsedInput {
+function finish(...parts: Pick<Collected, "dependencies" | "unsupported" | "invalid">[]): ParsedInput {
   const unique = new Map<string, Dependency>();
   for (const dependency of parts.flatMap(p => p.dependencies)) {
     const key = packageKey(dependency);
     const known = unique.get(key);
-    if (!known || (dependency.isDirect && !known.isDirect)) unique.set(key, dependency);
+    if (!known || dependency.isDirect) unique.set(key, dependency);
   }
   const all = [...unique.values()].sort((a, b) => Number(b.isDirect) - Number(a.isDirect));
   const total = (field: "unsupported" | "invalid") => parts.reduce((sum, p) => sum + p[field], 0);
   return { dependencies: all.slice(0, ENTRY_LIMIT), skipped: { unsupported: total("unsupported"),
     invalid: total("invalid"), truncated: Math.max(0, all.length - ENTRY_LIMIT) } };
-}
-
-/** Requirements the lockfile does not already answer: another package, or another exact version. */
-function notLocked(requirements: Dependency[], locked: Dependency[]) {
-  const versions = Map.groupBy(locked, d => d.name);
-  return requirements.filter(r => !versions.get(r.name)?.some(d => r.version === null || d.version === r.version));
 }
 
 async function parseRepository(url: string, ctx: ScanContext): Promise<ParsedRepository> {
@@ -175,12 +176,16 @@ async function parseRepository(url: string, ctx: ScanContext): Promise<ParsedRep
   };
   /** The first file in this order that could be used. */
   const first = async (...files: Filename[]) => (await Promise.all(files.map(read))).find(part => part !== null) ?? null;
-  const npm = async () => await read("package-lock.json") ?? await first("yarn.lock", "pnpm-lock.yaml") ?? await read("package.json");
-  const [javascript, python, requirements] = await Promise.all([npm(), first("uv.lock", "poetry.lock", "Pipfile.lock"), read("requirements.txt")]);
-  if (python && requirements) requirements.dependencies = notLocked(requirements.dependencies, python.dependencies);
-  const found = [javascript, python, requirements].filter(part => part !== null);
+  const npm = async () => await read("package-lock.json") ?? await first("yarn.lock", "pnpm-lock.yaml");
+  const [javascript, manifest, python, requirements] = await Promise.all([
+    npm(), read("package.json"), first("uv.lock", "poetry.lock", "Pipfile.lock"), read("requirements.txt"),
+  ]);
+  const merge: MergeNotes = new Map();
+  if (javascript && manifest) reconcile(javascript, manifest, merge);
+  if (python && requirements) reconcile(python, requirements, merge);
+  const found = [javascript, manifest, python, requirements].filter(part => part !== null);
   if (!found.length) throw new Error("No supported manifest could be read from the repository");
-  return { ...finish(...found), unreadable: unreadable.sort() };
+  return { ...finish(...found), unreadable: unreadable.sort(), merge };
 }
 
 export async function parseInput(request: ScanRequest, ctx: ScanContext): Promise<ParsedRepository> {

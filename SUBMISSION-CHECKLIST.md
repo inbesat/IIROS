@@ -6,7 +6,7 @@ The app is deployed on Render from `main`. The final branch reaches it only afte
 
 ## 1. Repository
 
-- [ ] Review the local commits on `fix/final-stabilization`, push the branch, open a pull request and merge it
+- [ ] Merge `fix/final-audit-v3` into `main`
 - [ ] Decide about the two real email addresses in old commits of `fixtures/axios-replay.ts`. See [DEPLOYMENT.md](DEPLOYMENT.md#before-you-make-it-public)
 - [ ] Make the repository public, or give the judges access
 - [ ] Open it in a private browser window. Check that the README images and links work
@@ -24,7 +24,8 @@ The app is deployed on Render from `main`. The final branch reaches it only afte
 - [ ] Rehearse the [shot list](demo/shot-list.md) on the final build
 - [ ] The Old npm stack scan shows OSV under "Successful services via Produck" or "Services through Produck"
 - [ ] The axios replay shows 100 for 1.14.1 and "Incomplete" with 55 for 0.30.4
-- [ ] The Discord preview says "Preview only" and has no send button
+- [ ] A coding agent lists both tools and `check_package` answers for lodash 4.17.20
+- [ ] `node demo/mcp.mjs` works against the recording server, as the fallback
 
 ## 4. Video
 
