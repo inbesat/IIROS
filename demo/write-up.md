@@ -1,10 +1,10 @@
-# PhantomSBOM: project write-up
+# IISOR: project write-up
 
 ## The problem
 
 An advisory describes a problem someone has already found and published. A compromised release can be installed before that happens.
 
-On 31 March 2026, two compromised versions of axios were published to npm and later removed. The release metadata had already changed: the publishing method was different, and there was a new dependency only hours old with an install script. PhantomSBOM puts changes like these in front of a person before they upgrade.
+On 31 March 2026, two compromised versions of axios were published to npm and later removed. The release metadata had already changed: the publishing method was different, and there was a new dependency only hours old with an install script. IISOR puts changes like these in front of a person before they upgrade.
 
 ## What it does
 
@@ -28,7 +28,7 @@ The language model has two small jobs. It writes the project summary, which is l
 
 ## How it uses Produck
 
-The scan starts from a goal, such as "known vulnerabilities for a package version". The server searches Produck for a service that fits, looks up the route, checks our access and the input schema, and then calls it. PhantomSBOM dynamically discovers and validates available services within an approved set of defensive capabilities. It cannot turn discovery into an arbitrary call.
+The scan starts from a goal, such as "known vulnerabilities for a package version". The server searches Produck for a service that fits, looks up the route, checks our access and the input schema, and then calls it. IISOR dynamically discovers and validates available services within an approved set of defensive capabilities. It cannot turn discovery into an arbitrary call.
 
 In our [latest saved scan](../traces/latest-live-scan.json) of four old npm packages, OSV answered every advisory lookup through Produck, and the scan found known advisories in all four in 8.6 seconds. It made 2 searches, 7 Produck calls and 4 direct npm reads. All three GitHub calls failed, one retry did not help, and the report says so.
 
