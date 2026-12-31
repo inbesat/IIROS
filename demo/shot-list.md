@@ -1,31 +1,25 @@
-# Shot list: 120 seconds
+# Demo script and shot list: 2 minutes 40 seconds
 
-Checked against `main` at `e77cbe9`. Rehearse it on the final build before recording.
+The limit is three minutes. Rehearse on the final build before recording.
 
-"Add caption" means text you add in the video editor. "On screen" means text the app shows.
+"On screen" is text the app shows. "Caption" is text you add in the video editor.
 
 ## Before recording
 
-1. Use Node.js 22.15 or newer. Off camera, set the Produck key and one model key with `MODEL_ID` in `.env.local`.
-2. Record from a production build, so no development badge appears. In PowerShell, open the repository folder and run these commands in the same window:
+1. Use Node.js 22.15 or newer. Off camera, set `PRODUCK_API_KEY`, `MODEL_ID` and one model key in `.env.local`.
+2. Record from a production build. In PowerShell, in the repository folder:
 
    ```powershell
    npm ci
    npm run build
    $env:PHANTOM_SINGLE_PROCESS = "1"
    $env:ALERTS_ENABLED = "true"
-   $env:DISCORD_WEBHOOK_URL = "https://example.invalid/not-a-real-webhook"
    npm start
    ```
 
-   Then open http://localhost:3000. Keep the fake webhook address exactly as written and never use a real one. The preview only needs a value to be set, and nothing is posted. Press Ctrl+C to stop the server.
-3. Record only the browser window at 1440 x 900 or larger. Hide bookmarks, notifications and other tabs. Never show `.env.local`, a terminal with keys or the browser's developer tools. The raw scan response can contain publisher email addresses, which the page hides.
-4. Rehearse "Old npm stack" with the lodash 4.17.20 row, which shots 5 to 7 use. Check that:
-   - the row says "Known advisory"
-   - "Investigate further" shows an "Alternative explanation". P1 saw one from the model in a live run. If "Not found" mentions the model, a fixed rule picked the explanation instead, so check the model settings.
-   - "Preview Discord message" shows the exact message
-
-   Live data changes. If lodash no longer fits, pick another "Known advisory" row that does, and update shots 5 to 7.
+   Open http://localhost:3000. Press Ctrl+C to stop the server afterward.
+3. Record only the browser window at 1440 x 900 or larger. Hide bookmarks, notifications and other tabs. Never show `.env.local`, a terminal or the developer tools.
+4. Rehearse the Old npm stack scan. A scan took 8 to 9 seconds in our runs, and an investigation about 7. Note what GitHub does today, because it has both answered and refused.
 5. Open [eval/README.md](../eval/README.md) on GitHub in a second tab, scrolled to "Results".
 6. If you trim waiting time, add the caption "Wait trimmed".
 
@@ -33,94 +27,79 @@ Checked against `main` at `e77cbe9`. Rehearse it on the final build before recor
 
 | Shot | Time | Length | Subject |
 | --- | --- | ---: | --- |
-| 1 | 0:00 to 0:10 | 10 s | Opening |
-| 2 | 0:10 to 0:25 | 15 s | REPLAY: report |
-| 3 | 0:25 to 0:42 | 17 s | REPLAY: evidence |
-| 4 | 0:42 to 0:57 | 15 s | Live scan |
-| 5 | 0:57 to 1:10 | 13 s | Live evidence |
-| 6 | 1:10 to 1:27 | 17 s | Investigate further |
-| 7 | 1:27 to 1:39 | 12 s | Discord preview |
-| 8 | 1:39 to 1:54 | 15 s | Evaluation |
-| 9 | 1:54 to 2:00 | 6 s | Close |
+| 1 | 0:00 to 0:15 | 15 s | The problem |
+| 2 | 0:15 to 0:40 | 25 s | REPLAY: axios, offline |
+| 3 | 0:40 to 1:20 | 40 s | Live scan with Produck |
+| 4 | 1:20 to 1:50 | 30 s | Findings and gaps |
+| 5 | 1:50 to 2:10 | 20 s | Investigate further |
+| 6 | 2:10 to 2:25 | 15 s | Discord, preview only |
+| 7 | 2:25 to 2:40 | 15 s | Trace, evaluation and close |
 
 ## Shots
 
-### 1. Opening (0:00 to 0:10)
+### 1. The problem (0:00 to 0:15)
 
-- **Clicks:** none. Start on the home page.
+- **Action:** none. Start on the home page.
 - **On screen:** "See what changed before you upgrade"
-- **Add caption:** PhantomSBOM
-- **Voice-over:** "Advisories describe problems people have already found. PhantomSBOM also shows what changed in a release, before you upgrade."
+- **Caption:** PhantomSBOM
+- **Say:** "When a package release is compromised, the advisory comes later. But the release itself has often already changed. PhantomSBOM shows you those changes before you upgrade."
+- **If it fails:** this page needs no service. Reload it.
 
-### 2. REPLAY: report (0:10 to 0:25)
+### 2. REPLAY: axios, offline (0:15 to 0:40)
 
-- **Clicks:** "Preset", then "Axios replay, 31 March 2026", then "Start replay". Scroll to "Findings".
-- **On screen:** the banner "REPLAY Offline metadata, cutoff 2026-03-31 01:01 UTC", then "1 package needs review"
-- **Add caption, for all of shots 2 and 3:** REPLAY: offline reconstruction, not a live scan
-- **Voice-over:** "This is a replay, not a live scan. It rebuilds the metadata of two compromised axios releases from March 2026. The advisory check is off."
+- **Action:** choose "Preset", keep "Axios replay, 31 March 2026", click "Start replay". Click "View evidence" on axios 1.14.1 and scroll slowly through "What changed". Close it and hold on the 0.30.4 row.
+- **On screen:** the REPLAY banner with its cutoff, "Suspicious release", "Triage score 100 of 100", then "Incomplete" and "Partial score 55 of 100"
+- **Caption, for the whole shot:** REPLAY: offline reconstruction, not a live scan
+- **Say:** "This is an offline replay of the axios incident from March 2026, rebuilt from public reports. The publishing method changed. A dependency only hours old arrived with an install script. It scores one hundred. The second release scores fifty-five, but we call it incomplete, because key evidence is missing."
+- **If it fails:** the replay needs no network. Restart the server and record again.
 
-### 3. REPLAY: evidence (0:25 to 0:42)
+### 3. Live scan with Produck (0:40 to 1:20)
 
-- **Clicks:** "View evidence" on axios 1.14.1. Scroll slowly through "What changed" to "Coverage". Then click "Close evidence" and hold on the axios 0.30.4 row.
-- **On screen:** "REPLAY" at the top of the panel, "Suspicious release", "Triage score 100 of 100", then the 0.30.4 row with "Incomplete" and "Partial score 55 of 100"
-- **Voice-over:** "Version 1.14.1 has five signals, including a different publishing method and a new dependency with an install script. The other release stays incomplete, because key data is missing."
+- **Action:** "New scan", "Preset", "Old npm stack", "Start scan". Keep "Agent activity" in view while it runs. When the report appears, scroll to "What the agent used".
+- **On screen:** "Produck search" with the goal, candidates and selected service, "Produck call" with the HTTP status, "Direct call" for npm, then the counts
+- **Caption:** Live scan. The replay has ended.
+- **Say:** "Now a live scan of four old npm packages. The server gives Produck a goal: find known vulnerabilities for a package version. Produck offers OSV. We check the route and our access against an approved list, and then call it. Release history comes straight from npm, and those calls are labeled direct. At the end you get the full count: services that answered, calls that failed, and anything that was recovered."
+- **If it fails:** if OSV is unavailable, the entries say "Incomplete". Either show that and say "Produck is unavailable right now, so the report calls these incomplete", or record later. Never present the replay or a sample as the live scan. Older evidence is in [final-stack.json](../traces/final-stack.json), and must be described as a saved trace.
 
-### 4. Live scan (0:42 to 0:57)
+### 4. Findings and gaps (1:20 to 1:50)
 
-- **Clicks:** "New scan", then "Preset", then "Old npm stack", then "Start scan". Show "Agent activity" while it runs.
-- **On screen:** "Scanning: Old npm stack", then entries labelled "Produck search", "Produck call" and "Direct call"
-- **Add caption:** Live scan. REPLAY has ended.
-- **Voice-over:** "Now a live scan of old npm packages. Produck finds and calls the advisory service. Release metadata comes directly from npm, and each call is labelled."
+- **Action:** scroll to "Findings", click "View evidence" on lodash 4.17.20. Pause on "Published advisories", "What changed" and "Coverage".
+- **On screen:** "Known advisory", the advisory IDs with fixed versions, the publisher change, "Could not check"
+- **Caption:** Live scans so far: known advisories, no suspicious release
+- **Say:** "All four have published advisories. For lodash you see each one, the version that fixes it, and what changed since the previous release. Here the publisher is different, which adds twenty-five points. That's a reason to look, not a verdict. Fixed rules do the scoring, never the language model. And if a check could not run, it's listed right here."
+- **If it fails:** if lodash looks different on the day, describe what is on screen, and change the line to match.
 
-### 5. Live evidence (0:57 to 1:10)
+### 5. Investigate further (1:50 to 2:10)
 
-- **Clicks:** scroll to "Findings", then "View evidence" on lodash 4.17.20. Pause on "Published advisories", then on "Coverage".
-- **On screen:** "Known advisory", "lodash", the advisory ID, its fixed version if listed, and "Could not check"
-- **Add caption:** Live scans so far: known advisories, no suspicious release
-- **Voice-over:** "This is lodash, with its published advisories and any gaps. Our live scans found known advisories like this, but no suspicious release."
+- **Action:** in the same panel, scroll to "Investigation" and click "Investigate further". Scroll from "Alternative explanation" to "Not found", "Why the review stopped" and "Next step".
+- **On screen:** "This does not change the verdict or score."
+- **Caption:** GitHub releases need an account connection we have not made
+- **Say:** "I can ask for more. It looks for GitHub releases and issues, and tells me what it couldn't reach. The model can only pick one harmless explanation from a fixed list. It can't change the score."
+- **If it fails:** a refused GitHub read appears under "Not found". That is a valid result, so show it. If "Not found" mentions the model, a fixed rule chose the explanation, so replace the last two sentences with "Here a fixed rule suggested the explanation."
 
-### 6. Investigate further (1:10 to 1:27)
+### 6. Discord, preview only (2:10 to 2:25)
 
-- **Clicks:** in the same panel, scroll to "Investigation", then "Investigate further". Pause on "Alternative explanation", then scroll to "Not found" and "Calls made".
-- **On screen:** "This does not change the verdict or score.", "Alternative explanation", "Not found"
-- **Add caption:** GitHub is not connected, by choice
-- **Voice-over:** "I can ask for more. GitHub isn't connected, by choice, so releases and issues are unavailable, and it says so. Any model explanation comes from a fixed list and never changes the verdict."
-- **Note:** if "Alternative explanation" reads "None recorded", the package has no signals. That is a normal result, but go back to rehearsal and choose a row that has one.
+- **Action:** scroll to "Discord alert" and click "Preview Discord message". Hold on the message.
+- **On screen:** "Preview only. Discord delivery is disabled." and "Exact message"
+- **Caption:** Preview only. Nothing is sent.
+- **Say:** "This is the message a teammate would review. It is only a preview. There's no send button, and nothing goes to Discord."
+- **If it fails:** previews expire after two minutes, so create a new one. If the feature is unavailable, check both variables from step 2.
 
-### 7. Discord preview (1:27 to 1:39)
+### 7. Trace, evaluation and close (2:25 to 2:40)
 
-- **Clicks:** in the same panel, scroll to "Discord alert", then "Preview Discord message". Hold on the message. Do not click "Approve and send".
-- **On screen:** "Exact message", "PhantomSBOM review · npm lodash 4.17.20 · Known advisory" and the expiry time
-- **Add caption:** Preview only. No Discord sender exists.
-- **Voice-over:** "This is the exact Discord message a person would review. It's only a preview. Sending isn't built, so nothing is posted."
-
-### 8. Evaluation (1:39 to 1:54)
-
-- **Clicks:** switch to the second tab with the "Results" table. Hold still.
-- **On screen:** the results table from `eval/README.md`
-- **Add caption:** 0 flagged out of 11 completed, 9 incomplete. Tested commit d068261.
-- **Voice-over:** "We tested twenty current releases, chosen before scoring. Zero were flagged out of eleven completed, and nine were incomplete. It's a small sample, not a false alarm rate."
-
-### 9. Close (1:54 to 2:00)
-
-- **Clicks:** switch back to the app tab.
-- **On screen:** the live report
-- **Add caption:** PhantomSBOM, and the public repository link once it is confirmed
-- **Voice-over:** "PhantomSBOM: the evidence, and the gaps, before you upgrade."
-
-## If something goes wrong
-
-- **The live scan has no known advisory, or Produck is unavailable:** record again later. Do not use a sample report or the replay as a live result.
-- **"Investigate further" is refused or fails:** show the message as it appears, or record again. Do not describe a result you did not get.
-- **The preview is unavailable:** run the commands again from step 2 of "Before recording" and start a new scan. Previews expire after two minutes.
-- **A suspicious release appears in the live scan:** stop and have a person check it. Then update the caption and voice-over in shot 5, and the live scan statements in the README and write-up.
+- **Action:** close the panel, click "Download trace", then switch to the evaluation tab.
+- **On screen:** the results table for all three runs
+- **Caption:** Latest run: 0 flagged of 11 completed, 9 incomplete
+- **Say:** "Every scan exports its trace. In our latest test of twenty releases, eleven completed with no flags, and nine were incomplete. It's a small sample, and we show the gaps. That's PhantomSBOM."
+- **If it fails:** open `eval/README.md` from the local folder in a Markdown viewer.
 
 ## Before publishing
 
-A person watches the whole video and checks that:
+Watch the whole video and check that:
 
-- REPLAY is visible throughout shots 2 and 3
-- no key, webhook address or email address is visible
-- nothing says or suggests that a Discord message was sent
+- it is under three minutes
+- REPLAY is visible for all of shot 2
+- no key, terminal or email address is visible
+- nothing suggests that a Discord message was sent
+- the service names and counts you say match what is on screen
 - the evaluation wording matches [eval/results.json](../eval/results.json)
-- the video is two minutes or less
