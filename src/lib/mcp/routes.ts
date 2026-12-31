@@ -13,7 +13,7 @@ const request = z.discriminatedUnion("goal", [
   z.strictObject({ goal: z.literal("advisories"), dependency,
     filter: z.enum(["reviewed", "malware"]).optional(),
     pageToken: z.string().max(1024).regex(/^[\w+/=-]+$/).optional() }),
-  z.strictObject({ goal: z.enum(["tags","releases","repository","issues","commits"]),
+  z.strictObject({ goal: z.enum(["tags","releases","repository","issues","commits","project"]),
     owner: segment, repo: segment }),
   z.strictObject({ goal: z.enum(["web","discussion"]), dependency }),
 ]);
@@ -55,11 +55,15 @@ export function plan(input: DiscoveryRequest): Plan {
         ...(r.pageToken ? { page_token: r.pageToken } : {}) } },
     };
   }
-  if ("dependency" in r) {
-    // Discovery only. No approved keyword or paid search execution in this phase.
-    return { goal: r.goal === "web" ? "search the web for package evidence" : "search stories by keyword",
-      provider: r.goal === "web" ? "exa" : "hackernews", route: null, args: {} };
+  if (r.goal === "web") {
+    const { ecosystem, name, version: exact } = r.dependency;
+    return { goal: "search the web for package evidence", provider: "exa", route: "exa:post:/search",
+      args: { body: { query: `${name} ${exact ?? ""} ${ecosystem === "npm" ? "npm" : "PyPI"} package compromised malware supply chain attack` } } };
   }
+  if (r.goal === "project") return { goal: "search the web for a project description", provider: "exa", route: "exa:post:/search",
+    args: { body: { query: `what is the open source project ${r.owner}/${r.repo}` } } };
+  // Discovery only. Hacker News has no keyword search here.
+  if ("dependency" in r) return { goal: "search stories by keyword", provider: "hackernews", route: null, args: {} };
   const list = r.goal !== "repository";
   return { goal: descriptions[r.goal], provider: "github",
     route: "github:get:/repos/{owner}/{repo}" + (list ? "/" + r.goal : ""),
@@ -96,7 +100,7 @@ export const discovery = z.object({
 
 export function approved(p: Plan, d: z.infer<typeof discovery>) {
   if (!p.route || !d.count || d.route !== p.route || d.provider !== p.provider ||
-      !["public", "ready"].includes(d.auth ?? "") || !d.params || !d.body ||
+      !["public", "ready", ...(p.provider === "exa" ? ["instant"] : [])].includes(d.auth ?? "") || !d.params || !d.body ||
       [d.provider, d.method?.toLowerCase(), d.path].join(":") !== p.route) return false;
   const args = { path: p.args.path_params ?? {}, query: p.args.query ?? {} };
   for (const location of ["path", "query"] as const) {
@@ -117,9 +121,12 @@ export function executeTemplate(p: Plan, retry: boolean) {
   if (retry && args.query?.per_page === 10) args.query = { ...args.query, per_page: 1 };
   // The ID comes from the local allowlist, never from a tool response.
   const input = JSON.stringify({ route_id: p.route, ...args });
+  // Search results carry whole pages. Only what the report can show leaves the sandbox.
+  const body = p.provider === "exa"
+    ? "{results:(x.body.results || []).slice(0, 10).map(r => ({title:r.title, url:r.url, publishedDate:r.publishedDate}))}" : "x.body";
   return `async () => {
     const x = await produck.call(${input});
-    return {status:x.status, truncated:!!x.body_truncated, body:x.status === 200 ? x.body : null};
+    return {status:x.status, truncated:!!x.body_truncated, body:x.status === 200 ? ${body} : null};
   }`;
 }
 
@@ -150,6 +157,7 @@ export function validBody(p: Plan, body: unknown) {
     return z.object({ vulns: z.array(z.object({ id: z.string() }).passthrough()).optional(),
       next_page_token: z.string().optional() }).strict().safeParse(body).success;
   }
+  if (p.provider === "exa") return z.object({ results: z.array(z.unknown()) }).safeParse(body).success;
   return p.route === "github:get:/repos/{owner}/{repo}"
     ? z.object({ full_name: z.string() }).safeParse(body).success
     : z.array(z.record(z.string(), z.unknown())).safeParse(body).success;

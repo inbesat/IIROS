@@ -40,7 +40,7 @@ function LiveInvestigation({ id, reviews }: { id: string; reviews: Reviews }) {
             : s.status === "running" ? "Investigating. This can take up to 45 seconds."
             : expired ? scanExpired
             : s.message ? <Plain>{s.message}</Plain>
-            : "Looks for GitHub releases and issues about this version. A scan allows five of these in total."}
+            : "Looks for GitHub releases, issues and security reports on the web. A scan allows five of these in total."}
         </p>
       </Outcome>
       {offered && (

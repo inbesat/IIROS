@@ -10,7 +10,7 @@ test("nothing is served without the password", async ({ request }) => {
     expect(response.status(), path).toBe(401);
     expect(await response.text()).toBe("Login required.");
   }
-  for (const path of ["/api/scan", "/api/investigate", "/api/alert/discord"])
+  for (const path of ["/api/scan", "/api/investigate", "/api/alert/discord", "/api/about", "/api/mcp"])
     expect((await request.post(path, { data: {} })).status(), path).toBe(401);
 });
 
@@ -29,10 +29,11 @@ test.describe("with the password", () => {
   });
   test("reviews and alerts still reach their own checks", async ({ page }) => {
     await page.goto("/");
-    for (const path of ["/api/investigate", "/api/alert/discord"]) {
+    // 406 is the MCP server's own answer to a client that does not speak MCP.
+    for (const [path, expected] of [["/api/investigate", 400], ["/api/alert/discord", 400], ["/api/about", 400], ["/api/mcp", 406]] as const) {
       const status = await page.evaluate(async p => (await fetch(p, { method: "POST",
         headers: { "Content-Type": "application/json" }, body: "{}" })).status, path);
-      expect(status, path).toBe(400);
+      expect(status, path).toBe(expected);
     }
   });
 });

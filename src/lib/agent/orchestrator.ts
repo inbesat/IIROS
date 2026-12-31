@@ -21,7 +21,7 @@ export function createScanHandler(options: Options = {}) {
   let windowEnd = 0;
   let requests = 0;
   let active = 0;
-  return async function post(request: Request): Promise<Response> {
+  async function handle(request: Request, keep: boolean): Promise<Response> {
     if (Date.now() >= windowEnd) {
       windowEnd = Date.now() + 60000;
       requests = 0;
@@ -41,14 +41,14 @@ export function createScanHandler(options: Options = {}) {
     }
 
     const cancel = new AbortController();
-    const timeoutMs = options.timeoutMs ?? 45000;
+    const timeoutMs = options.timeoutMs ?? 60000;
     const deadline = AbortSignal.timeout(timeoutMs);
     const signal = AbortSignal.any([request.signal, cancel.signal, deadline]);
     const offline = input.inputType === "preset" && input.presetId === "preset-axios-replay";
     const headers = new Headers({ "Content-Type": "text/event-stream; charset=utf-8",
       "Cache-Control": "no-store, no-transform", "X-Accel-Buffering": "no",
       "X-PhantomSBOM-Review": "disabled" });
-    const session = offline ? undefined : options.reviews?.begin(request, headers);
+    const session = offline || !keep ? undefined : options.reviews?.begin(request, headers);
     const stream = new ReadableStream<Uint8Array>({
       start(controller) {
         const send = (event: SSEStreamEvent) => {
@@ -80,7 +80,7 @@ export function createScanHandler(options: Options = {}) {
             .filter(p => report.isReplay || p.checksRun.includes("Release comparison"))
             .map(p => JSON.stringify([p.ecosystem, p.name, p.currentVersion])));
           const deepCount = report.target.coverage ? inspectedVersions.size : report.target.deepInspectedCount;
-          if (report.isReplay !== offline || deepCount > (input.options?.maxForensicPackages ?? 40))
+          if (report.isReplay !== offline || deepCount > (input.options?.maxForensicPackages ?? 150))
             throw Error();
           const inspected = report.packages.filter(p => p.investigation).length;
           if (inspected > (input.options?.maxInvestigations ?? 5)) throw Error();
@@ -117,5 +117,7 @@ export function createScanHandler(options: Options = {}) {
       cancel() { cancel.abort(); },
     });
     return new Response(stream, { headers });
-  };
+  }
+  // once: for callers that cannot follow up. Saving their scans would push out those of people using the page.
+  return Object.assign((request: Request) => handle(request, true), { once: (request: Request) => handle(request, false) });
 }

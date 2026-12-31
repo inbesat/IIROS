@@ -1,10 +1,10 @@
 import { LIVE_REPO_URL, loadPreset } from "../agent/presets.ts";
 import { NOT_FOUND, packageName, version as versionText } from "../mcp/io.ts";
 import { packageKey } from "../schemas/ports.ts";
-import type { Dependency, MetadataRequest, ParsedInput, ScanContext } from "../schemas/ports.ts";
+import type { Dependency, ParsedInput, ScanContext } from "../schemas/ports.ts";
 import type { ScanRequest } from "../schemas/scan.ts";
 
-type Filename = Extract<MetadataRequest, { source: "raw.githubusercontent.com" }>["filename"];
+type Filename = Extract<ScanRequest, { inputType: "manifest_text" }>["manifestFilename"];
 type Collected = { dependencies: Dependency[]; unsupported: number; invalid: number };
 /** unreadable names repository files that exist or may exist but could not be used. */
 export type ParsedRepository = ParsedInput & { unreadable?: string[] };

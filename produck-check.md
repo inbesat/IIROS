@@ -60,7 +60,8 @@ The probe above is the Phase 1 record and is unchanged. This is what later live 
 | GitHub public issues | Executed | [final-investigation.jsonl](traces/final-investigation.jsonl), HTTP 200 |
 | GitHub releases, tags and global advisories | Discovered, refused | Need a GitHub account connected in Produck |
 | Hacker News | Executed once by the probe | The app never calls it |
-| Exa, Tavily, Discord | Discovered by the probe | Never called |
+| Exa web search | Executed | HTTP 200 in live investigations and project summaries. The cost in credits is not known |
+| Tavily, Discord | Discovered by the probe | Never called |
 
 About twenty minutes after those files were saved, every public GitHub read through Produck returned HTTP 403, including in a new session. Produck did not give a reason. OSV kept working. Plan the demo as if GitHub may be unavailable.
 

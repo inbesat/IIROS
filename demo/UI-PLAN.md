@@ -92,7 +92,7 @@ The evidence drawer fills the screen. There is no page-level sideways scroll at 
 - Presets keep the spec's wording: the replay is labelled offline, and the old stack says nobody should install it.
 - Replay is labelled from the moment it is selected, before any event arrives.
 - "View sample report" is a separate action, not a scan. It loads through `loadSample`. A failed live scan never falls back to a sample.
-- The form uses the default limits (40 release comparisons, 5 investigations). It has no controls for them.
+- The form uses the default limits (150 release comparisons, 5 investigations). It has no controls for them.
 
 ## Banners by mode
 

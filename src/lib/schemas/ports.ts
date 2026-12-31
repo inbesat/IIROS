@@ -41,10 +41,10 @@ export type ParsedInput = {
 export type MetadataRequest =
   | { source: "npm registry" | "PyPI"; name: string; version?: string }
   | { source: "raw.githubusercontent.com"; owner: string; repo: string; ref: string;
-      filename: Extract<ScanRequest, { inputType: "manifest_text" }>["manifestFilename"] };
+      filename: Extract<ScanRequest, { inputType: "manifest_text" }>["manifestFilename"] | "README.md" | "readme.md" | "README.rst" };
 export type DiscoveryRequest =
   | { goal: "advisories"; dependency: Dependency; pageToken?: string; filter?: "reviewed" | "malware" }
-  | { goal: "tags" | "releases" | "repository" | "issues" | "commits"; owner: string; repo: string }
+  | { goal: "tags" | "releases" | "repository" | "issues" | "commits" | "project"; owner: string; repo: string }
   | { goal: "discussion" | "web"; dependency: Dependency };
 export type ScanContext = {
   signal: AbortSignal;

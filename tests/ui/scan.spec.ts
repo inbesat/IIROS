@@ -38,6 +38,36 @@ async function paste(page: Page, content = "{}") {
 const status = (page: Page) => page.getByRole("status");
 const title = (page: Page) => page.getByRole("heading", { name: /^(Scan|Scanning|Replay):/ });
 
+test("a repository scan also says what the project is, and a pasted file does not", async ({ page }) => {
+  let asked = 0;
+  await page.route("**/api/about", route => {
+    asked++;
+    return route.fulfill({ json: { summary: "TEST <b>summary</b> of a project", writtenBy: "model", url: "https://github.com/a/b",
+      facts: { language: "TypeScript", stars: 1200, archived: false, topics: ["cli"] },
+      links: [{ text: "TEST page", url: "https://example.com/b" }], notFound: ["No README could be read."], events: [] } });
+  });
+  await fakeScans(page);
+  const about = page.getByRole("region", { name: "About this project" });
+  await page.getByLabel("Repository address").fill("https://github.com/a/b");
+  await page.getByRole("button", { name: "Start scan" }).click();
+  await expect(about).toContainText("TEST <b>summary</b> of a project");
+  await expect(about).toContainText("Written by AI");
+  await expect(about).toContainText("TypeScript, 1,200 stars, cli");
+  await expect(about.getByRole("link")).toHaveAttribute("href", "https://example.com/b");
+  await page.getByRole("button", { name: "Stop" }).click();
+  await page.getByRole("button", { name: "New scan" }).click();
+  await paste(page);
+  await expect(about).toHaveCount(0);
+  expect(asked).toBe(1);
+});
+test("a failed project summary leaves the scan running", async ({ page }) => {
+  await page.route("**/api/about", route => route.fulfill({ status: 503, json: { message: "x" } }));
+  await fakeScans(page);
+  await page.getByLabel("Repository address").fill("https://github.com/a/b");
+  await page.getByRole("button", { name: "Start scan" }).click();
+  await expect(page.getByRole("region", { name: "About this project" })).toContainText("The scan is not affected.");
+  await expect(title(page)).toHaveText(/^Scanning/);
+});
 test("invalid input is explained beside the field and nothing is sent", async ({ page }) => {
   await fakeScans(page);
   await page.getByRole("button", { name: "Start scan" }).click();

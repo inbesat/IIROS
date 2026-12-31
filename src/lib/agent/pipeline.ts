@@ -16,6 +16,9 @@ export type Detection = Omit<DetectionPorts, "parseInput"> & {
 const essential = /^(LOST_TRUSTED_PUBLISHING|NEW_YOUNG_DEPENDENCY|NEW_INSTALL_SCRIPT):/;
 /** Its message is fixed text written here, so it is safe to show. */
 export class UnreadableInput extends Error {}
+const COMPARISONS = 6;
+/** Comparisons stop here, so that flagged packages still get their evidence review. */
+const COMPARISON_SHARE = 0.75;
 const unique = (items: string[]) => [...new Set(items)];
 
 export function verdict(exact: string | null, check: AdvisoryCheck | null, result: ScoreResult,
@@ -95,7 +98,7 @@ export async function scan(input: ScanRequest, scope: Scope, ports: Detection): 
   const { ctx, phase } = scope;
   const packages: PackageFinding[] = [];
   const reasons: string[] = [];
-  const limit = input.options?.maxForensicPackages ?? 40;
+  const limit = input.options?.maxForensicPackages ?? 150;
   let deep = 0;
   let discovered = 0;
   let invalid = 0;
@@ -156,7 +159,7 @@ export async function scan(input: ScanRequest, scope: Scope, ports: Detection): 
     const lookups = [...new Map(dependencies.map(d => [metadataKey(d), d])).values()];
     const exact = lookups.filter(d => d.version).length;
     const reviewReserve = Math.min(exact, input.options?.maxInvestigations ?? 5) * INVESTIGATION_CALLS;
-    const reserved = Math.min(100, 3 * Math.min(limit, exact));
+    const reserved = Math.min(300, 3 * Math.min(limit, exact));
     const advisoryBudget = Math.max(1, scope.budget.remaining - reserved);
     const checks = await scope.bounded({ remaining: advisoryBudget },
       () => ports.checkAdvisories(lookups, ctx));
@@ -171,38 +174,42 @@ export async function scan(input: ScanRequest, scope: Scope, ports: Detection): 
       const key = JSON.stringify(request);
       const existing = metadata.get(key);
       if (existing) return existing;
-      if (metadata.size >= 4) metadata.delete(metadata.keys().next().value!);
+      if (metadata.size >= COMPARISONS) metadata.delete(metadata.keys().next().value!);
       const pending = ctx.readMetadata(request);
       metadata.set(key, pending);
       return pending;
     };
-    const remaining = Math.max(0, scope.budget.remaining - Math.min(8, reviewReserve));
-    await scope.bounded({ remaining }, async () => {
+    const remaining = Math.max(0, scope.budget.remaining - Math.min(INVESTIGATION_CALLS, reviewReserve));
+    // The parser lists direct dependencies first, so a limit leaves out indirect ones.
+    const queue = lookups.filter(d => d.version).slice(0, limit);
+    const compare = async () => {
+      for (let d = queue.shift(); d && !scope.budgetExhausted(); d = queue.shift()) {
+        ctx.signal.throwIfAborted();
+        const extra: string[] = [];
+        const evidence = await ports.inspectRelease(d, { ...ctx, async readMetadata(request) {
+          const response = await read(request);
+          if (!response.ok && response.message.includes("exceeds")) extra.push(response.message);
+          return response;
+        } });
+        evidence.couldNotCheck.push(...extra);
+        releases.set(metadataKey(d), evidence);
+      }
+    };
+    await scope.bounded({ remaining, share: reviewReserve ? COMPARISON_SHARE : 1 }, async () => {
+      await Promise.all(Array.from({ length: COMPARISONS }, compare));
+      const stopped = scope.budgetExhausted();
       for (const d of dependencies) {
         ctx.signal.throwIfAborted();
         const check = checks[metadataKey(d)] ?? { advisories: [], coverage: "failed", couldNotCheck: ["Advisories not checked"] };
         const checksRun = d.version && check.coverage !== "failed" ? ["Advisories"] : [];
         let evidence: ReleaseEvidence;
-        const key = metadataKey(d);
-        const cached = releases.get(key);
-        if (cached) {
-          evidence = { ...cached, dependency: d };
+        const compared = releases.get(metadataKey(d));
+        if (compared) {
+          evidence = { ...compared, dependency: d };
           if (evidence.release) checksRun.push("Release comparison");
-        } else if (d.version && releases.size < limit && !scope.budgetExhausted()) {
-          const extra: string[] = [];
-          evidence = await ports.inspectRelease(d, { ...ctx, async readMetadata(request) {
-            const response = await read(request);
-            if (!response.ok && response.message.includes("exceeds")) extra.push(response.message);
-            return response;
-          } });
-          evidence.couldNotCheck.push(...extra);
-          releases.set(key, evidence);
-          if (evidence.release) {
-            checksRun.push("Release comparison");
-          }
         } else {
           evidence = unavailable(d, !d.version ? "Exact version unknown" :
-            scope.budgetExhausted() ? "Scan budget exhausted" : "Deep review limit reached");
+            stopped ? "Scan budget exhausted" : "Deep review limit reached");
         }
         packages.push(finding(ports, evidence, check, checksRun));
       }
