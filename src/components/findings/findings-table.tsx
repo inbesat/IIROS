@@ -8,7 +8,7 @@ import type { Reviews } from "../scan/review-store.ts";
 import { Evidence } from "./evidence.tsx";
 import { AlertSection, InvestigationSection } from "./follow-up.tsx";
 import { Change, Plain } from "./parts.tsx";
-import { coverageLabel, groups, scoreLabel, topSignal, verdictLabel, versionLabel, visibleText } from "./view.ts";
+import { coverageLabel, groups, mainGap, noKnownAdvisories, scoreLabel, topSignal, verdictLabel, versionLabel, visibleText } from "./view.ts";
 
 function MainChange({ finding: p }: { finding: PackageFinding }) {
   const advisory = p.vulnerabilities[0];
@@ -20,7 +20,13 @@ function MainChange({ finding: p }: { finding: PackageFinding }) {
     </>
   );
   if (signal) return <Change signal={signal} />;
-  return <p className="text-muted">{p.checkCoverage === "full" ? "No change flagged" : <Plain>{p.couldNotCheck[0]}</Plain>}</p>;
+  if (p.checkCoverage === "full") return <p className="text-muted">No change flagged</p>;
+  return (
+    <>
+      {noKnownAdvisories(p) && <p>No known advisories</p>}
+      <p className="text-muted"><Plain>{mainGap(p)}</Plain></p>
+    </>
+  );
 }
 
 // Explicit roles keep table semantics when narrow screens display rows as blocks.

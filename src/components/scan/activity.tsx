@@ -36,6 +36,7 @@ function Search({ event: e }: { event: Of<"mcp_search"> }) {
   );
 }
 
+const kb = (bytes: number) => bytes < 1000 ? bytes + " bytes" : (bytes / 1000).toFixed(1) + " KB";
 const executeOutcome = { success: "Completed", error_retried: "Needed a second attempt", failed: "Failed" };
 
 function Item({ event }: { event: SSEStreamEvent }) {
@@ -46,6 +47,9 @@ function Item({ event }: { event: SSEStreamEvent }) {
       return (
         <Entry via="Produck call" title={<Plain>{e.purpose}</Plain>} outcome={`${executeOutcome[e.status]}${e.statusCode ? " HTTP " + e.statusCode : ""}, ${ms(e.durationMs)}`}>
           <p className="text-sm text-muted">Service: {list(e.servicesCalled, "None recorded")}</p>
+          {!!e.rawPayloadBytes && e.compactPayloadBytes !== null && (
+            <p className="text-sm text-muted">Data: {kb(e.rawPayloadBytes)} read in Produck&apos;s sandbox, {kb(e.compactPayloadBytes)} returned</p>
+          )}
           <Code code={e.code} />
         </Entry>
       );

@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { Dependency, Release, ReleaseEvidence, ScanContext } from "../schemas/ports.ts";
 import type { RepoMetadata } from "../schemas/scan.ts";
-import { parseVersion, resolveRange, selectBaseline, time } from "./versions.ts";
+import { compareVersions, parseVersion, resolveRange, selectBaseline, time } from "./versions.ts";
 
 const DAY = 86400000;
 const NEW_DEPENDENCY_LIMIT = 5;
@@ -11,9 +11,9 @@ const HOOKS = ["preinstall", "install", "postinstall"];
 
 const record = z.record(z.string(), z.unknown());
 const npmDocument = z.object({ name: z.string(), time: z.record(z.string(), z.string()), versions: z.record(z.string(), record) });
-const pypiFile = z.object({ upload_time_iso_8601: z.string() });
-const pypiProject = z.object({ info: record, releases: z.record(z.string(), z.array(pypiFile)) });
-const pypiVersion = z.object({ info: z.object({ version: z.string(), requires_dist: z.array(z.string()).nullish() }) });
+const pypiFile = z.object({ filename: z.string(), "upload-time": z.string().optional(), provenance: z.string().nullish() });
+const pypiIndex = z.object({ name: z.string(), versions: z.array(z.string()), files: z.array(pypiFile) });
+const pypiVersion = z.object({ info: record.and(z.object({ version: z.string(), requires_dist: z.array(z.string()).nullish() })) });
 const tagList = z.array(z.object({ name: z.string() }));
 
 const objectOf = (value: unknown) => record.safeParse(value).data ?? null;
@@ -27,7 +27,8 @@ const earliest = (dates: (string | null | undefined)[]) => dates.map(isoDate).fi
 type Project = {
   /** Every version with a date, including removed ones. */
   dates: { version: string; publishedAt: string | null }[];
-  read(version: string): Promise<Release | null>;
+  /** An outline skips anything that needs a request of its own. */
+  read(version: string, outline?: boolean): Promise<Release | null>;
   repoUrl(version: string): string | null;
   maintainerCount(version: string): number | null;
   removed(version: string): boolean;
@@ -93,27 +94,62 @@ function npmProject(name: string, data: unknown): Project | null {
   };
 }
 
+/** Groups files by release. The index names each file but not its version, so take the longest listed version that fits. */
+function pypiFiles(name: string, { versions, files }: z.infer<typeof pypiIndex>) {
+  const releases = new Map(versions.map(v => [v, [] as z.infer<typeof pypiFile>[]]));
+  const prefix = new RegExp("^" + normalize(name).split("-").join("[-_.]+") + "-", "i");
+  for (const file of files) {
+    const rest = file.filename.replace(prefix, "");
+    for (let end = rest.length; end > 0; end = Math.max(rest.lastIndexOf("-", end - 1), rest.lastIndexOf(".", end - 1))) {
+      const release = releases.get(rest.slice(0, end));
+      if (!release) continue;
+      release.push(file);
+      break;
+    }
+  }
+  for (const list of releases.values()) list.sort((a, b) => (time(a["upload-time"]) ?? 0) - (time(b["upload-time"]) ?? 0));
+  return releases;
+}
+
+const isWheel = (file: z.infer<typeof pypiFile> | undefined) => !!file?.filename.endsWith(".whl");
+
 function pypiProjectOf(name: string, data: unknown, ctx: ScanContext): Project | null {
-  const parsed = pypiProject.safeParse(data);
-  if (!parsed.success || normalize(textOf(parsed.data.info.name) ?? "") !== normalize(name)) return null;
-  const { info, releases } = parsed.data;
-  const dates = Object.entries(releases).filter(([, files]) => files.length)
-    .map(([version, files]) => ({ version, publishedAt: earliest(files.map(f => f.upload_time_iso_8601)) }));
-  const urls = [...Object.values(objectOf(info.project_urls) ?? {}), info.home_page];
+  const parsed = pypiIndex.safeParse(data);
+  if (!parsed.success || normalize(parsed.data.name) !== normalize(name)) return null;
+  const releases = pypiFiles(name, parsed.data);
+  const dates = [...releases].filter(([, files]) => files.length)
+    .map(([version, files]) => ({ version, publishedAt: earliest(files.map(f => f["upload-time"])) }));
+  let links: unknown[] = [];
   return {
-    dates, repoUrl: () => urls.map(githubUrl).find(Boolean) ?? null, maintainerCount: () => null, hasInstallHook: () => null,
-    removed: version => Object.hasOwn(releases, version) && !releases[version].length,
-    async read(version) {
+    dates, repoUrl: () => links.map(githubUrl).find(Boolean) ?? null, maintainerCount: () => null,
+    removed: version => releases.get(version)?.length === 0,
+    hasInstallHook(range, before) {
+      // Without an upper limit, pip takes the newest stable release.
+      const limit = time(before);
+      if (limit === null || /[<~]|==/.test(range)) return null;
+      const available = dates.filter(d => time(d.publishedAt) !== null && time(d.publishedAt)! <= limit)
+        .flatMap(d => { const parts = parseVersion(d.version); return parts?.stable ? [{ ...d, parts }] : []; })
+        .sort((a, b) => compareVersions(b.parts, a.parts));
+      return available.length && releases.get(available[0].version)!.some(isWheel) ? false : null;
+    },
+    async read(version, outline = false) {
       const listed = dates.find(d => d.version === version);
       if (!listed) return null;
-      const result = await ctx.readMetadata({ source: "PyPI", name, version });
-      const detail = result.ok ? pypiVersion.safeParse(result.data).data?.info : null;
-      // PyPI sends null both for "none" and for "not recorded".
-      const requires = detail?.version === version ? detail.requires_dist : null;
+      const files = releases.get(version)!;
+      const result = outline ? null : await ctx.readMetadata({ source: "PyPI", name, version });
+      const parsedInfo = result?.ok ? pypiVersion.safeParse(result.data).data?.info : null;
+      const info = parsedInfo?.version === version ? parsedInfo : null;
+      if (info && !links.length) links = [...Object.values(objectOf(info.project_urls) ?? {}), info.home_page];
+      // PyPI sends null both for "none" and for "not recorded". A wheel always records its requirements,
+      // and the first upload is the one PyPI reads them from.
+      const requires = info ? info.requires_dist ?? (isWheel(files[0]) ? [] : null) : null;
+      // An upload proof exists only for trusted publishing. A trusted upload that skipped the proof counts as having none.
+      const proof = files.every(f => f.provenance) ? true : files.every(f => f.provenance === null) ? false : null;
       return {
-        version, publishedAt: listed.publishedAt, publisher: null, trustedPublisher: null, provenance: null,
+        version, publishedAt: listed.publishedAt, publisher: null, trustedPublisher: proof, provenance: proof,
         gitHead: null, matchingSource: null, dependencies: requires ? requirementNames(requires) : null,
-        dependencyFirstPublishedAt: {}, installHooks: null, dependenciesWithInstallHooks: null,
+        // Installing a wheel only copies files. A source archive runs its own build code.
+        dependencyFirstPublishedAt: {}, installHooks: files.some(isWheel) ? [] : null, dependenciesWithInstallHooks: null,
       };
     },
   };
@@ -153,12 +189,13 @@ export async function inspectRelease(dependency: Dependency, ctx: ScanContext): 
     ? "This version was removed from the registry" : "This version is not listed in the registry");
 
   const earlier = selectBaseline(release, project.dates.filter(d => !project.removed(d.version)));
-  // Only npm answers for every version at once. For PyPI, read the previous version and keep dates for the rest.
-  const baseline = (await Promise.all(earlier.map(async (d, i): Promise<Release | null> =>
-    ecosystem === "npm" || i === 0 ? project.read(d.version) : { ...release, ...d, dependencies: null, dependencyFirstPublishedAt: {} })))
-    .filter(r => r !== null);
+  // PyPI needs one request for each version's dependencies, and only the previous release is compared on those.
+  const baseline = (await Promise.all(earlier.map((d, i) => project.read(d.version, i > 0)))).filter(r => r !== null);
   ctx.signal.throwIfAborted();
-  if (ecosystem === "PyPI") gaps.push("PyPI does not show who uploaded a release, its source commit or its install scripts");
+  if (ecosystem === "PyPI") {
+    gaps.push("PyPI does not show who uploaded a release or its source commit");
+    if (!release.installHooks) gaps.push("Only a source archive was published. It runs its own build code, which was not checked");
+  }
 
   await inspectNewDependencies(release, baseline[0], ecosystem, load, gaps);
   const repoUrl = project.repoUrl(wanted);
@@ -195,10 +232,9 @@ async function inspectNewDependencies(release: Release, previous: Release | unde
     }
     release.dependencyFirstPublishedAt[name] = earliest(project.dates.map(d => d.publishedAt));
     const hooked = project.hasInstallHook(current[name], release.publishedAt);
-    if (hooked === null && ecosystem === "npm") gaps.push(`Install scripts of new dependency ${name} could not be checked`);
+    if (hooked === null) gaps.push(`Install scripts of new dependency ${name} could not be checked`);
     return { name, hooked };
   }));
-  if (ecosystem === "PyPI") return;
   const hooked = states.filter(s => s.hooked).map(s => s.name);
   // One known hook is enough to report. Otherwise any gap leaves the answer unknown.
   release.dependenciesWithInstallHooks = hooked.length || states.every(s => s.hooked !== null) ? hooked : null;

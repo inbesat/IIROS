@@ -83,8 +83,8 @@ The team has deployed the app on Render. It redeploys when `main` changes, and i
 ## How a scan works
 
 1. **Manifest.** Read the entries and their exact versions. A repository is read at its default branch, in the root folder only. A lockfile is used before the file it was made from, in this order: `package-lock.json`, `yarn.lock`, `pnpm-lock.yaml`, then `package.json`. For Python the first of `uv.lock`, `poetry.lock` and `Pipfile.lock` is read, and `requirements.txt` adds only what that lockfile does not cover.
-2. **Advisories.** Ask Produck about each exact version, within the call budget.
-3. **Release metadata.** Compare up to 15 releases with up to 10 earlier stable versions on the same major line.
+2. **Advisories.** Ask Produck about each exact version. Above 10 versions, one Produck call looks up 20 of them inside its sandbox and returns only the fields we use, so 500 entries need about 25 calls.
+3. **Release metadata.** Compare up to 40 releases with up to 10 earlier stable versions on the same major line. For Python, this includes PyPI's upload proofs.
 4. **Investigation.** Look for GitHub releases and issues about suspicious releases. You can also ask for this from the evidence panel.
 5. **Report.** Show verdicts, signals, gaps and the calls made.
 
@@ -179,9 +179,9 @@ Distinct Python conditions stay separate. We count declarations after deduplicat
 
 - **GitHub is not connected in Produck.** Tags, releases and global advisories are unavailable. A release without a recorded source commit gets a gap instead of a source check.
 - **Archived status is often unknown.** The scan looks it up last, for 5 seconds at most, and only with calls it can spare. Missing or renamed repository identities leave status unknown. Check the evidence gaps.
-- **Python releases stay incomplete unless an advisory matches.** PyPI's data does not show who uploaded a release, its provenance or its install scripts.
+- **Python checks rest on less data.** PyPI shows whether a release has an upload proof from trusted publishing, but not who uploaded it or its source commit. A trusted upload that skipped the proof counts as having none. A release with a wheel counts as having no install code, because installing a wheel only copies files. We do not open the wheel, so code that runs later, on import or when Python starts, is not covered. A release with only a source archive stays incomplete.
 - **Large npm records are not read.** The limit is 4 MiB per record, which excludes packages such as react and typescript.
-- **Large projects are only partly checked.** A scan stops at 45 seconds, 80 outside calls, 500 entries and 15 deep reviews. The report lists what was left out.
+- **Large projects get fewer release comparisons.** A scan stops at 45 seconds, 160 outside calls, 500 entries and 40 release comparisons. Every exact version can still get its advisory lookup. The report lists what was left out.
 - **Version ranges are not resolved.** An entry without an exact version is incomplete, so a lockfile gives better results than `package.json`.
 - **Private sources are skipped.** This covers Git, URL and file dependencies, other registries and private repositories.
 - **State lives in the memory of one process.** Follow-up investigations work for 15 minutes after a scan, and a restart ends them.

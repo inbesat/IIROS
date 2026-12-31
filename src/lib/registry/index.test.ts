@@ -142,32 +142,87 @@ test("a repository outside GitHub is not queried", async () => {
   }
 });
 
-const file = (date: string) => [{ upload_time_iso_8601: date, yanked: false }];
+type PyFile = { filename: string; "upload-time": string; provenance?: string | null };
+/** One release in PyPI's index: a wheel unless told otherwise, then a source archive. */
+const files = (version: string, date: string, { proof = true, wheel = true, name = "demo" } = {}): PyFile[] =>
+  [...(wheel ? [`${name}-${version}-py3-none-any.whl`] : []), `${name}-${version}.tar.gz`].map((filename, i) => ({
+    filename, "upload-time": date.replace(".000Z", `.00${i}000Z`), provenance: proof ? "https://pypi.org/integrity/x" : null }));
+const pyIndex = (name: string, list: PyFile[], versions = ["1.0", "1.1", "1.2rc1", "1.2", "1.3"]) => ({ name, versions, files: list });
+const source = { project_urls: { Source: "https://github.com/acme/demo" } };
+const pyDetail = (version: string, requires_dist: string[] | null) => ({ info: { name: "demo", version, requires_dist, ...source } });
+const history1 = [...files("1.0", day(1)), ...files("1.1", day(5)), ...files("1.2rc1", day(6))];
 const pypi = {
-  "PyPI:demo": { info: { name: "Demo", project_urls: { Source: "https://github.com/acme/demo" } },
-    releases: { "1.0": file(day(1)), "1.1": file(day(5)), "1.2rc1": file(day(6)), "1.2": file(day(9)), "1.3": [] } },
-  "PyPI:demo@1.2": { info: { name: "demo", version: "1.2", requires_dist: ["old>=1", "Fresh_Dep (>=2)", 'x; extra == "y"'] } },
-  "PyPI:demo@1.1": { info: { name: "demo", version: "1.1", requires_dist: ["old>=1"] } },
-  "PyPI:fresh-dep": { info: { name: "fresh-dep" }, releases: { "2.0": file(day(8)) } },
+  "PyPI:demo": pyIndex("demo", [...history1, ...files("1.2", day(9))]),
+  "PyPI:demo@1.2": pyDetail("1.2", ["old>=1", "Fresh_Dep (>=2)", 'x; extra == "y"']),
+  "PyPI:demo@1.1": pyDetail("1.1", ["old>=1"]),
+  "PyPI:fresh-dep": pyIndex("fresh-dep", files("2.0", day(8), { name: "fresh_dep" }), ["2.0"]),
 };
 const inspectPyPI = (metadata: Record<string, unknown>, version = "1.2") =>
   inspectRelease(dependency("demo", version, { ecosystem: "PyPI" }), fakeReads(metadata).ctx);
-test("PyPI gives dates and dependencies, and says what it cannot show", async () => {
+const essential = /^(LOST_TRUSTED_PUBLISHING|NEW_YOUNG_DEPENDENCY|NEW_INSTALL_SCRIPT):/;
+const ids = (evidence: Parameters<typeof scoreRelease>[0]) => scoreRelease(evidence).signals.map(s => s.signalId);
+const missing = (evidence: Parameters<typeof scoreRelease>[0]) => scoreRelease(evidence).missingChecks.filter(m => essential.test(m));
+
+test("PyPI gives dates, upload proof and dependencies, and says what it cannot show", async () => {
   const evidence = await inspectPyPI(pypi);
   const r = evidence.release!;
-  assert.deepEqual([r.publisher, r.trustedPublisher, r.provenance, r.installHooks, r.dependenciesWithInstallHooks],
-    [null, null, null, null, null]);
+  assert.deepEqual([r.publishedAt, r.publisher, r.trustedPublisher, r.provenance, r.installHooks, r.dependenciesWithInstallHooks],
+    [day(9), null, true, true, [], []]);
   assert.deepEqual(Object.keys(r.dependencies!), ["old", "fresh-dep"]);
   assert.deepEqual(r.dependencyFirstPublishedAt, { "fresh-dep": day(8) });
-  assert.deepEqual(evidence.baseline.map(b => [b.version, b.dependencyFirstPublishedAt]), [["1.1", {}], ["1.0", {}]]);
+  assert.deepEqual(evidence.baseline.map(b => [b.version, b.publishedAt, b.provenance, b.dependencyFirstPublishedAt]),
+    [["1.1", day(5), true, {}], ["1.0", day(1), true, {}]]);
+  assert.equal(evidence.repoMetadata.repoUrl, "https://github.com/acme/demo");
   assert.ok(evidence.couldNotCheck.some(c => c.includes("PyPI does not show")));
-  const score = scoreRelease(evidence);
-  assert.deepEqual(score.signals.map(s => s.signalId), ["NEW_YOUNG_DEPENDENCY"]);
+  assert.deepEqual(ids(evidence), ["NEW_YOUNG_DEPENDENCY"]);
+  assert.deepEqual(missing(evidence), []);
 });
-test("PyPI releases without files, or with unknown requirements, stay unknown", async () => {
-  assert.equal((await inspectPyPI(pypi, "1.3")).release, null);
-  const evidence = await inspectPyPI({ ...pypi, "PyPI:demo@1.2": { info: { name: "demo", version: "1.2", requires_dist: null } } });
-  assert.equal(evidence.release?.dependencies, null);
+test("a Python release that lost its upload proof is flagged, one that never had it is not", async () => {
+  const same = { "PyPI:demo@1.2": pyDetail("1.2", ["old>=1"]) };
+  const lost = await inspectPyPI({ ...pypi, ...same, "PyPI:demo": pyIndex("demo", [...history1, ...files("1.2", day(9), { proof: false })]) });
+  assert.equal(lost.release!.provenance, false);
+  assert.deepEqual(ids(lost), ["LOST_TRUSTED_PUBLISHING"]);
+  const never = await inspectPyPI({ ...pypi, ...same, "PyPI:demo": pyIndex("demo",
+    ["1.0", "1.1", "1.2"].flatMap((v, i) => files(v, day(1 + 4 * i), { proof: false }))) });
+  assert.deepEqual([ids(never), missing(never)], [[], []]);
+});
+test("upload proof on only some files, or absent from the index format, stays unknown", async () => {
+  const mixed = files("1.2", day(9));
+  mixed[1].provenance = null;
+  const old = files("1.2", day(9)).map(({ provenance, ...rest }) => (void provenance, rest));
+  for (const list of [mixed, old]) {
+    const evidence = await inspectPyPI({ ...pypi, "PyPI:demo": pyIndex("demo", [...history1, ...list]) });
+    assert.deepEqual([evidence.release!.provenance, evidence.release!.trustedPublisher], [null, null]);
+    assert.ok(missing(evidence).some(m => m.startsWith("LOST_TRUSTED_PUBLISHING")));
+  }
+});
+test("a source archive alone leaves install code and an empty requirement list unknown", async () => {
+  const evidence = await inspectPyPI({ ...pypi, "PyPI:demo@1.2": pyDetail("1.2", null),
+    "PyPI:demo": pyIndex("demo", [...history1, ...files("1.2", day(9), { wheel: false })]) });
+  assert.deepEqual([evidence.release!.dependencies, evidence.release!.installHooks], [null, null]);
+  assert.ok(missing(evidence).some(m => m.startsWith("NEW_INSTALL_SCRIPT")));
+  assert.ok(evidence.couldNotCheck.some(c => /source archive/.test(c)));
+});
+test("an empty requirement list means none when the first upload was a wheel", async () => {
+  const evidence = await inspectPyPI({ ...pypi, "PyPI:demo@1.2": pyDetail("1.2", null), "PyPI:demo@1.1": pyDetail("1.1", null) });
+  assert.deepEqual(evidence.release!.dependencies, {});
+  assert.deepEqual(missing(evidence), []);
+});
+test("a new Python dependency without a wheel, or behind an upper limit, keeps install code unknown", async () => {
+  for (const change of [{ "PyPI:fresh-dep": pyIndex("fresh-dep", files("2.0", day(8), { wheel: false, name: "fresh_dep" }), ["2.0"]) },
+    { "PyPI:demo@1.2": pyDetail("1.2", ["old>=1", "Fresh_Dep<3"]) }])
+    assert.equal((await inspectPyPI({ ...pypi, ...change })).release!.dependenciesWithInstallHooks, null);
+});
+test("a Python version with no files left is reported as removed", async () => {
+  const removed = await inspectPyPI(pypi, "1.3");
+  assert.equal(removed.release, null);
+  assert.ok(removed.couldNotCheck.includes("This version was removed from the registry"));
+});
+test("old archive names still map to their version", async () => {
+  const evidence = await inspectPyPI({ ...pypi, "PyPI:demo": pyIndex("Demo", [...files("1.0", day(1), { name: "Demo", proof: false }),
+    { filename: "Demo-1.1-py2.7.egg", "upload-time": day(4), provenance: null },
+    { filename: "Demo-1.1.win32.exe", "upload-time": day(5), provenance: null }, ...files("1.2", day(9))]) });
+  assert.deepEqual(evidence.baseline.map(b => [b.version, b.publishedAt]), [["1.1", day(4)], ["1.0", day(1)]]);
 });
 
 test("simple ranges resolve, others are left unknown", () => {

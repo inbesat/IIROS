@@ -9,6 +9,7 @@ const { createElement } = await import("react");
 const { renderToStaticMarkup } = await import("react-dom/server");
 const { ModeBanner } = await import("../../src/components/findings/mode-banner.tsx");
 const { ReportView } = await import("../../src/components/findings/report-view.tsx");
+const { gapList, reasonText } = await import("../../src/components/findings/view.ts");
 const { Evidence } = await import("../../src/components/findings/evidence.tsx");
 const { AlertSection, InvestigationSection } = await import("../../src/components/findings/follow-up.tsx");
 
@@ -24,10 +25,10 @@ for (const name of ["mixed", "complete", "incomplete", "empty", "replay", "repla
     if (r.isReplay) assert.match(banner, /cutoff 2026-\d\d-\d\d \d\d:\d\d UTC/);
     const page = text(createElement(ReportView, { sample: true, events: [], report: r }));
     for (const p of r.packages) assert.ok(page.includes(p.name), p.name);
-    for (const gap of r.incompleteReasons) assert.ok(page.includes(gap), gap);
+    for (const gap of r.incompleteReasons) assert.ok(page.includes(reasonText(gap)), gap);
     for (const p of r.packages) {
       const drawer = text(createElement(Evidence, { finding: p, titleId: "t" }));
-      for (const gap of p.couldNotCheck) assert.ok(drawer.includes(gap), gap);
+      for (const gap of gapList(p)) assert.ok(drawer.includes(gap), gap);
     }
   });
 }
@@ -56,7 +57,7 @@ test("counts match the summary and keep omitted deep checks separate", () => {
   assert.match(page, /Suspicious release 2 /);
   assert.match(page, /Incomplete 3 /);
   assert.match(page, /Below threshold 3 /);
-  assert.match(page, /Not deep-checked 34 /);
+  assert.match(page, /Release history not compared 34 /);
   assert.match(page, /Showing 10 of 42 dependencies/);
 });
 

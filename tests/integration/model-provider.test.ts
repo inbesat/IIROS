@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { explain } from "../../src/lib/agent/prompts.ts";
 import { detection } from "../../src/lib/agent/detection.ts";
 import { finding } from "../../src/lib/agent/pipeline.ts";
-import { createContext } from "../../src/lib/mcp/context.ts";
+import { createContext, SCAN_CALLS } from "../../src/lib/mcp/context.ts";
 import { containsSecret } from "../../src/lib/mcp/io.ts";
 import type { Investigation } from "../../src/lib/schemas/scan.ts";
 
@@ -51,7 +51,7 @@ async function run(t: TestContext, env: Env, reply: (init: RequestInit) => Promi
       [e.payload.service, e.payload.purpose, e.payload.status]);
     const requests = mock.mock.calls.map(({ arguments: [url, init = {}] }) => ({ url: String(url), init,
       body: JSON.parse(String(init.body)) }));
-    return { result, trace, requests, spent: 80 - scope.budget.remaining };
+    return { result, trace, requests, spent: SCAN_CALLS - scope.budget.remaining };
   } finally {
     await scope.close();
   }

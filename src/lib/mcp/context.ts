@@ -3,10 +3,12 @@ import type { Failure, ScanContext } from "../schemas/ports.ts";
 import { ProduckTraceExport, TraceEvent, type SSEStreamEvent } from "../schemas/scan.ts";
 import { createSession, endpoint, type Session } from "./client.ts";
 import { metadataURL, Missing, NOT_FOUND, readDirect, Oversized } from "./io.ts";
-import { approved, discovery, execution, executeTemplate, plan, searchTemplate, validBody, type Plan } from "./routes.ts";
+import { approved, discovery, execution, executeTemplate, groupExecution, groupTemplate, plan, searchTemplate, validBody,
+  type Plan } from "./routes.ts";
 
 // Count attempts, including rejected calls and retries. No paid search or LLM
 // path is enabled. This guard is local to one process, not durable accounting.
+export const SCAN_CALLS = 160;
 let day = "";
 let attempts = 0;
 function reserveTool() {
@@ -33,7 +35,7 @@ export function createContext(signal: AbortSignal, send: (event: SSEStreamEvent)
   let session: Session | undefined;
   // Sessions with a rejected call. New calls avoid them, but reads already waiting on one may still finish.
   const retired = new Set<Session>();
-  const budget = deps.budget ?? { remaining: 80 };
+  const budget = deps.budget ?? { remaining: SCAN_CALLS };
   let allowance = { remaining: Infinity };
   const outOfTime = () => performance.now() - start >= (deps.softMs ?? Infinity);
   const gaps = new Set<string>();
@@ -141,6 +143,32 @@ export function createContext(signal: AbortSignal, send: (event: SSEStreamEvent)
     }
   }
 
+  /** Null stands for any answer that is missing, cut short or malformed, so it never reads as "no advisories". */
+  async function executeGroup(plans: Plan[]) {
+    const started = performance.now();
+    let ok = false;
+    let statusCode: number | undefined;
+    let raw: number | null = null;
+    let compact: number | null = null;
+    try {
+      const items = groupExecution.length(plans.length).parse(await call("execute", groupTemplate(plans)));
+      const pages = items.map((item, i) =>
+        item.status === 200 && !item.truncated && validBody(plans[i], item.body) ? item.body : null);
+      ok = !pages.includes(null);
+      const status = items.find(item => item.status !== 200)?.status ?? 200;
+      if (status >= 100 && status <= 599) statusCode = status;
+      raw = items.reduce((sum, item) => sum + item.rawBytes, 0);
+      compact = JSON.stringify(items).length;
+      return pages;
+    } finally {
+      record({ type: "mcp_execute", payload: {
+        id: crypto.randomUUID(), purpose: "known vulnerabilities for " + plans.length + " package versions", statusCode,
+        servicesCalled: [plans[0].provider], via: "produck", rawPayloadBytes: raw, compactPayloadBytes: compact,
+        estimatedTokensSaved: null, durationMs: duration(started), status: ok ? "success" : "failed",
+      } });
+    }
+  }
+
   const hasProvider = () => !!deps.open || !!process.env.PRODUCK_API_KEY?.trim();
   const ctx: ScanContext = {
     signal: lifetime,
@@ -176,6 +204,24 @@ export function createContext(signal: AbortSignal, send: (event: SSEStreamEvent)
           id: crypto.randomUUID(), service: input.source, purpose: "Read public metadata",
           durationMs: duration(started), via: "direct", status: ok ? "success" : "failed",
         } });
+      }
+    },
+    async lookUpGroup(dependencies) {
+      lifetime.throwIfAborted();
+      if (offline) return failure("denied");
+      let plans: Plan[];
+      try { plans = dependencies.map(dependency => plan({ goal: "advisories", dependency })); } catch { return failure("invalid"); }
+      if (!plans.length) return failure("invalid");
+      if (!hasProvider()) return failure("unavailable");
+      try {
+        if (!cache.has(plans[0].goal) && !permitTool()) return failure("budget");
+        if (!await discover(plans[0])) return failure("denied");
+        lifetime.throwIfAborted();
+        if (!permitTool()) return failure("budget");
+        return { ok: true, data: await executeGroup(plans) };
+      } catch {
+        lifetime.throwIfAborted();
+        return failure("unavailable");
       }
     },
     async callDiscovered(input) {
