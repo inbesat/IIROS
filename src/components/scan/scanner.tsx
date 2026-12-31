@@ -5,9 +5,11 @@ import { type ReactNode, useEffect, useRef, useState, useSyncExternalStore } fro
 import type { ProduckTraceExport, SSEStreamEvent } from "../../lib/schemas/scan.ts";
 import { GlassHeader } from "../findings/glass-header.tsx";
 import { ModeBanner } from "../findings/mode-banner.tsx";
-import { PackageBlocks } from "../findings/package-blocks.tsx";
+import { CrowdHero } from "../hero/crowd-hero.tsx";
 import { Plain } from "../findings/parts.tsx";
 import { ReportView } from "../findings/report-view.tsx";
+import { type ProgressiveFluxPhase, ProgressiveFluxLoader } from "../ui/progressive-flux-loader.tsx";
+import { SandboxStatus } from "./sandbox-status.tsx";
 import { Activity } from "./activity.tsx";
 import { inputLabel, isReplay } from "./request.ts";
 import { ScanForm } from "./scan-form.tsx";
@@ -19,6 +21,24 @@ function download(trace: ProduckTraceExport, replay: boolean) {
   const link = Object.assign(document.createElement("a"), { href: url, download: traceFilename(trace, replay) });
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+
+// The pipeline reports stages 0 to 5. A running stage counts as half done, so the bar always moves forward.
+const SCAN_PHASES: ProgressiveFluxPhase[] = [
+  { at: 0, label: "Starting" }, { at: 12, label: "Reading the manifest" }, { at: 28, label: "Finding sources" },
+  { at: 45, label: "Checking versions" }, { at: 62, label: "Comparing releases" }, { at: 78, label: "Investigating" },
+  { at: 95, label: "Writing the report" },
+];
+
+function progressOf(s: ScanState): number {
+  if (s.report) return 100;
+  let best = s.status === "connecting" ? 3 : 6;
+  for (const e of s.events) {
+    if (e.type !== "phase_update") continue;
+    const { stage, status } = e.payload;
+    best = Math.max(best, ((stage + (status === "running" ? 0.5 : 1)) / 6) * 100);
+  }
+  return Math.min(98, best);
 }
 
 function Provisional({ events }: { events: SSEStreamEvent[] }) {
@@ -57,6 +77,7 @@ function ScanBar({ state: s, onStop, onRetry, onReset }: {
           {replay ? "Replay" : active ? "Scanning" : "Scan"}: <Plain>{inputLabel(s.input!)}</Plain>
         </div>
         <p role="status"><Plain>{statusText(s)}</Plain></p>
+        {s.input?.inputType === "github_url" && <SandboxStatus repo={inputLabel(s.input)} stage={active ? "scanning" : "done"} />}
       </div>
       <div className="flex flex-wrap gap-3">
         {active && <button type="button" className="button" onClick={onStop}>Stop</button>}
@@ -89,24 +110,31 @@ export function Scanner({ children }: { children: ReactNode }) {
   return (
     <>
       <ModeBanner sample={false} replay={started ? isReplay(state.input) : replayChosen} cutoff={state.report?.replayCutoff} />
-      <GlassHeader>
-        <p className="text-lg font-semibold">PhantomSBOM</p>
-        <Link href="/?sample=mixed" className="header-link">Sample reports</Link>
-      </GlassHeader>
+      {/* The landing is the hero alone; the bar returns once a scan starts. */}
+      {started && (
+        <GlassHeader>
+          <p className="text-lg font-semibold" title="Is It Really Opensource?">IISOR</p>
+          <Link href="/?sample=mixed" className="header-link">Sample reports</Link>
+        </GlassHeader>
+      )}
       <main ref={main} className="page-width pb-16">
         <div hidden={started} className="landing">
-          <div>
-            {children}
+          <CrowdHero paused={started} composer={
             <ScanForm rejection={state.status === "rejected" ? state.message || "The scanner refused this input." : ""}
               onScan={scanner.start} onReplay={setReplayChosen} />
-          </div>
-          <PackageBlocks verdicts={Array(8).fill("GREEN_NO_SIGNALS")} caption="In a report, each block is a package and its core color follows the verdict." />
+          }>
+            {children}
+          </CrowdHero>
         </div>
         {started && (
           <>
             <ScanBar state={state} onStop={scanner.stop} onReset={reset} onRetry={() => scanner.start(state.input!)} />
             {state.report ? <ReportView key={state.run} sample={false} report={state.report} events={state.events} reviews={state.reviews} /> : (
               <div className="progress">
+                {isActive(state) && (
+                  <ProgressiveFluxLoader value={progressOf(state)} phases={SCAN_PHASES} ariaLabel="Scan progress"
+                    className="scan-loader" textClassName="text-xl sm:text-2xl" />
+                )}
                 <Provisional events={state.events} />
                 <Activity events={state.events} />
               </div>

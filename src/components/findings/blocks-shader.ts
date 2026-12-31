@@ -64,14 +64,14 @@ vec3 coreNormal(vec3 p) {
   return normalize(n);
 }
 
-// A dark studio: one overhead panel and two side strips.
+// A dark crimson studio: one warm overhead panel and two side strips, matching the intro film.
 vec3 studio(vec3 d) {
-  vec3 c = mix(vec3(0.004, 0.006, 0.008), vec3(0.035, 0.046, 0.054), smoothstep(-0.5, 1.0, d.y));
+  vec3 c = mix(vec3(0.006, 0.002, 0.003), vec3(0.052, 0.018, 0.025), smoothstep(-0.5, 1.0, d.y));
   float top = smoothstep(0.70, 0.78, d.y) * smoothstep(0.62, 0.50, abs(d.x + 0.1));
   float left = smoothstep(0.13, 0.08, abs(d.x + 0.70)) * smoothstep(0.70, 0.45, abs(d.y - 0.05));
   float right = smoothstep(0.05, 0.02, abs(d.x - 0.78)) * smoothstep(0.85, 0.50, abs(d.y));
   float low = smoothstep(0.10, 0.02, abs(d.y + 0.62)) * smoothstep(0.8, 0.2, abs(d.x));
-  return c + top * vec3(1.9, 2.0, 2.05) + left * vec3(0.75, 1.35, 1.35) + right * vec3(1.6, 1.5, 1.4) + low * 0.22;
+  return c + top * vec3(2.05, 1.88, 1.94) + left * vec3(1.5, 0.36, 0.44) + right * vec3(1.7, 1.0, 0.95) + low * 0.22;
 }
 
 vec3 shadeCore(vec3 p, vec3 d, int index) {
@@ -112,7 +112,7 @@ void main() {
   float pixel = 1.0 / (min(size.x, size.y) * 2.7);
   if (!hit) {
     float rim = 1.0 - smoothstep(0.0, pixel * 1.5, nearest);
-    result = vec4(vec3(0.30, 0.35, 0.37) * rim, rim);
+    result = vec4(vec3(0.38, 0.25, 0.28) * rim, rim);
     return;
   }
 
@@ -156,10 +156,10 @@ void main() {
     if (path > 2.4) break;
   }
   if (!found) through = vec3(studio(red).r, studio(ray).g, studio(blue).b);
-  vec3 color = through * mix(vec3(0.96), mix(vec3(1.0), tint, 0.7), clamp(glass * 1.2, 0.0, 1.0));
+  vec3 color = through * mix(vec3(0.98, 0.93, 0.94), mix(vec3(1.0), tint, 0.7), clamp(glass * 1.2, 0.0, 1.0));
   color += tint * 0.02;
   color = mix(color, studio(reflect(d, n)), clamp(fresnel + 0.05, 0.0, 1.0));
   // A faint edge keeps clear glass legible against the dark page.
-  color += vec3(0.10, 0.13, 0.14) * pow(1.0 - max(dot(n, -d), 0.0), 2.0);
+  color += vec3(0.15, 0.08, 0.095) * pow(1.0 - max(dot(n, -d), 0.0), 2.0);
   result = vec4(pow(color / (1.0 + color * 0.25), vec3(0.4545)), 1.0);
 }`;

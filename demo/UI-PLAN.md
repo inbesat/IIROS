@@ -27,16 +27,17 @@ Reading this as: a release review tool for developers checking a lockfile, in a 
 | Liquid glass on the header and evidence drawer only | They are the two surfaces that float above the page, so only they have blur, large corners and shadows. Report content stays flat |
 | One WebGL glass block per listed package beside the headline | Core colors match the verdicts, and scrolling opens the blocks as the evidence comes into view. It repeats the counts, so it is hidden from screen readers and removed when WebGL is unavailable. No three.js package |
 
-Proposed colours, with contrast against page `#14171A` and panel `#1E2327`:
+Colours are sampled from the intro film's crimson gradient, with contrast against page `#0E0406` and panel `#1F090D`:
 
 | Use | Colour | Page | Panel |
 | --- | --- | --- | --- |
-| Text | `#E6E8EA` | 14.6 | 12.9 |
-| Secondary text | `#A4ACB4` | 7.8 | 6.9 |
-| Accent | `#7CC4C0` | 9.0 | 7.9 |
-| Known advisory | `#F2877B` | 7.3 | 6.4 |
-| Suspicious release | `#EDA65A` | 8.7 | 7.7 |
-| Control borders | `#7A858F` | 4.8 | 4.2 |
+| Text | `#F8ECEC` | 17.5 | 16.5 |
+| Secondary text | `#CFA9AE` | 9.6 | 9.0 |
+| Accent | `#FF8F9A` | 9.3 | 8.8 |
+| Known advisory | `#FF4D5E` | 6.2 | 5.9 |
+| Suspicious release | `#F2A65F` | 10.0 | 9.4 |
+| Control borders | `#A04B58` | 3.3 | 3.1 |
+| Hairlines | `#5C1622` | 1.5 | 1.4 |
 
 Below threshold and Incomplete use neutral text. Every verdict is written out, so colour is never the only cue.
 

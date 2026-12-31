@@ -157,7 +157,9 @@ test("the header never covers the page title", async ({ page }) => {
   await fakeScans(page);
   const gap = () => page.evaluate(() => {
     const top = [...document.querySelectorAll("main h1, .scan-title")].find(e => e.checkVisibility())!.getBoundingClientRect().top;
-    return top - document.querySelector(".glass-header")!.getBoundingClientRect().bottom;
+    // The landing has no header bar; then the replay banner, if any, is what could cover the title.
+    const cover = document.querySelector(".glass-header") ?? document.querySelector(".mode-banner");
+    return top - (cover?.getBoundingClientRect().bottom ?? 0);
   });
   for (const width of [375, 900, 1104, 1440]) {
     await page.setViewportSize({ width, height: 800 });

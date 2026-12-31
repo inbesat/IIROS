@@ -4,6 +4,7 @@ import type { Reviews } from "../scan/review-store.ts";
 import { FindingsTable } from "./findings-table.tsx";
 import { PackageBlocks } from "./package-blocks.tsx";
 import { Diff, Plain } from "./parts.tsx";
+import { Receipt } from "./receipt.tsx";
 import { groups, headline, modeLabel, utc } from "./view.ts";
 
 export function ReportView({ report: r, sample, events, reviews = "Off for sample reports." }: {
@@ -24,7 +25,10 @@ export function ReportView({ report: r, sample, events, reviews = "Off for sampl
           <h1 id="report-title">{headline(r)}</h1>
           <p className="mt-5 max-w-xl text-lg"><Plain>{r.summary.brief}</Plain></p>
         </header>
-        <PackageBlocks verdicts={groups(r.packages).flatMap(g => g.packages).map(p => p.verdict)} />
+        <div className="hero-side">
+          <Receipt report={r} />
+          <PackageBlocks verdicts={groups(r.packages).flatMap(g => g.packages).map(p => p.verdict)} />
+        </div>
       </div>
 
       <div className="report-grid">

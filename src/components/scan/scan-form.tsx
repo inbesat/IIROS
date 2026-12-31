@@ -2,7 +2,8 @@
 
 import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 import type { ScanRequest } from "../../lib/schemas/scan.ts";
-import { buildRequest, filenames, presets, type Fields, type InputMode } from "./request.ts";
+import { buildRequest, filenames, inputLabel, presets, type Fields, type InputMode } from "./request.ts";
+import { SandboxStatus } from "./sandbox-status.tsx";
 
 const modes: { id: InputMode; label: string }[] = [
   { id: "github_url", label: "Repository" }, { id: "manifest_text", label: "Paste a file" }, { id: "preset", label: "Preset" },
@@ -35,6 +36,8 @@ export function ScanForm({ rejection, onScan, onReplay }: {
     setProblem(result.error);
     event.currentTarget.querySelector<HTMLElement>("[data-main]")?.focus();
   }
+  const typed = mode === "github_url" ? buildRequest(mode, fields) : null;
+  const repo = typed && "input" in typed ? inputLabel(typed.input) : null;
   const described = { "aria-invalid": error ? true : undefined, "aria-describedby": error ? id + "error" : undefined, "data-main": "" };
 
   return (
@@ -56,6 +59,7 @@ export function ScanForm({ rejection, onScan, onReplay }: {
           <label htmlFor={id + "url"} className="field-label">Repository address</label>
           <input id={id + "url"} type="url" inputMode="url" autoComplete="off" spellCheck={false} className="field"
             placeholder="https://github.com/owner/repo" value={fields.url} onChange={e => update({ url: e.target.value })} {...described} />
+          {fields.url.trim() && <SandboxStatus repo={repo} stage="ready" />}
         </div>
       )}
       {mode === "manifest_text" && (
@@ -93,7 +97,7 @@ export function ScanForm({ rejection, onScan, onReplay }: {
       <p id={id + "error"} role="alert" className="field-error">{error}</p>
       <button type="submit" className="primary">{mode === "preset" && fields.preset === "preset-axios-replay" ? "Start replay" : "Start scan"}</button>
       <p className="mt-4 text-sm text-muted">
-        Only scan projects you are allowed to review. Live scans look up package names in public registries. Nothing is installed or changed.
+        Only scan projects you may review. Package names are looked up in public registries; nothing is installed or changed.
       </p>
     </form>
   );
