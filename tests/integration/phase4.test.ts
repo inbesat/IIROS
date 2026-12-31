@@ -231,7 +231,8 @@ test("no replay state, no production delivery adapter, unavailable storage is vi
 });
 
 test("model only selects a hypothesis and cannot inject a verdict, evidence link or instructions", async t => {
-  const old = { OPENAI_API_KEY: process.env.OPENAI_API_KEY, MODEL_ID: process.env.MODEL_ID };
+  const old = { GROQ_API_KEY: process.env.GROQ_API_KEY, OPENAI_API_KEY: process.env.OPENAI_API_KEY, MODEL_ID: process.env.MODEL_ID };
+  delete process.env.GROQ_API_KEY;
   process.env.OPENAI_API_KEY = "unit-test-only";
   process.env.MODEL_ID = "test-model";
   t.after(() => {

@@ -57,6 +57,9 @@ A recoverable error leaves the stream open. Successful and partial scans termina
 - `incompleteReasons` lists skipped entries as "unsupported entries: 2", "invalid entries: 1" or "truncated entries: 4", next to exhausted budgets, oversized records and missing credentials. An empty manifest has no reasons, because nothing was left unchecked.
 - Without PRODUCK_API_KEY no search or execute call is made or counted. Stage 1 ends as a warning, advisory coverage is failed and every entry is incomplete. Registry reads still run.
 - Direct calls named "other" with purpose "Model explanation" are model calls. The model picks one of a few fixed sentences. It cannot add text or links, or change a score or verdict.
+- The server picks the model provider from its environment. A request cannot choose a provider, model or URL. MODEL_ID is always needed. GROQ_API_KEY selects Groq, and OPENAI_API_KEY alone selects OpenAI. With both keys, only Groq is called, with no second attempt at OpenAI. Groq needs a gpt-oss model such as `openai/gpt-oss-20b`, because the request sets a reasoning effort. Restart after changing a key.
+- The trace does not name the provider. Without a key or MODEL_ID there is no call and no trace entry, and the explanation follows fixed signal rules. A failed call takes at most 5 seconds and falls back to the same rules. In both cases `investigation.notFound` says so.
+- A "Model explanation" entry with status `success` means a reply arrived. If that reply was empty or not one of our choices, `notFound` still reports the fallback.
 
 ## Verdict order
 
