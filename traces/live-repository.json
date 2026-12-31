@@ -1,0 +1,651 @@
+{
+  "schemaVersion": "1.2",
+  "project": "PhantomSBOM",
+  "mcpServerUrl": "https://agentic.tryproduck.com/mcp",
+  "scanId": "7d99cdaf-e0b1-41c8-b001-26e049962391",
+  "timestamp": "2026-12-31T09:01:27.258Z",
+  "summaryMetrics": {
+    "toolsExposed": [
+      "search",
+      "execute"
+    ],
+    "servicesDiscovered": [
+      "osv",
+      "github"
+    ],
+    "searchCalls": 2,
+    "executeCalls": 20,
+    "quirksHealed": 0,
+    "tokensSavedEstimate": null,
+    "totalDurationMs": 10845
+  },
+  "events": [
+    {
+      "type": "phase_update",
+      "payload": {
+        "stage": 0,
+        "label": "Manifest",
+        "status": "running",
+        "detail": "Validating input",
+        "timestamp": "2026-12-31T09:01:16.414Z"
+      }
+    },
+    {
+      "type": "direct_call",
+      "payload": {
+        "id": "72f56548-af20-4c7d-9d62-cca683c5a31c",
+        "durationMs": 389,
+        "service": "raw.githubusercontent.com",
+        "purpose": "Read public metadata",
+        "status": "failed",
+        "via": "direct"
+      }
+    },
+    {
+      "type": "direct_call",
+      "payload": {
+        "id": "63c884e1-13f9-4ff6-96eb-f243603c1e3a",
+        "durationMs": 402,
+        "service": "raw.githubusercontent.com",
+        "purpose": "Read public metadata",
+        "status": "success",
+        "via": "direct"
+      }
+    },
+    {
+      "type": "phase_update",
+      "payload": {
+        "stage": 0,
+        "label": "Manifest",
+        "status": "completed",
+        "detail": "20 dependencies",
+        "timestamp": "2026-12-31T09:01:16.818Z"
+      }
+    },
+    {
+      "type": "phase_update",
+      "payload": {
+        "stage": 1,
+        "label": "Discovery",
+        "status": "running",
+        "detail": "Discovering read routes on demand",
+        "timestamp": "2026-12-31T09:01:16.818Z"
+      }
+    },
+    {
+      "type": "phase_update",
+      "payload": {
+        "stage": 2,
+        "label": "Advisories",
+        "status": "running",
+        "detail": "Checking exact versions",
+        "timestamp": "2026-12-31T09:01:16.818Z"
+      }
+    },
+    {
+      "type": "mcp_search",
+      "payload": {
+        "id": "e4704df2-44ef-4c36-bee4-c91259af580f",
+        "durationMs": 1562,
+        "discoveredServices": [
+          "osv"
+        ],
+        "routesFound": 1,
+        "quirksSurfaced": [],
+        "goal": "known vulnerabilities for a package version",
+        "selectedService": "osv",
+        "status": "success"
+      }
+    },
+    {
+      "type": "mcp_execute",
+      "payload": {
+        "id": "09b111ef-22b8-4abf-ba7b-37b58de33bc3",
+        "durationMs": 743,
+        "purpose": "known vulnerabilities for a package version",
+        "servicesCalled": [
+          "osv"
+        ],
+        "rawPayloadBytes": null,
+        "compactPayloadBytes": null,
+        "estimatedTokensSaved": null,
+        "status": "success",
+        "via": "produck"
+      }
+    },
+    {
+      "type": "mcp_execute",
+      "payload": {
+        "id": "7c9e509b-b22d-47f9-9da6-9b9ea81a18bb",
+        "durationMs": 608,
+        "purpose": "known vulnerabilities for a package version",
+        "servicesCalled": [
+          "osv"
+        ],
+        "rawPayloadBytes": null,
+        "compactPayloadBytes": null,
+        "estimatedTokensSaved": null,
+        "status": "success",
+        "via": "produck"
+      }
+    },
+    {
+      "type": "mcp_execute",
+      "payload": {
+        "id": "e99822d6-42ab-4811-8078-d2bf63672f0d",
+        "durationMs": 661,
+        "purpose": "known vulnerabilities for a package version",
+        "servicesCalled": [
+          "osv"
+        ],
+        "rawPayloadBytes": null,
+        "compactPayloadBytes": null,
+        "estimatedTokensSaved": null,
+        "status": "success",
+        "via": "produck"
+      }
+    },
+    {
+      "type": "mcp_execute",
+      "payload": {
+        "id": "5eca9435-0141-4f5d-b717-e5cb7690e7c4",
+        "durationMs": 968,
+        "purpose": "known vulnerabilities for a package version",
+        "servicesCalled": [
+          "osv"
+        ],
+        "rawPayloadBytes": null,
+        "compactPayloadBytes": null,
+        "estimatedTokensSaved": null,
+        "status": "success",
+        "via": "produck"
+      }
+    },
+    {
+      "type": "mcp_execute",
+      "payload": {
+        "id": "558408fd-69bf-4d40-a6d7-4b694212bfbc",
+        "durationMs": 501,
+        "purpose": "known vulnerabilities for a package version",
+        "servicesCalled": [
+          "osv"
+        ],
+        "rawPayloadBytes": null,
+        "compactPayloadBytes": null,
+        "estimatedTokensSaved": null,
+        "status": "success",
+        "via": "produck"
+      }
+    },
+    {
+      "type": "mcp_execute",
+      "payload": {
+        "id": "f5029db9-a811-4fe6-80d5-3eaf77f36d48",
+        "durationMs": 575,
+        "purpose": "known vulnerabilities for a package version",
+        "servicesCalled": [
+          "osv"
+        ],
+        "rawPayloadBytes": null,
+        "compactPayloadBytes": null,
+        "estimatedTokensSaved": null,
+        "status": "success",
+        "via": "produck"
+      }
+    },
+    {
+      "type": "mcp_execute",
+      "payload": {
+        "id": "70a3cd42-09c6-4d96-84dd-ba4b4ec702e8",
+        "durationMs": 1361,
+        "purpose": "known vulnerabilities for a package version",
+        "servicesCalled": [
+          "osv"
+        ],
+        "rawPayloadBytes": null,
+        "compactPayloadBytes": null,
+        "estimatedTokensSaved": null,
+        "status": "success",
+        "via": "produck"
+      }
+    },
+    {
+      "type": "mcp_execute",
+      "payload": {
+        "id": "797d1ae8-994d-4f98-b534-c2ab2764d65e",
+        "durationMs": 553,
+        "purpose": "known vulnerabilities for a package version",
+        "servicesCalled": [
+          "osv"
+        ],
+        "rawPayloadBytes": null,
+        "compactPayloadBytes": null,
+        "estimatedTokensSaved": null,
+        "status": "success",
+        "via": "produck"
+      }
+    },
+    {
+      "type": "mcp_execute",
+      "payload": {
+        "id": "5d6c2f88-5141-44d0-be45-61f4f01ddaa1",
+        "durationMs": 543,
+        "purpose": "known vulnerabilities for a package version",
+        "servicesCalled": [
+          "osv"
+        ],
+        "rawPayloadBytes": null,
+        "compactPayloadBytes": null,
+        "estimatedTokensSaved": null,
+        "status": "success",
+        "via": "produck"
+      }
+    },
+    {
+      "type": "mcp_execute",
+      "payload": {
+        "id": "769c6070-87b4-4771-9176-297f02420c61",
+        "durationMs": 576,
+        "purpose": "known vulnerabilities for a package version",
+        "servicesCalled": [
+          "osv"
+        ],
+        "rawPayloadBytes": null,
+        "compactPayloadBytes": null,
+        "estimatedTokensSaved": null,
+        "status": "success",
+        "via": "produck"
+      }
+    },
+    {
+      "type": "mcp_execute",
+      "payload": {
+        "id": "e0e756f8-0e9a-4c75-802c-a8271669cf33",
+        "durationMs": 542,
+        "purpose": "known vulnerabilities for a package version",
+        "servicesCalled": [
+          "osv"
+        ],
+        "rawPayloadBytes": null,
+        "compactPayloadBytes": null,
+        "estimatedTokensSaved": null,
+        "status": "success",
+        "via": "produck"
+      }
+    },
+    {
+      "type": "mcp_execute",
+      "payload": {
+        "id": "1917c42e-a572-42ff-973e-e6139aedf323",
+        "durationMs": 539,
+        "purpose": "known vulnerabilities for a package version",
+        "servicesCalled": [
+          "osv"
+        ],
+        "rawPayloadBytes": null,
+        "compactPayloadBytes": null,
+        "estimatedTokensSaved": null,
+        "status": "success",
+        "via": "produck"
+      }
+    },
+    {
+      "type": "mcp_execute",
+      "payload": {
+        "id": "c4f7c89b-4d16-4a08-a998-e800a7a89198",
+        "durationMs": 518,
+        "purpose": "known vulnerabilities for a package version",
+        "servicesCalled": [
+          "osv"
+        ],
+        "rawPayloadBytes": null,
+        "compactPayloadBytes": null,
+        "estimatedTokensSaved": null,
+        "status": "success",
+        "via": "produck"
+      }
+    },
+    {
+      "type": "mcp_execute",
+      "payload": {
+        "id": "806d11d8-80e1-43b1-abed-57da77c6eab8",
+        "durationMs": 516,
+        "purpose": "known vulnerabilities for a package version",
+        "servicesCalled": [
+          "osv"
+        ],
+        "rawPayloadBytes": null,
+        "compactPayloadBytes": null,
+        "estimatedTokensSaved": null,
+        "status": "success",
+        "via": "produck"
+      }
+    },
+    {
+      "type": "mcp_execute",
+      "payload": {
+        "id": "43ee4db5-143c-47ea-87fa-08b65f268a0e",
+        "durationMs": 555,
+        "purpose": "known vulnerabilities for a package version",
+        "servicesCalled": [
+          "osv"
+        ],
+        "rawPayloadBytes": null,
+        "compactPayloadBytes": null,
+        "estimatedTokensSaved": null,
+        "status": "success",
+        "via": "produck"
+      }
+    },
+    {
+      "type": "mcp_execute",
+      "payload": {
+        "id": "4fb8e4dc-e373-4ad2-974a-5e27be7f4619",
+        "durationMs": 527,
+        "purpose": "known vulnerabilities for a package version",
+        "servicesCalled": [
+          "osv"
+        ],
+        "rawPayloadBytes": null,
+        "compactPayloadBytes": null,
+        "estimatedTokensSaved": null,
+        "status": "success",
+        "via": "produck"
+      }
+    },
+    {
+      "type": "mcp_execute",
+      "payload": {
+        "id": "23e443b0-a2fc-4519-9f7a-65c0f4708515",
+        "durationMs": 1090,
+        "purpose": "known vulnerabilities for a package version",
+        "servicesCalled": [
+          "osv"
+        ],
+        "rawPayloadBytes": null,
+        "compactPayloadBytes": null,
+        "estimatedTokensSaved": null,
+        "status": "success",
+        "via": "produck"
+      }
+    },
+    {
+      "type": "mcp_execute",
+      "payload": {
+        "id": "0b765c1e-99f1-402c-9bee-365a5b20e3a8",
+        "durationMs": 919,
+        "purpose": "known vulnerabilities for a package version",
+        "servicesCalled": [
+          "osv"
+        ],
+        "rawPayloadBytes": null,
+        "compactPayloadBytes": null,
+        "estimatedTokensSaved": null,
+        "status": "success",
+        "via": "produck"
+      }
+    },
+    {
+      "type": "mcp_execute",
+      "payload": {
+        "id": "7b44ea5e-b15b-474b-b307-5e2bba51378e",
+        "durationMs": 1119,
+        "purpose": "known vulnerabilities for a package version",
+        "servicesCalled": [
+          "osv"
+        ],
+        "rawPayloadBytes": null,
+        "compactPayloadBytes": null,
+        "estimatedTokensSaved": null,
+        "status": "success",
+        "via": "produck"
+      }
+    },
+    {
+      "type": "mcp_execute",
+      "payload": {
+        "id": "1dcf6fa1-dfd3-443a-98d9-bab67df4781c",
+        "durationMs": 1163,
+        "purpose": "known vulnerabilities for a package version",
+        "servicesCalled": [
+          "osv"
+        ],
+        "rawPayloadBytes": null,
+        "compactPayloadBytes": null,
+        "estimatedTokensSaved": null,
+        "status": "success",
+        "via": "produck"
+      }
+    },
+    {
+      "type": "phase_update",
+      "payload": {
+        "stage": 2,
+        "label": "Advisories",
+        "status": "completed",
+        "detail": "Advisory checks completed for 20 of 20 entries",
+        "timestamp": "2026-12-31T09:01:22.984Z"
+      }
+    },
+    {
+      "type": "phase_update",
+      "payload": {
+        "stage": 3,
+        "label": "Release metadata",
+        "status": "running",
+        "detail": "Comparing release metadata",
+        "timestamp": "2026-12-31T09:01:22.984Z"
+      }
+    },
+    {
+      "type": "direct_call",
+      "payload": {
+        "id": "975183af-6fc6-447e-8d21-e52296b9b339",
+        "durationMs": 833,
+        "service": "npm registry",
+        "purpose": "Read public metadata",
+        "status": "success",
+        "via": "direct"
+      }
+    },
+    {
+      "type": "direct_call",
+      "payload": {
+        "id": "889e81c7-2dfd-4711-a817-031a30ebaba6",
+        "durationMs": 103,
+        "service": "npm registry",
+        "purpose": "Read public metadata",
+        "status": "success",
+        "via": "direct"
+      }
+    },
+    {
+      "type": "direct_call",
+      "payload": {
+        "id": "388aa15a-142b-47de-9359-aa8f0738f395",
+        "durationMs": 234,
+        "service": "npm registry",
+        "purpose": "Read public metadata",
+        "status": "success",
+        "via": "direct"
+      }
+    },
+    {
+      "type": "direct_call",
+      "payload": {
+        "id": "29039637-8004-4f0d-94c2-768913af72cf",
+        "durationMs": 67,
+        "service": "npm registry",
+        "purpose": "Read public metadata",
+        "status": "success",
+        "via": "direct"
+      }
+    },
+    {
+      "type": "mcp_search",
+      "payload": {
+        "id": "1c78de9d-80b4-4999-8c37-d2514e1318db",
+        "durationMs": 994,
+        "discoveredServices": [
+          "github"
+        ],
+        "routesFound": 4,
+        "quirksSurfaced": [],
+        "goal": "list version tags of a repository",
+        "selectedService": null,
+        "status": "success"
+      }
+    },
+    {
+      "type": "direct_call",
+      "payload": {
+        "id": "e75f1bb1-15bf-4a24-b51a-3669244e754e",
+        "durationMs": 46,
+        "service": "npm registry",
+        "purpose": "Read public metadata",
+        "status": "success",
+        "via": "direct"
+      }
+    },
+    {
+      "type": "direct_call",
+      "payload": {
+        "id": "c27399b1-ac23-457f-9858-61b906435f7e",
+        "durationMs": 29,
+        "service": "npm registry",
+        "purpose": "Read public metadata",
+        "status": "success",
+        "via": "direct"
+      }
+    },
+    {
+      "type": "direct_call",
+      "payload": {
+        "id": "dfebb402-c6ad-4e47-9d8d-a242dc83152d",
+        "durationMs": 76,
+        "service": "npm registry",
+        "purpose": "Read public metadata",
+        "status": "success",
+        "via": "direct"
+      }
+    },
+    {
+      "type": "direct_call",
+      "payload": {
+        "id": "fdc49c42-b9e8-415a-803c-f3e88af4ab10",
+        "durationMs": 92,
+        "service": "npm registry",
+        "purpose": "Read public metadata",
+        "status": "success",
+        "via": "direct"
+      }
+    },
+    {
+      "type": "direct_call",
+      "payload": {
+        "id": "b6647b83-2f29-444f-95ad-08c847d1c298",
+        "durationMs": 207,
+        "service": "npm registry",
+        "purpose": "Read public metadata",
+        "status": "success",
+        "via": "direct"
+      }
+    },
+    {
+      "type": "direct_call",
+      "payload": {
+        "id": "50247993-dafc-4c2d-8911-205d5d741f5d",
+        "durationMs": 373,
+        "service": "npm registry",
+        "purpose": "Read public metadata",
+        "status": "success",
+        "via": "direct"
+      }
+    },
+    {
+      "type": "direct_call",
+      "payload": {
+        "id": "d2c75c1e-06de-4729-af21-034dc62a1099",
+        "durationMs": 34,
+        "service": "npm registry",
+        "purpose": "Read public metadata",
+        "status": "success",
+        "via": "direct"
+      }
+    },
+    {
+      "type": "direct_call",
+      "payload": {
+        "id": "b054a6ae-0e83-4f93-b62a-a868958d8d5a",
+        "durationMs": 27,
+        "service": "npm registry",
+        "purpose": "Read public metadata",
+        "status": "success",
+        "via": "direct"
+      }
+    },
+    {
+      "type": "direct_call",
+      "payload": {
+        "id": "ece9db99-dd56-4d30-b7a5-6a97b578e7b3",
+        "durationMs": 361,
+        "service": "npm registry",
+        "purpose": "Read public metadata",
+        "status": "success",
+        "via": "direct"
+      }
+    },
+    {
+      "type": "direct_call",
+      "payload": {
+        "id": "9bcc2eba-18f0-4789-a70b-69252f8f5939",
+        "durationMs": 374,
+        "service": "npm registry",
+        "purpose": "Read public metadata",
+        "status": "success",
+        "via": "direct"
+      }
+    },
+    {
+      "type": "direct_call",
+      "payload": {
+        "id": "85ce6642-041f-492d-8602-3ca140b99b80",
+        "durationMs": 395,
+        "service": "npm registry",
+        "purpose": "Read public metadata",
+        "status": "success",
+        "via": "direct"
+      }
+    },
+    {
+      "type": "phase_update",
+      "payload": {
+        "stage": 3,
+        "label": "Release metadata",
+        "status": "warning",
+        "detail": "Release reviews completed for 15 of 20 entries",
+        "timestamp": "2026-12-31T09:01:27.257Z"
+      }
+    },
+    {
+      "type": "phase_update",
+      "payload": {
+        "stage": 4,
+        "label": "Investigation",
+        "status": "warning",
+        "detail": "Investigation skipped",
+        "timestamp": "2026-12-31T09:01:27.258Z"
+      }
+    },
+    {
+      "type": "phase_update",
+      "payload": {
+        "stage": 5,
+        "label": "Report",
+        "status": "completed",
+        "detail": "Report ready",
+        "timestamp": "2026-12-31T09:01:27.258Z"
+      }
+    }
+  ]
+}

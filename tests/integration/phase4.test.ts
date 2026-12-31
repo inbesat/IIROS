@@ -213,6 +213,20 @@ test("preview expiry, destination changes, tampering, cross-session approval and
   assert.deepEqual(sent,[current.message]);
 });
 
+test("a preview names the verdict in the same words as the report", async () => {
+  const store = createReviewStore({ enabled: true, destination: () => "test-channel" });
+  const report = loadSample("mixed").report;
+  store.save("test", report, 5);
+  const wording = { RED_KNOWN_ADVISORY: "Known advisory", ORANGE_SUSPICIOUS_RELEASE: "Suspicious release" };
+  for (const [verdict, words] of Object.entries(wording)) {
+    const p = report.packages.find(p => p.verdict === verdict)!;
+    const response = await store.discord(request({ action: "preview", scanId: report.scanId,
+      packageKey: packageKey({ ...p, version: p.currentVersion }) }, "phantomsbom_session=test"));
+    const { message } = await response.json();
+    assert.equal(message, "PhantomSBOM review · npm " + p.name + " " + p.currentVersion + " · " + words);
+  }
+});
+
 test("no replay state, no production delivery adapter, unavailable storage is visible",async()=>{
   const store=createReviewStore({enabled:true,destination:()=>"test"});
   const data:DependencyRiskReport=loadSample("complete").report;

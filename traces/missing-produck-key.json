@@ -1,0 +1,155 @@
+{
+  "schemaVersion": "1.2",
+  "project": "PhantomSBOM",
+  "mcpServerUrl": "https://agentic.tryproduck.com/mcp",
+  "scanId": "a58b361d-3c87-4c6a-8828-281899119919",
+  "timestamp": "2026-12-31T09:01:28.873Z",
+  "summaryMetrics": {
+    "toolsExposed": [
+      "search",
+      "execute"
+    ],
+    "servicesDiscovered": [],
+    "searchCalls": 0,
+    "executeCalls": 0,
+    "quirksHealed": 0,
+    "tokensSavedEstimate": null,
+    "totalDurationMs": 535
+  },
+  "events": [
+    {
+      "type": "phase_update",
+      "payload": {
+        "stage": 0,
+        "label": "Manifest",
+        "status": "running",
+        "detail": "Validating input",
+        "timestamp": "2026-12-31T09:01:28.338Z"
+      }
+    },
+    {
+      "type": "phase_update",
+      "payload": {
+        "stage": 0,
+        "label": "Manifest",
+        "status": "completed",
+        "detail": "4 dependencies",
+        "timestamp": "2026-12-31T09:01:28.343Z"
+      }
+    },
+    {
+      "type": "phase_update",
+      "payload": {
+        "stage": 1,
+        "label": "Discovery",
+        "status": "warning",
+        "detail": "Produck unavailable. Discovery skipped",
+        "timestamp": "2026-12-31T09:01:28.343Z"
+      }
+    },
+    {
+      "type": "phase_update",
+      "payload": {
+        "stage": 2,
+        "label": "Advisories",
+        "status": "running",
+        "detail": "Checking exact versions",
+        "timestamp": "2026-12-31T09:01:28.343Z"
+      }
+    },
+    {
+      "type": "phase_update",
+      "payload": {
+        "stage": 2,
+        "label": "Advisories",
+        "status": "warning",
+        "detail": "Advisory checks completed for 0 of 4 entries",
+        "timestamp": "2026-12-31T09:01:28.348Z"
+      }
+    },
+    {
+      "type": "phase_update",
+      "payload": {
+        "stage": 3,
+        "label": "Release metadata",
+        "status": "running",
+        "detail": "Comparing release metadata",
+        "timestamp": "2026-12-31T09:01:28.348Z"
+      }
+    },
+    {
+      "type": "direct_call",
+      "payload": {
+        "id": "4db6dde5-3e45-4b5d-90ec-a14255d3370b",
+        "durationMs": 173,
+        "service": "npm registry",
+        "purpose": "Read public metadata",
+        "status": "success",
+        "via": "direct"
+      }
+    },
+    {
+      "type": "direct_call",
+      "payload": {
+        "id": "76477d4c-6c50-46b3-8c33-d8d78a98fc28",
+        "durationMs": 36,
+        "service": "npm registry",
+        "purpose": "Read public metadata",
+        "status": "success",
+        "via": "direct"
+      }
+    },
+    {
+      "type": "direct_call",
+      "payload": {
+        "id": "40ec8d58-6bbe-4266-95f3-b607eb140859",
+        "durationMs": 211,
+        "service": "npm registry",
+        "purpose": "Read public metadata",
+        "status": "success",
+        "via": "direct"
+      }
+    },
+    {
+      "type": "direct_call",
+      "payload": {
+        "id": "55123683-a85b-4a24-bc05-337a4d01fad6",
+        "durationMs": 79,
+        "service": "npm registry",
+        "purpose": "Read public metadata",
+        "status": "success",
+        "via": "direct"
+      }
+    },
+    {
+      "type": "phase_update",
+      "payload": {
+        "stage": 3,
+        "label": "Release metadata",
+        "status": "completed",
+        "detail": "Release reviews completed for 4 of 4 entries",
+        "timestamp": "2026-12-31T09:01:28.865Z"
+      }
+    },
+    {
+      "type": "phase_update",
+      "payload": {
+        "stage": 4,
+        "label": "Investigation",
+        "status": "warning",
+        "detail": "Investigation skipped",
+        "timestamp": "2026-12-31T09:01:28.872Z"
+      }
+    },
+    {
+      "type": "phase_update",
+      "payload": {
+        "stage": 5,
+        "label": "Report",
+        "status": "completed",
+        "detail": "Report ready",
+        "timestamp": "2026-12-31T09:01:28.872Z"
+      }
+    }
+  ]
+}

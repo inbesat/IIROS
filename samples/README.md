@@ -40,7 +40,7 @@ P3 takes ownership of the placeholder layout, page and stylesheet after baseline
 ## Lead PR checklist
 
 - [ ] Confirm feat/backend is based on the planning commit. Review the Phase 1 files separately if still uncommitted.
-- [ ] Review package.json and package-lock.json together. Run npm ci in the app root only. Node 24 was used locally. Node 22.13+ is required for this toolchain.
+- [ ] Review package.json and package-lock.json together. Run npm ci in the app root only. Node 24 was used locally. Node 22.15+ is required, because the UI tests use `module.registerHooks`.
 - [ ] Run npm test, npm run typecheck, npm run lint and npm run build. Check the SAMPLE placeholder with npm run dev.
 - [ ] Review git status and stage only owned files. Inspect the staged diff for secrets and verify .env.local, generated output and prompt files are excluded.
 - [ ] Confirm no frozen planning file changed. Track the ESLint 9 deprecation until the Next lint plugins support ESLint 10.
