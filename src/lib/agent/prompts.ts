@@ -3,6 +3,9 @@ import { readText } from "../mcp/io.ts";
 import type { createContext } from "../mcp/context.ts";
 import type { Investigation, PackageFinding } from "../schemas/scan.ts";
 
+/** The most calls one investigation may make, including searches and retries. */
+export const INVESTIGATION_CALLS = 8;
+
 let day = "";
 let calls = 0;
 
@@ -85,7 +88,7 @@ function link(value: unknown, base: string, type: "issues" | "releases") {
 }
 
 export async function investigate(p: PackageFinding, scope: ReturnType<typeof createContext>,
-  allowance = { remaining: 8 }): Promise<Investigation> {
+  allowance = { remaining: INVESTIGATION_CALLS }): Promise<Investigation> {
   const result: Investigation = { innocentExplanation: null, evidenceFor: [], evidenceAgainst: [], notFound: [] };
   const base = p.repoMetadata.repoUrl;
   const match = base?.match(/^https:\/\/github\.com\/([\w.-]+)\/([\w.-]+)$/);

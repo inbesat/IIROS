@@ -18,14 +18,15 @@ const inspect = (metadata: Record<string, unknown>, discovered = {}, version: st
 const tags = (...names: string[]) => () => ok(names.map(name => ({ name })));
 
 test("a full npm record becomes a release with its earlier baseline", async () => {
-  const { evidence } = await inspect({ "npm registry:demo": demo({}, [["1.3.0", day(40)], ["2.0.0", day(41)]]) },
+  const { evidence, calls } = await inspect({ "npm registry:demo": demo({}, [["1.3.0", day(40)], ["2.0.0", day(41)]]) },
     { repository: () => ok({ full_name: "acme/demo", archived: true }) });
   assert.deepEqual(evidence.release, { version: "1.2.1", publishedAt: day(32), publisher: "ana <ana@example.com>",
     trustedPublisher: false, provenance: false, gitHead: "a".repeat(40), matchingSource: null,
     dependencies: { old: "^1.0.0" }, dependencyFirstPublishedAt: {}, installHooks: [], dependenciesWithInstallHooks: [] });
   assert.deepEqual(evidence.baseline.map(r => r.version), ["1.2.0", "1.1.0", "1.0.0"]);
   assert.deepEqual(evidence.repoMetadata, { repoUrl: "https://github.com/acme/demo", lastReleaseDate: day(22),
-    dormancyGapDays: 10, latestAuthor: "ana", isArchived: true, maintainerCount: 2 });
+    dormancyGapDays: 10, latestAuthor: "ana", isArchived: null, maintainerCount: 2 });
+  assert.deepEqual(calls, [], "the scan looks up archived status later, with spare calls");
   assert.deepEqual(evidence.couldNotCheck, []);
   assert.deepEqual(scoreRelease(evidence), { signals: [], score: 0, missingChecks: [] });
 });

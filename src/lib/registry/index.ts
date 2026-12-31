@@ -162,7 +162,7 @@ export async function inspectRelease(dependency: Dependency, ctx: ScanContext): 
 
   await inspectNewDependencies(release, baseline[0], ecosystem, load, gaps);
   const repoUrl = project.repoUrl(wanted);
-  const isArchived = await inspectRepository(repoUrl, name, release, baseline, ctx, gaps);
+  await checkTags(repoUrl, name, release, baseline, ctx, gaps);
   ctx.signal.throwIfAborted();
 
   const lastReleaseDate = baseline.map(r => r.publishedAt).filter(d => d !== null).sort().at(-1) ?? null;
@@ -171,7 +171,8 @@ export async function inspectRelease(dependency: Dependency, ctx: ScanContext): 
   return {
     dependency, release, baseline, couldNotCheck: gaps,
     repoMetadata: { repoUrl, lastReleaseDate, dormancyGapDays: gap,
-      latestAuthor: release.publisher?.split(" <")[0] ?? null, isArchived,
+      latestAuthor: release.publisher?.split(" <")[0] ?? null,
+      isArchived: null, // The scan fills this in at the end, if it has calls to spare.
       maintainerCount: project.maintainerCount(wanted) },
   };
 }
@@ -203,28 +204,23 @@ async function inspectNewDependencies(release: Release, previous: Release | unde
   release.dependenciesWithInstallHooks = hooked.length || states.every(s => s.hooked !== null) ? hooked : null;
 }
 
-async function inspectRepository(url: string | null, name: string, release: Release, baseline: Release[],
-  ctx: ScanContext, gaps: string[]): Promise<boolean | null> {
+async function checkTags(url: string | null, name: string, release: Release, baseline: Release[],
+  ctx: ScanContext, gaps: string[]) {
+  if (release.gitHead) return;
   const unsourced = [release, ...baseline].filter(r => !r.gitHead);
-  const needsTags = !release.gitHead;
   if (!url) {
-    if (needsTags) gaps.push("No GitHub repository is linked");
-    return null;
+    gaps.push("No GitHub repository is linked");
+    return;
   }
   const [owner, repo] = new URL(url).pathname.slice(1).split("/");
-  if (needsTags) {
-    const result = await ctx.callDiscovered({ goal: "tags", owner, repo });
-    const tags = result.ok ? tagList.safeParse(result.data).data : null;
-    const names = new Set(tags?.map(t => t.name));
-    // A full page may hide older tags, and a single tag may be a reduced page.
-    const isWholeList = !!tags && tags.length < TAG_PAGE && tags.length !== 1;
-    for (const r of unsourced) {
-      const isTagged = ["", "v", name + "@", name + "@v", name + "-", name + "-v"].some(p => names.has(p + r.version));
-      r.matchingSource = isTagged ? true : isWholeList ? false : null;
-    }
-    if (release.matchingSource === null) gaps.push("Source tags could not be checked completely");
+  const result = await ctx.callDiscovered({ goal: "tags", owner, repo });
+  const tags = result.ok ? tagList.safeParse(result.data).data : null;
+  const names = new Set(tags?.map(t => t.name));
+  // A full page may hide older tags, and a single tag may be a reduced page.
+  const isWholeList = !!tags && tags.length < TAG_PAGE && tags.length !== 1;
+  for (const r of unsourced) {
+    const isTagged = ["", "v", name + "@", name + "@v", name + "-", name + "-v"].some(p => names.has(p + r.version));
+    r.matchingSource = isTagged ? true : isWholeList ? false : null;
   }
-  const result = await ctx.callDiscovered({ goal: "repository", owner, repo });
-  const archived = result.ok ? objectOf(result.data)?.archived : null;
-  return typeof archived === "boolean" ? archived : null;
+  if (release.matchingSource === null) gaps.push("Source tags could not be checked completely");
 }
