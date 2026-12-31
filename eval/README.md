@@ -68,7 +68,7 @@ The outcomes below are from `initial` and `postbuild`, which agree on every rele
 ## Limitations
 
 - **Small sample.** Zero flags in 11 releases does not show a zero false alarm rate. For a random sample of that size, the true rate could still be as high as about 24% (95% bound), and these packages were hand-picked, not random.
-- **No Python result.** All four PyPI cases are incomplete, and will stay so with PyPI's current data.
+- **No Python result.** All four PyPI cases are incomplete here. The scanner has since started reading PyPI's upload proofs and wheels, so a new run would differ. These recorded runs were not changed.
 - **One rule was barely tested.** None of the 11 completed releases added a dependency, so the young-dependency lookup never ran on them.
 - **A known false alarm source did not appear.** LOST_TRUSTED_PUBLISHING would flag the normal axios 0.30.3 release (PLAN.md, section 3). That package is not in this list.
 - **GitHub is not connected in Produck.** Source tags, archived status and GitHub advisory details were unavailable. This left a gap in one completed case and changed no verdict.

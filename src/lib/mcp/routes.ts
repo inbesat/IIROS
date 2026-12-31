@@ -123,7 +123,28 @@ export function executeTemplate(p: Plan, retry: boolean) {
   }`;
 }
 
+/** One call that repeats the approved read for each package inside Produck's sandbox and returns only the fields we use. */
+export function groupTemplate(plans: Plan[]) {
+  const inputs = JSON.stringify(plans.map(p => ({ route_id: p.route, ...p.args })));
+  return `async () => {
+    const inputs = ${inputs};
+    return Promise.all(inputs.map(async input => {
+      try {
+        const x = await produck.call(input);
+        if (x.status !== 200) return {status:x.status, truncated:!!x.body_truncated, rawBytes:0, body:null};
+        const {vulns, ...rest} = x.body;
+        return {status:200, truncated:!!x.body_truncated, rawBytes:JSON.stringify(x.body).length, body:{...rest,
+          ...(vulns && {vulns:vulns.map(v => ({id:v.id, aliases:v.aliases, withdrawn:v.withdrawn, summary:v.summary,
+            details:v.summary ? undefined : v.details?.slice(0, 600),
+            database_specific:{severity:v.database_specific?.severity}, references:v.references,
+            affected:v.affected?.map(a => ({package:a.package, ranges:a.ranges}))}))})}};
+      } catch { return {status:0, truncated:false, rawBytes:0, body:null}; }
+    }));
+  }`;
+}
+
 export const execution = z.object({ status: z.int(), truncated: z.boolean(), body: z.unknown() });
+export const groupExecution = z.array(execution.extend({ rawBytes: z.int().nonnegative() }));
 export function validBody(p: Plan, body: unknown) {
   if (p.provider === "osv") {
     return z.object({ vulns: z.array(z.object({ id: z.string() }).passthrough()).optional(),

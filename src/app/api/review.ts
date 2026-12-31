@@ -1,6 +1,6 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
-import { createContext, type Dependencies } from "../../lib/mcp/context.ts";
+import { createContext, SCAN_CALLS, type Dependencies } from "../../lib/mcp/context.ts";
 import { containsSecret, readText } from "../../lib/mcp/io.ts";
 import { INVESTIGATION_CALLS, investigate } from "../../lib/agent/prompts.ts";
 import { verdictLabel } from "../../components/findings/view.ts";
@@ -64,7 +64,7 @@ export function createReviewStore(settings: Settings) {
     return session;
   }
 
-  function save(session: string, report: DependencyRiskReport, limit: number, budget = { remaining: 80 }) {
+  function save(session: string, report: DependencyRiskReport, limit: number, budget = { remaining: SCAN_CALLS }) {
     if (!settings.enabled || report.isReplay) return;
     sweep();
     const packages = new Map<string, PackageFinding>();

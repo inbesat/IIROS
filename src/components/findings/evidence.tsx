@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import type { Investigation, PackageFinding } from "../../lib/schemas/scan.ts";
 import { Change, Diff, Plain, SourceLink } from "./parts.tsx";
-import { actionNames, coverageLabel, publisherNames, scoreLabel, signalsByWeight, splitChecks, utc, verdictLabel, versionLabel } from "./view.ts";
+import { actionNames, coverageLabel, gapList, publisherNames, scoreLabel, signalsByWeight, splitChecks, utc, verdictLabel, versionLabel } from "./view.ts";
 
 export function Section({ title, children }: { title: string; children: ReactNode }) {
   return <section className="mt-8"><h3 className="mb-3 text-lg font-semibold">{title}</h3>{children}</section>;
@@ -106,7 +106,7 @@ export function Evidence({ finding: p, titleId, investigation, alert }: {
           </dl>
         )}
         <h4 className="mt-4 font-semibold">Could not check</h4>
-        <TextList items={p.couldNotCheck} empty="No gaps recorded" />
+        <TextList items={gapList(p)} empty="No gaps recorded" />
         <h4 className="mt-4 font-semibold">Checks run</h4>
         <TextList items={checks.completed} empty="None recorded" />
         {checks.sources.length > 0 && <EvidenceList title="Replay sources" items={checks.sources} />}

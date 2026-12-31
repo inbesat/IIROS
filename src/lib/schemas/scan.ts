@@ -15,7 +15,7 @@ const github = link.refine(value => {
     /^\/[\w-]+\/[\w.-]+\/?$/.test(u.pathname);
 });
 const options = z.strictObject({
-  maxForensicPackages: z.int().min(1).max(40).default(15),
+  maxForensicPackages: z.int().min(1).max(40).default(40),
   maxInvestigations: count.max(5).default(5),
 }).optional();
 

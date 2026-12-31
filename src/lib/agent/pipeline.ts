@@ -95,7 +95,7 @@ export async function scan(input: ScanRequest, scope: Scope, ports: Detection): 
   const { ctx, phase } = scope;
   const packages: PackageFinding[] = [];
   const reasons: string[] = [];
-  const limit = input.options?.maxForensicPackages ?? 15;
+  const limit = input.options?.maxForensicPackages ?? 40;
   let deep = 0;
   let discovered = 0;
   let invalid = 0;
@@ -156,7 +156,7 @@ export async function scan(input: ScanRequest, scope: Scope, ports: Detection): 
     const lookups = [...new Map(dependencies.map(d => [metadataKey(d), d])).values()];
     const exact = lookups.filter(d => d.version).length;
     const reviewReserve = Math.min(exact, input.options?.maxInvestigations ?? 5) * INVESTIGATION_CALLS;
-    const reserved = Math.min(40, 3 * Math.min(limit, exact));
+    const reserved = Math.min(100, 3 * Math.min(limit, exact));
     const advisoryBudget = Math.max(1, scope.budget.remaining - reserved);
     const checks = await scope.bounded({ remaining: advisoryBudget },
       () => ports.checkAdvisories(lookups, ctx));

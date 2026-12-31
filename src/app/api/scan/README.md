@@ -117,7 +117,7 @@ Read the `X-PhantomSBOM-Review` header of the scan response. `session` means rev
 
 ## Limits
 
-1 MiB per input and 5 seconds to read it. 45 seconds per scan. New calls stop at 34 seconds so that a partial report can finish. 8 seconds per direct request, 10 per MCP operation, 4 MiB per metadata record. 80 combined attempts per scan including retries, discovery, model calls and later investigations. Up to 40 of them are kept for release reviews, so a large lockfile has advisory lookups for only some entries. 3 simultaneous scans and 12 requests per minute per process. 1,000 MCP attempts and 25 model calls per UTC day, reset on restart.
+1 MiB per input and 5 seconds to read it. 45 seconds per scan. New calls stop at 34 seconds so that a partial report can finish. 8 seconds per direct request, 10 per MCP operation, 4 MiB per metadata record. 160 combined attempts per scan including retries, discovery, model calls and later investigations. Up to 100 of them are kept for release reviews, 40 releases by default. Above 10 exact versions, advisory lookups run in groups of 20 per call, two calls at a time. A group item that fails or is cut short is looked up again alone, and is never reported as clear. 3 simultaneous scans and 12 requests per minute per process. 1,000 MCP attempts and 25 model calls per UTC day, reset on restart.
 
 These counters and all review state live in one process. Production enables reviews only with PHANTOM_SINGLE_PROCESS=1. Leave it unset on serverless or multi-instance hosting. A proxy must preserve the Host header.
 

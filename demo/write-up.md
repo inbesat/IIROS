@@ -52,7 +52,7 @@ We fixed the rules and chose 20 current releases before scoring them, then ran t
 
 The middle run lost its first 12 advisory lookups to a temporary problem reaching the service, so those entries are incomplete. The last run gave the same outcomes as the first, with a median of 3.5 seconds for a completed release.
 
-Nine releases were incomplete in the first and last runs. Four have npm records over our 4 MiB limit. Four are Python packages, where PyPI lacks data we need. One had too few earlier versions to compare.
+Nine releases were incomplete in the first and last runs. Four have npm records over our 4 MiB limit. Four are Python packages. We have since started reading PyPI's upload proofs, which these runs did not use. One had too few earlier versions to compare.
 
 This is a small, hand-picked sample. No flags in 11 releases does not tell us how often normal releases would be flagged.
 
@@ -73,9 +73,9 @@ Our live scans found known advisories. They did not find a suspicious release.
 
 ## What is missing
 
-- Python releases stay incomplete unless an advisory matches.
+- PyPI does not show who uploaded a release or its source commit. Python releases with only a source archive stay incomplete.
 - npm records over 4 MiB are not read.
 - GitHub releases, tags and global advisories need an account connection. Public GitHub reads through Produck are often refused.
 - Discord has a preview but no sender.
-- Large projects are only partly checked, within 45 seconds and 80 calls.
+- Large projects get at most 40 release comparisons, within 45 seconds and 160 calls.
 - One rule would flag the normal axios 0.30.3 release. That release was not among the 20.
