@@ -1,73 +1,80 @@
 # Final audit
 
-Work on `fix/final-stabilization`, 31 December 2026, from `7577c5a` to `52203a1` plus the documentation commits after it. Nothing has been pushed, deployed or submitted.
+Third audit pass, 31 December 2026, on `fix/final-audit-v3`. It starts from `df3a46b`, the merged `main`. Nothing on this branch has been pushed, deployed or submitted. An earlier pass is in this file's Git history.
 
-**VERIFIED** means a test, a check or a live run confirmed it in this audit. **BLOCKED** means something outside this repository prevents it. **DEFERRED** means it was left for later on purpose.
+**VERIFIED** means a test, a check or a live run confirmed it in this pass. **IMPLEMENTED BUT UNVERIFIED** means the code is there and we could not confirm it. **BLOCKED** means something outside this repository prevents it. **DEFERRED** means it was left for later on purpose.
 
 ## Checks
 
-| Check | At `7577c5a` | Final code |
+| Check | At `df3a46b` | Current code |
 | --- | --- | --- |
 | Type check and lint | Pass | Pass |
-| Main tests | 360 of 360 | 365 of 365 |
+| Main tests | 446 of 446 | 482 of 482 |
 | Evaluation tests | 16 of 16 | 16 of 16 |
-| Browser tests, Chromium | 31 of 31 | 31 of 31 |
+| Browser tests, Chromium | 36 of 36 | 37 of 37 |
 | Production build | Pass | Pass |
-| Rescore of the latest evaluation run | 20 of 20 the same | 20 of 20 the same |
+| Rescore of saved evaluation cases, offline | 20 of 20, latest run | 80 of 80, all four runs |
 
-All three evaluation runs also rescore the same, and the frozen version list is unchanged.
+No test was deleted or skipped. Six existing test files changed some expected values, because the old values described the defects below. For example, a wheel no longer proves that nothing runs at install time.
 
-## Defects found and fixed
+## Audit findings
 
-| Defect | Effect | Fix |
-| --- | --- | --- |
-| One failed Produck read closed the session that other reads were using | One bad repository lookup could make its neighbours fail too | `d1bcd5e`, two regression tests |
-| Produck marks an upstream HTTP error as a tool error, and the app dropped the status inside it | A 403 looked like a general failure, and a 503 was never retried | `5134c22`, one regression test |
-| The report called the previous release "Last release" | It could be read as the newest release | `52203a1` |
-| Gap messages repeated "unavailable" | Harder to read | `52203a1` |
+| Finding | Status | What changed | Proof |
+| --- | --- | --- | --- |
+| P0. A project summary could show another repository's facts | VERIFIED | The GitHub owner and name must match before any detail is used or sent to the model | `about.test.ts`, "a different or missing owner/repo never enters facts or the prompt" |
+| P0. A reassuring headline counted as a concern | VERIFIED | Web results are unverified leads with a scope and tone, outside the evidence lists | `web-evidence.test.ts`, "reassuring, package-only and different version reports remain leads outside the assessment" |
+| P0. Python requirements disappeared when two files existed | VERIFIED | Different conditions and conflicting versions stay as separate entries with a reason | `reconcile.test.ts`, "a lock marker and a different requirement marker survive as separate declarations" |
+| P0. An empty or old lockfile hid dependencies | VERIFIED | The root manifest is always read next to the lockfile, and missing entries are shown | `reconcile.test.ts`, "an empty lockfile leaves all direct declarations visible with a gap" |
+| P1. The latest version lookup accepted another package | VERIFIED | The returned name must match, and a mismatch returns an error, never a decision | `agent-tools.test.ts`, "the SDK returns structured unavailability…" |
+| P1. MCP answers lost context | VERIFIED | They now have conditions, version source, separate coverage values, web lead scope and unverified upgrade flags | `agent-tools.test.ts` and the [saved reply](demo/latest-mcp-example.json) |
+| P1. MCP answers stop at 50 entries | VERIFIED | `unlisted` and `truncation` say how many are left and point to the dashboard. There is no paging through MCP | `agent-tools.test.ts` |
+| P1. A wheel counted as "no install script" | VERIFIED | Available files are reported, and install behavior stays unknown | `registry/index.test.ts`, "PyPI distribution availability never predicts…" |
+| P1. The evaluation was older than the code | VERIFIED | Fourth run on `f36a0d8`, saved next to the other three | [eval/README.md](eval/README.md) |
+| P1. No recent live evidence | VERIFIED | New scan, investigation, summary, repository and MCP captures | [traces/README.md](traces/README.md) |
+| P1. The write-up described an openclaw scan with no saved trace | VERIFIED | Claim removed. The saved `webaudiofont` scan replaces it | [demo/write-up.md](demo/write-up.md) |
+| P1. Outdated documents, and no MCP in the demo | VERIFIED | Documents updated, and the demo opens with a coding agent. All local links resolve | [demo/shot-list.md](demo/shot-list.md) |
+| P2. Each kind of data has an expected provider | DEFERRED | We kept the fixed list on purpose, because it stops arbitrary calls. The documents say so | [README](README.md#where-produck-runs) |
 
-We did not prove that the first defect caused the failed lookups in the `stabilization` evaluation run. The saved results do not record a cause.
+## Also fixed
 
-## Earlier fixes, checked against code and tests
+| Defect | Commit |
+| --- | --- |
+| A retried web search was not counted against the daily limit of 50 | `cef30a5` |
+| A search result with a missing or odd body could break the reading template | `dab5779` |
+| Conflicting names or versions inside a registry record were accepted | `ff54a8b` |
+| Two long Python conditions could merge into one | `ff54a8b` |
+| Extra Pipfile groups were ignored | `ff54a8b` |
+| A cached project summary repeated old calls as if they were new | `dab5779` |
 
-| # | Item | Status | Evidence |
-| ---: | --- | --- | --- |
-| 1 | Repository identity, automatic lookup | VERIFIED | `src/lib/agent/repository.ts`, `archived-status.test.ts` |
-| 2 | Repository identity, manual investigation | VERIFIED | "an unknown or renamed repository is a gap, never evidence" |
-| 3 | Python conditions are kept | VERIFIED | "a pinned requirement with a marker keeps its advisory check" |
-| 4 | Private index and `--no-index` | VERIFIED | "--no-index sends no package name anywhere" |
-| 5 | Unreadable manifests stay visible | VERIFIED | "a repository scan reports files it could not read" |
-| 6 | Publisher email privacy | VERIFIED | "publisher addresses stay out of complete and partial SSE" and the live scan |
-| 7 | No sensitive data in public responses | VERIFIED | Same tests, a trace scan and a secret scan |
-| 8 | Successful services counted correctly | VERIFIED | "telemetry lists only services with a successful call" |
-| 9 | Direct and Produck calls kept apart | VERIFIED | `tests/ui/activity.test.ts` and the traces |
-| 10 | Recovery reported honestly | VERIFIED | "only a successful retry after a transient error counts as recovery" |
-| 11 | Investigation call limits | VERIFIED | `audit-fixes.test.ts`, "offline mode blocks all IO and live call budget is finite" |
-| 12 | Replay stays offline | VERIFIED | The same test, and `traces/replay-axios.json` |
-| 13 | Repository activity is context only | VERIFIED | "an investigation also reads the public repository record" |
-| 14 | Upgrade suggestions are conditional | VERIFIED | `src/lib/parsers/diff-generator.ts`, `phase4.test.ts`, screenshots |
-| 15 | Discord is preview only | VERIFIED | "no production delivery adapter", and no send button in the live app |
-| 16 | Session expiry and cancellation | VERIFIED | `follow-up.spec.ts`, `transport.test.ts` |
-| 17 | Responsive layout | VERIFIED | Six widths from 375 to 1920 px without sideways scrolling, plus the browser tests |
-| 18 | Accurate evaluation reports | VERIFIED | All three runs recomputed from their saved evidence |
+## Live results
 
-Test files without a path are in `tests/integration` or `tests/ui`.
+From a local production build at `f36a0d8`. One request is one scan, so none of these share an ID.
+
+| What | Result |
+| --- | --- |
+| `check_package`, lodash 4.17.20 | `stop_and_review`. OSV answered, GitHub failed twice |
+| `check_manifest`, a range with a condition | `incomplete`, with no outside call |
+| Old npm stack | Four packages with known advisories, 8.6 seconds |
+| Repository `surikov/webaudiofont` | 20 packages: four with known advisories, one suspicious, five incomplete |
+| Project summary and investigation | Exa and the model answered |
+| Six window sizes from 375 to 1920 px | No sideways scrolling in the scanner, findings, investigation, preview or repository view |
 
 ## Evidence and privacy
 
-- **VERIFIED:** every JSON and JSONL trace matches the current schema, and its totals match its own events. The tests enforce the totals.
-- **VERIFIED:** no email address or credential pattern in the traces. The two secrets configured locally do not appear in 145 files or in the Git history.
-- **VERIFIED:** `final-stack.json`, `final-investigation.jsonl` and all evaluation results are unchanged. The first set of captures is kept in `ebb5004`.
-- **VERIFIED:** all nine screenshots were reviewed. Eight come from the final code with a live scan, and the replay image is offline.
+- **VERIFIED:** every trace matches the schema, and its totals match its own events. Both MCP replies match the published output schema.
+- **VERIFIED:** no real email address in the published data, and the two secrets configured locally are in no tracked file and not in the Git history.
+- **VERIFIED:** all ten screenshots were viewed. The replay image is offline.
+- **VERIFIED:** earlier traces and evaluation runs are unchanged.
 
 ## Still open
 
 | Item | Status |
 | --- | --- |
-| Public GitHub reads through Produck returned HTTP 403 in the last captures. The reason is unknown. They worked in `final-stack.json` | BLOCKED |
+| Public repository records from GitHub failed through Produck in every new capture, mostly with HTTP 502. Issues sometimes work | BLOCKED |
 | GitHub releases, tags and global advisories need an account connection in Produck | BLOCKED |
-| The cause of the 12 failed advisory lookups in the `stabilization` run is unknown. The next run had none, which does not prove it is fixed for good | DEFERRED |
-| No live scan has recorded a recovery. The behaviour is covered by tests only | DEFERRED |
-| Nine of 20 evaluated releases stay incomplete because of data limits | DEFERRED |
+| Six of 20 evaluated releases stay incomplete, including all four Python ones | DEFERRED |
+| Declarations with complex version ranges next to a lockfile are listed as uncertain, even if the lockfile satisfies them | DEFERRED |
+| No live scan has recorded a recovery. Tests cover the behavior | DEFERRED |
 | Two real email addresses are in old commits of `fixtures/axios-replay.ts`. Someone must decide before the repository goes public | DEFERRED |
-| Public deployment, video and submission. See the [submission checklist](SUBMISSION-CHECKLIST.md) | DEFERRED |
+| The deployed site was not checked in this pass, and it does not have this branch | IMPLEMENTED BUT UNVERIFIED |
+| Push, merge, deployment check, video and submission. See the [submission checklist](SUBMISSION-CHECKLIST.md) | DEFERRED |
