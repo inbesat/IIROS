@@ -5,7 +5,7 @@ import type { MetadataRequest } from "../schemas/ports.ts";
 import { npmReader } from "./npm.ts";
 
 export const segment = z.string().max(128).regex(/^[a-zA-Z0-9_][\w.-]*$/);
-export const packageName = z.string().max(214).regex(/^(?:@[\w-]+\/)?[\w-][\w.-]*$/);
+export const packageName = z.string().max(214).regex(/^(?:@[\w-][\w.-]*\/)?[\w-][\w.-]*$/);
 export const version = z.string().max(100).regex(/^[0-9][\w.+!-]*$/);
 /** Names to try, most common first. */
 export const README = ["README.md", "readme.md", "README.rst"] as const;
