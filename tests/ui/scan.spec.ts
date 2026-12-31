@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 
 test.describe.configure({ mode: "parallel" });
@@ -30,7 +30,8 @@ const push = (page: Page, events: Event[], close = false, run = 0) => page.evalu
   if (close) window.streams[run].close();
 }, [events, close, run] as const);
 async function paste(page: Page, content = "{}") {
-  await page.getByRole("radio", { name: "Paste a file" }).check();
+  await page.getByRole("radio", { name: "Upload a file" }).check();
+  await page.getByRole("button", { name: "Paste text instead" }).click();
   await page.getByLabel("File contents").fill(content);
   await page.getByRole("button", { name: "Start scan" }).click();
 }
@@ -80,6 +81,64 @@ test("a scan shows activity, then the report, then the trace", async ({ page }) 
   expect(JSON.parse(readFileSync((await file.path())!, "utf8"))).toEqual(trace.payload);
 });
 
+const file = (name: string, text: string) => ({ name, mimeType: "application/octet-stream", buffer: Buffer.from(text) });
+const body = { inputType: "manifest_text", manifestFilename: "requirements.txt", manifestContent: "flask==3.0.0" };
+async function sentBy(page: Page) {
+  const [request] = await Promise.all([page.waitForRequest("**/api/scan"), page.getByRole("button", { name: "Start scan" }).click()]);
+  return request.postDataJSON();
+}
+
+test("an uploaded file is recognised by its name and sent", async ({ page }) => {
+  await page.route("**/api/scan", route => route.fulfill({ status: 400, json: { message: "TEST refused" } }));
+  await page.goto("/");
+  await page.getByRole("radio", { name: "Upload a file" }).check();
+  const input = page.getByLabel("File", { exact: true });
+  await page.getByRole("button", { name: "Start scan" }).click();
+  await expect(page.locator("form [role=alert]")).toHaveText("Choose a file, or paste its text.");
+  await expect(input).toBeFocused();
+  await input.setInputFiles(file("photo.png", "x"));
+  await expect(input).toHaveAccessibleDescription(/^Choose a package\.json, package-lock\.json or requirements\.txt file\./);
+  await input.setInputFiles(file("requirements (1).txt", "flask==3.0.0"));
+  await expect(page.locator(".upload")).toContainText("requirements (1).txt");
+  await expect(input).toHaveAccessibleDescription(/^Will be read as requirements\.txt\./);
+  await expect(page.locator("form [role=alert]")).toBeEmpty();
+  expect(await sentBy(page)).toEqual(body);
+  await expect(input).toBeFocused();
+});
+
+test("a file can be dropped on the box", async ({ page }) => {
+  await page.route("**/api/scan", route => route.fulfill({ status: 400, json: { message: "TEST refused" } }));
+  await page.goto("/");
+  await page.getByRole("radio", { name: "Upload a file" }).check();
+  const box = (await page.locator(".upload").boundingBox())!;
+  // A real drop from the system, so the browser's own file input has to accept it.
+  const session = await page.context().newCDPSession(page);
+  const path = test.info().outputPath("requirements.txt");
+  writeFileSync(path, "flask==3.0.0");
+  for (const type of ["dragEnter", "dragOver", "drop"] as const)
+    await session.send("Input.dispatchDragEvent", { type, x: box.x + box.width / 2, y: box.y + box.height / 2,
+      data: { items: [], files: [path], dragOperationsMask: 1 } });
+  await expect(page.locator(".upload")).toContainText("Will be read as requirements.txt");
+  expect(await sentBy(page)).toEqual(body);
+});
+
+test("text left in the paste box is never sent from the upload box", async ({ page }) => {
+  await fakeScans(page);
+  await page.getByRole("radio", { name: "Upload a file" }).check();
+  await page.getByLabel("File", { exact: true }).setInputFiles(file("package.json", '{"name":"file"}'));
+  await page.getByRole("button", { name: "Paste text instead" }).click();
+  await expect(page.getByLabel("File contents")).toHaveValue('{"name":"file"}');
+  await expect(page.getByLabel("File type")).toHaveValue("package.json");
+  await page.getByLabel("File contents").fill('{"name":"edited"}');
+  await page.getByRole("button", { name: "Upload a file instead" }).click();
+  await expect(page.locator(".upload")).toContainText("Choose a file or drop it here");
+  await page.getByRole("button", { name: "Start scan" }).click();
+  await expect(page.locator("form [role=alert]")).toHaveText("Choose a file, or paste its text.");
+  expect(await page.evaluate(() => window.signals.length)).toBe(0);
+  await page.getByRole("button", { name: "Paste text instead" }).click();
+  await expect(page.getByLabel("File contents")).toHaveValue('{"name":"edited"}');
+});
+
 test("a finished scan returns to the form with the input kept", async ({ page }) => {
   await fakeScans(page);
   await paste(page, '{"name":"kept"}');
@@ -87,7 +146,7 @@ test("a finished scan returns to the form with the input kept", async ({ page })
   await expect(status(page)).toHaveText(/Finished with gaps/);
   await page.getByRole("button", { name: "New scan" }).click();
   await expect(page.getByLabel("File contents")).toHaveValue('{"name":"kept"}');
-  await expect(page.getByRole("radio", { name: "Paste a file" })).toBeFocused();
+  await expect(page.getByRole("radio", { name: "Upload a file" })).toBeFocused();
   await expect(page.getByRole("button", { name: /^View evidence/ })).toHaveCount(0);
 });
 
@@ -173,12 +232,12 @@ test("the form and a running scan fit every width", async ({ page }) => {
   await fakeScans(page);
   const measure = () => page.evaluate(() => ({
     overflow: Math.max(0, document.documentElement.scrollWidth - document.documentElement.clientWidth),
-    small: [...document.querySelectorAll("header a, main button, .field, .segments label, .preset, summary")]
+    small: [...document.querySelectorAll("header a, main button, .field, .upload, .segments label, .preset, summary")]
       .filter(e => e.checkVisibility() && e.getBoundingClientRect().height < 43.9).map(e => e.textContent),
   }));
   for (const width of [320, 375, 704, 896, 1104, 1920]) {
     await page.setViewportSize({ width, height: 800 });
-    for (const mode of ["Repository", "Paste a file", "Preset"]) {
+    for (const mode of ["Repository", "Upload a file", "Preset"]) {
       await page.getByRole("radio", { name: mode, exact: true }).check();
       expect(await measure(), `${mode} at ${width}`).toEqual({ overflow: 0, small: [] });
     }

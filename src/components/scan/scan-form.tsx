@@ -3,9 +3,10 @@
 import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 import type { ScanRequest } from "../../lib/schemas/scan.ts";
 import { buildRequest, filenames, presets, type Fields, type InputMode } from "./request.ts";
+import { names, readManifest } from "./upload.ts";
 
 const modes: { id: InputMode; label: string }[] = [
-  { id: "github_url", label: "Repository" }, { id: "manifest_text", label: "Paste a file" }, { id: "preset", label: "Preset" },
+  { id: "github_url", label: "Repository" }, { id: "manifest_text", label: "Upload a file" }, { id: "preset", label: "Preset" },
 ];
 
 export function ScanForm({ rejection, onScan, onReplay }: {
@@ -14,6 +15,10 @@ export function ScanForm({ rejection, onScan, onReplay }: {
   const [mode, setMode] = useState<InputMode>("github_url");
   const [fields, setFields] = useState<Fields>({ url: "", filename: "package-lock.json", content: "", preset: "preset-axios-replay" });
   const [problem, setProblem] = useState("");
+  const [pasting, setPasting] = useState(false);
+  // The file that fields.content came from. Empty after the text is edited by hand.
+  const [uploaded, setUploaded] = useState("");
+  const reading = useRef(0);
   const form = useRef<HTMLFormElement>(null);
   const id = useId();
   const error = problem || rejection;
@@ -28,9 +33,18 @@ export function ScanForm({ rejection, onScan, onReplay }: {
     setProblem("");
     onReplay(next === "preset" && changed.preset === "preset-axios-replay");
   }
+  async function upload(file: File) {
+    const turn = ++reading.current;
+    const result = await readManifest(file);
+    // A newer choice, or a switch to pasting, replaces this one.
+    if (turn !== reading.current) return;
+    setUploaded("error" in result ? "" : file.name);
+    if ("error" in result) setProblem(result.error);
+    else update(result);
+  }
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const result = buildRequest(mode, fields);
+    const result = buildRequest(mode, pasting || uploaded ? fields : { ...fields, content: "" });
     if ("input" in result) return onScan(result.input);
     setProblem(result.error);
     event.currentTarget.querySelector<HTMLElement>("[data-main]")?.focus();
@@ -58,7 +72,27 @@ export function ScanForm({ rejection, onScan, onReplay }: {
             placeholder="https://github.com/owner/repo" value={fields.url} onChange={e => update({ url: e.target.value })} {...described} />
         </div>
       )}
-      {mode === "manifest_text" && (
+      {mode === "manifest_text" && !pasting && (
+        <div className="mt-5">
+          <label htmlFor={id + "file"} className="field-label">File</label>
+          <div className="upload">
+            <p className="font-semibold">{uploaded || "Choose a file or drop it here"}</p>
+            <p id={id + "file-note"} className="text-sm text-muted">
+              {uploaded ? `Will be read as ${fields.filename}. Choose or drop another file to replace it.` : `A ${names} file.`}
+            </p>
+            {/* Covers the box, so the browser handles clicks, the keyboard and dropped files itself. */}
+            <input id={id + "file"} type="file" accept=".json,.txt" {...described}
+              aria-describedby={[error && id + "error", id + "file-note"].filter(Boolean).join(" ")}
+              onChange={e => {
+                const file = e.target.files?.[0];
+                // Without this, choosing the same file again after changing it would do nothing.
+                e.target.value = "";
+                if (file) void upload(file);
+              }} />
+          </div>
+        </div>
+      )}
+      {mode === "manifest_text" && pasting && (
         <div className="mt-5 grid gap-4">
           <div>
             <label htmlFor={id + "name"} className="field-label">File type</label>
@@ -70,9 +104,14 @@ export function ScanForm({ rejection, onScan, onReplay }: {
           <div>
             <label htmlFor={id + "content"} className="field-label">File contents</label>
             <textarea id={id + "content"} rows={8} spellCheck={false} className="field font-mono text-sm"
-              value={fields.content} onChange={e => update({ content: e.target.value })} {...described} />
+              value={fields.content} onChange={e => { setUploaded(""); update({ content: e.target.value }); }} {...described} />
           </div>
         </div>
+      )}
+      {mode === "manifest_text" && (
+        <button type="button" className="button mt-3" onClick={() => { reading.current++; setProblem(""); setPasting(!pasting); }}>
+          {pasting ? "Upload a file instead" : "Paste text instead"}
+        </button>
       )}
       {mode === "preset" && (
         <fieldset className="mt-5">

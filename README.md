@@ -10,7 +10,7 @@ PhantomSBOM reviews npm and Python releases for changes like these. It looks up 
 
 It gives you a reason to look at a release. It does not decide whether a release can be trusted.
 
-- **Input:** a public GitHub repository, a pasted `package-lock.json`, `package.json` or `requirements.txt`, or a preset.
+- **Input:** a public GitHub repository, an uploaded or pasted `package-lock.json`, `package.json` or `requirements.txt`, or a preset.
 - **Output:** a report with verdicts, signals, gaps, a suggested next step and a trace of every outside call.
 - **Metadata only.** It does not download package archives, install dependencies or run scanned code.
 

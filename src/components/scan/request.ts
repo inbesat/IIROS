@@ -14,6 +14,7 @@ export const presets: { id: PresetId; label: string; description: string }[] = [
 
 export const filenames = ManifestFilename.options;
 const maxBytes = 1048576;
+export const tooLarge = "This file is too large. A scan request can hold 1 MiB, and quotes and line breaks count twice.";
 
 export function buildRequest(mode: InputMode, f: Fields): { input: ScanRequest } | { error: string } {
   const candidate = mode === "github_url" ? { inputType: mode, githubUrl: f.url.trim() }
@@ -22,9 +23,9 @@ export function buildRequest(mode: InputMode, f: Fields): { input: ScanRequest }
   const parsed = ScanRequest.safeParse(candidate);
   if (!parsed.success) return { error: mode === "github_url"
     ? "Enter a repository address like https://github.com/owner/repo, with nothing after the name."
-    : mode === "manifest_text" ? "Paste the contents of the file." : "Choose a preset." };
+    : mode === "manifest_text" ? "Choose a file, or paste its text." : "Choose a preset." };
   if (new TextEncoder().encode(JSON.stringify(parsed.data)).length > maxBytes)
-    return { error: "This file is too large. The limit is 1 MiB." };
+    return { error: tooLarge };
   return { input: parsed.data };
 }
 
