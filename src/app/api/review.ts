@@ -173,12 +173,12 @@ export function createReviewStore(settings: Settings) {
 }
 
 export function alertDestination(env: Record<string, string | undefined>) {
-  return env.ALERTS_ENABLED === "true" ? env.DISCORD_WEBHOOK_URL?.trim() || undefined : undefined;
+  return env.ALERTS_ENABLED === "true" ? "preview-only" : undefined;
 }
 
 // Share state across route bundles only in a declared single-process runtime.
 const host = globalThis as typeof globalThis & { phantomReviews?: ReturnType<typeof createReviewStore> };
 export const reviews = host.phantomReviews ??= createReviewStore({
   enabled: process.env.NODE_ENV !== "production" || process.env.PHANTOM_SINGLE_PROCESS === "1",
-  destination: () => process.env.ALERTS_ENABLED === "true" ? "preview-only" : undefined,
+  destination: () => alertDestination(process.env),
 });

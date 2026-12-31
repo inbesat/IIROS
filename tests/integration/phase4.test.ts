@@ -430,11 +430,12 @@ test("a second preview cannot repeat an accepted alert", async () => {
   assert.equal(sent.length, 2);
 });
 
-test("alerts need an explicit switch as well as a destination", () => {
+test("previews require the explicit switch and never select a webhook", () => {
   const DISCORD_WEBHOOK_URL = "https://example.invalid/hook";
   assert.equal(alertDestination({ DISCORD_WEBHOOK_URL }), undefined);
   assert.equal(alertDestination({ DISCORD_WEBHOOK_URL, ALERTS_ENABLED: "false" }), undefined);
-  assert.equal(alertDestination({ DISCORD_WEBHOOK_URL, ALERTS_ENABLED: "true" }), DISCORD_WEBHOOK_URL);
+  assert.equal(alertDestination({ DISCORD_WEBHOOK_URL, ALERTS_ENABLED: "true" }), "preview-only");
+  assert.equal(alertDestination({ ALERTS_ENABLED: "true" }), "preview-only");
 });
 
 test("review responses never carry a configured secret", async t => {

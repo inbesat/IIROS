@@ -3,8 +3,8 @@ import { defineConfig, devices } from "@playwright/test";
 const url = "http://127.0.0.1:3100";
 const env = {
   PHANTOM_SINGLE_PROCESS: "1", ALERTS_ENABLED: "false",
-  PRODUCK_API_KEY: "", GROQ_API_KEY: "", OPENAI_API_KEY: "", ANTHROPIC_API_KEY: "", MODEL_ID: "",
-  DISCORD_WEBHOOK_URL: "", DEMO_PASSWORD: "",
+  PRODUCK_API_KEY: "", GROQ_API_KEY: "", OPENAI_API_KEY: "", MODEL_ID: "",
+  DEMO_PASSWORD: "",
 };
 // A second server for password.spec.ts. The value protects nothing.
 export const locked = { url: "http://127.0.0.1:3101", password: "ui-test-only" };

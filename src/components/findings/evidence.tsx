@@ -35,9 +35,9 @@ export function InvestigationDetails({ investigation: i }: { investigation: Inve
       <h4 className="mt-4 font-semibold">Alternative explanation</h4>
       <p>{i.innocentExplanation ? <Plain>{i.innocentExplanation}</Plain> : "None recorded"}</p>
       <h4 className="mt-4 font-semibold">Not found</h4>
-      {i.stopReason && <p><Plain>{i.stopReason}</Plain></p>}
-      {i.nextStep && <p className="mt-2"><strong>Verify next</strong> <Plain>{i.nextStep}</Plain></p>}
       <TextList items={i.notFound} empty="None recorded" />
+      {i.stopReason && <><h4 className="mt-4 font-semibold">Why the review stopped</h4><p><Plain>{i.stopReason}</Plain></p></>}
+      {i.nextStep && <><h4 className="mt-4 font-semibold">Next step</h4><p><Plain>{i.nextStep}</Plain></p></>}
     </>
   );
 }
