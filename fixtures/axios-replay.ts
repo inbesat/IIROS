@@ -30,7 +30,8 @@ const inferred = (note: string, ...from: string[]): FieldSource => ({ status: "i
 const unknown = (note: string): FieldSource => ({ status: "unknown", sources: [], note });
 
 const CI = "GitHub Actions <npm-oidc-no-reply@github.com>";
-const MAINTAINER = "jasonsaayman <jasonsaayman@gmail.com>";
+// Invented addresses stand in for the real ones. Only the change between them matters.
+const MAINTAINER = "jasonsaayman <maintainer@email.invalid>";
 
 function published(version: string, publishedAt: string, publisher: string, provenance: boolean,
   gitHead: string, dependencies: Record<string, string>): Release {
@@ -103,7 +104,7 @@ export const axiosReplay: ReconstructedCase[] = [
       dependency: { ecosystem: "npm", name: "axios", version: "1.14.1", declaredRange: null,
         sourceFile: "replay", isDirect: true, versionSource: "replay" },
       release: {
-        version: "1.14.1", publishedAt: "2026-03-31T00:21:58.168Z", publisher: "jasonsaayman <ifstap@proton.me>",
+        version: "1.14.1", publishedAt: "2026-03-31T00:21:58.168Z", publisher: "jasonsaayman <changed@email.invalid>",
         trustedPublisher: false, provenance: false, gitHead: null, matchingSource: false,
         dependencies: { "form-data": "^4.0.5", "proxy-from-env": "^2.1.0", "follow-redirects": "^1.15.11",
           "plain-crypto-js": "^4.2.1" },

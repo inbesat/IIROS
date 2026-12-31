@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { createContext, type Dependencies } from "../../lib/mcp/context.ts";
 import { containsSecret, readText } from "../../lib/mcp/io.ts";
 import { INVESTIGATION_CALLS, investigate } from "../../lib/agent/prompts.ts";
+import { verdictLabel } from "../../components/findings/view.ts";
 import { packageKey } from "../../lib/schemas/ports.ts";
 import {
   AlertRequest, InvestigationRequest, InvestigationResponse, type DependencyRiskReport,
@@ -144,7 +145,7 @@ export function createReviewStore(settings: Settings) {
       const previewId = randomUUID();
       const expires = Math.min(scan.expires, time() + 120000);
       const name = (p.name + " " + (p.currentVersion ?? "unresolved")).replace(/[^\w./+ -]/g, "_").slice(0, 256);
-      const message = "PhantomSBOM review · " + p.ecosystem + " " + name + " · " + p.verdict;
+      const message = "PhantomSBOM review · " + p.ecosystem + " " + name + " · " + verdictLabel(p);
       previews.set(previewId, Object.freeze({ session, scanId: action.scanId, key: action.packageKey,
         destination, message, expires }));
       return json({ previewId, message, expiresAt: new Date(expires).toISOString() });

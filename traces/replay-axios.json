@@ -1,0 +1,81 @@
+{
+  "schemaVersion": "1.2",
+  "project": "PhantomSBOM",
+  "mcpServerUrl": "https://agentic.tryproduck.com/mcp",
+  "scanId": "997b3c93-7fcb-4681-84b6-943b3da11c03",
+  "timestamp": "2026-12-31T09:01:29.804Z",
+  "summaryMetrics": {
+    "toolsExposed": [
+      "search",
+      "execute"
+    ],
+    "servicesDiscovered": [],
+    "searchCalls": 0,
+    "executeCalls": 0,
+    "quirksHealed": 0,
+    "tokensSavedEstimate": null,
+    "totalDurationMs": 2
+  },
+  "events": [
+    {
+      "type": "phase_update",
+      "payload": {
+        "stage": 0,
+        "label": "Manifest",
+        "status": "running",
+        "detail": "Validating input",
+        "timestamp": "2026-12-31T09:01:29.801Z"
+      }
+    },
+    {
+      "type": "phase_update",
+      "payload": {
+        "stage": 1,
+        "label": "Discovery",
+        "status": "completed",
+        "detail": "REPLAY · offline evidence only",
+        "timestamp": "2026-12-31T09:01:29.802Z"
+      }
+    },
+    {
+      "type": "phase_update",
+      "payload": {
+        "stage": 2,
+        "label": "Advisories",
+        "status": "completed",
+        "detail": "Advisory checks disabled for replay",
+        "timestamp": "2026-12-31T09:01:29.802Z"
+      }
+    },
+    {
+      "type": "phase_update",
+      "payload": {
+        "stage": 3,
+        "label": "Release metadata",
+        "status": "running",
+        "detail": "Reconstructing releases at their individual UTC cutoffs",
+        "timestamp": "2026-12-31T09:01:29.802Z"
+      }
+    },
+    {
+      "type": "phase_update",
+      "payload": {
+        "stage": 4,
+        "label": "Investigation",
+        "status": "warning",
+        "detail": "Investigation skipped",
+        "timestamp": "2026-12-31T09:01:29.803Z"
+      }
+    },
+    {
+      "type": "phase_update",
+      "payload": {
+        "stage": 5,
+        "label": "Report",
+        "status": "completed",
+        "detail": "Report ready",
+        "timestamp": "2026-12-31T09:01:29.803Z"
+      }
+    }
+  ]
+}

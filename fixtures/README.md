@@ -23,6 +23,10 @@ The 0.30.4 verdict is not settled. Its score is above the alert threshold of 40,
 - **1.14.1 provenance.** Inferred as absent, because the release had no OIDC binding. No report shows the attestation field itself.
 - **Baseline releases.** Read from npm on 2026-12-31 and assumed unchanged since publication.
 
+## Email addresses
+
+The real records show the maintainer's own address, and a different one on 1.14.1. Both are replaced here with `email.invalid` addresses. The replacements differ from each other, so the publisher check and the score are unchanged.
+
 ## Structure for P3
 
 `loadPreset("preset-axios-replay")` returns `{ inputType: "replay", cases }`. Each case has:
