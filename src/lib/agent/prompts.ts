@@ -10,16 +10,22 @@ let day = "";
 let calls = 0;
 
 // Fixed server-side choice. Each entry holds only its own key, so a key never reaches the other provider.
-function modelProvider() {
+function modelProvider(options: string[]) {
   const model = process.env.MODEL_ID?.trim();
   if (!model) return null;
   const groq = process.env.GROQ_API_KEY?.trim();
   if (groq) return { url: "https://api.groq.com/openai/v1/chat/completions", key: groq,
     // gpt-oss spends tokens on reasoning before it answers. Groq does not support "store" here.
-    fields: { model, max_completion_tokens: 512, reasoning_effort: "low", include_reasoning: false } };
+    // Without a strict schema it often answers with a signal name instead of one of our options.
+    fields: { model, max_completion_tokens: 512, reasoning_effort: "low", include_reasoning: false,
+      response_format: { type: "json_schema", json_schema: { name: "choice", strict: true, schema: {
+        type: "object", properties: { choice: { type: "string", enum: options } },
+        required: ["choice"], additionalProperties: false } } } },
+    read: (content: string): unknown => JSON.parse(content).choice };
   const openai = process.env.OPENAI_API_KEY?.trim();
   return openai ? { url: "https://api.openai.com/v1/chat/completions", key: openai,
-    fields: { model, store: false, max_completion_tokens: 96 } } : null;
+    fields: { model, store: false, max_completion_tokens: 96 },
+    read: (content: string): unknown => content.trim() } : null;
 }
 
 // The model only ranks applicable hypotheses. No upload, URL, package name,
@@ -38,7 +44,7 @@ export async function explain(p: PackageFinding, result: Investigation,
     choices.set("source", "Source tags can lag behind publication. Verify the build against a source commit.");
   if (!choices.size) return;
   result.innocentExplanation = choices.values().next().value ?? null;
-  const provider = modelProvider();
+  const provider = modelProvider([...choices.keys()]);
   if (!provider) {
     result.notFound.push("Model unavailable. Explanation uses signal rules.");
     return;
@@ -66,7 +72,9 @@ export async function explain(p: PackageFinding, result: Investigation,
     if (!response.ok) { await response.body?.cancel(); throw Error(); }
     const data = JSON.parse(await readText(response, 16384, signal));
     answered = true;
-    const selected = choices.get(data.choices[0].message.content.trim());
+    // Checked against our own options even when the provider promises to follow the schema.
+    const choice = provider.read(data.choices[0].message.content);
+    const selected = typeof choice === "string" ? choices.get(choice) : undefined;
     if (!selected) throw Error();
     result.innocentExplanation = selected;
   } catch {
