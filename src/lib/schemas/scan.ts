@@ -52,6 +52,7 @@ export const Signal = z.strictObject({
 export type Signal = z.infer<typeof Signal>;
 export const RepoMetadata = z.strictObject({
   repoUrl: link.nullable(), lastReleaseDate: instant.nullable(), dormancyGapDays: z.number().nonnegative().nullable(),
+  distributions: z.enum(["wheel_only", "source_only", "mixed", "unknown"]).optional(),
   repositoryGap: text.optional(), latestAuthor: text.nullable(), isArchived: z.boolean().nullable(), maintainerCount: count.nullable(),
 });
 export type RepoMetadata = z.infer<typeof RepoMetadata>;
@@ -62,16 +63,29 @@ export const Remediation = z.strictObject({
 export type Remediation = z.infer<typeof Remediation>;
 
 const evidence = z.array(z.strictObject({ text, url: link }));
+export const WebReport = z.strictObject({
+  publisher: text, text: text.max(140), publishedDate: z.iso.date().nullable(),
+  url: link.refine(value => new URL(value).protocol === "https:" && !new URL(value).port),
+  verification: z.literal("unverified"), tone: z.enum(["reassuring", "unclear"]),
+  scope: z.enum(["version_mentioned", "other_version", "package"]),
+}).refine(r => {
+  const { hostname } = new URL(r.url);
+  return hostname === r.publisher || hostname.endsWith("." + r.publisher);
+}, "Publisher must match the source domain");
+export type WebReport = z.infer<typeof WebReport>;
 export const Investigation = z.strictObject({
+  webStatus: z.enum(["leads", "no_results", "unavailable", "skipped"]).optional(),
+  webReports: z.array(WebReport).max(3).optional(), issueLeads: evidence.optional(),
   nextStep: text.optional(), stopReason: text.optional(),
   repositoryContext: evidence.optional(), innocentExplanation: text.nullable(), evidenceFor: evidence, evidenceAgainst: evidence, notFound: strings,
-});
+}).refine(i => (i.webStatus === "leads") === !!i.webReports?.length, "Web leads require matching status");
 export type Investigation = z.infer<typeof Investigation>;
 export const Coverage = z.enum(["full", "limited", "failed"]);
 export type Coverage = z.infer<typeof Coverage>;
 
 export const PackageFinding = z.strictObject({
   name: text, ecosystem: Ecosystem, currentVersion: text.nullable(), declaration: text.max(512).optional(), declaredRange: text.nullable(),
+  sourceFiles: z.array(ManifestFilename).optional(), advisoryCoverage: Coverage.optional(), comparisonCoverage: Coverage.optional(),
   versionSource: VersionSource, verdict: Verdict, takeoverRiskScore: count.max(100),
   vulnerabilities: z.array(Advisory), behavioralSignals: z.array(Signal),
   repoMetadata: RepoMetadata, remediation: Remediation, checkCoverage: Coverage,
@@ -217,7 +231,7 @@ export const AboutRequest = z.strictObject({ githubUrl: github });
 export const AboutResponse = z.strictObject({
   summary: text.max(700).nullable(), writtenBy: z.enum(["model", "maintainers"]).nullable(), url: github,
   facts: z.strictObject({ language: text.nullable(), stars: count.nullable(), archived: z.boolean().nullable(), topics: strings }).nullable(),
-  links: evidence, notFound: strings, events: z.array(TraceEvent),
+  cached: z.literal(true).optional(), links: evidence, notFound: strings, events: z.array(TraceEvent),
 }).refine(a => (a.summary === null) === (a.writtenBy === null), "A summary needs an author");
 export type AboutResponse = z.infer<typeof AboutResponse>;
 export const InvestigationResponse = z.strictObject({ investigation: Investigation, events: z.array(TraceEvent) });

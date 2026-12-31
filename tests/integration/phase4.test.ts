@@ -185,7 +185,8 @@ test("investigations require a completed session, use only current GitHub URLs a
   // Two lists that each need a corrected retry, then the repository record. This is the full allowance.
   assert.equal(calls.length,8);
   assert.equal(result.events.filter(e=>e.type==="mcp_execute").length,5);
-  assert.deepEqual(result.investigation.evidenceFor.map(e=>e.url),["https://github.com/team/demo/issues/8"]);
+  assert.deepEqual(result.investigation.issueLeads?.map(e=>e.url),["https://github.com/team/demo/issues/8"]);
+  assert.deepEqual(result.investigation.evidenceFor, []);
   assert.equal(result.investigation.evidenceAgainst.length,1);
   assert.equal(result.investigation.repositoryContext?.length,1);
   for(let i=1;i<5;i++) assert.equal((await store.review(request(selection(i),cookie))).status,200);

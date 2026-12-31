@@ -27,7 +27,7 @@ export function createAboutHandler(settings: Dependencies = {}) {
       } catch { return reply({ message: "Invalid project request." }, 400); }
       const key = githubUrl.toLowerCase();
       const known = recent.get(key);
-      if (known && known.until > Date.now()) return reply(known.about);
+      if (known && known.until > Date.now()) return reply({ ...known.about, cached: true, events: [] });
       // Three README names, two calls for GitHub, two for the web, one for the model, and retries.
       const scope = createContext(AbortSignal.any([request.signal, AbortSignal.timeout(25000)]), () => {}, false,
         { softMs: 18000, budget: { remaining: 10 }, ...settings });

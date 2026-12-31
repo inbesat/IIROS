@@ -6,7 +6,7 @@ import { Plain, SourceLink } from "../findings/parts.tsx";
 import { CallList } from "./activity.tsx";
 
 const authors = {
-  model: "Written by AI from the README, GitHub details and web page titles. It can be wrong, and it does not affect any verdict.",
+  model: "Written by AI from available repository information. It can be wrong, and it does not affect any verdict.",
   maintainers: "The maintainers' own description from GitHub. It does not affect any verdict.",
 };
 
@@ -21,15 +21,15 @@ export function AboutDetails({ about: a }: { about: AboutResponse }) {
       {facts && <p className="mt-2"><Plain>{facts}</Plain></p>}
       {a.links.length > 0 && (
         <>
-          <h3 className="mt-3 font-semibold">Pages that mention it</h3>
+          <h3 className="mt-3 font-semibold">Unverified project links</h3>
           <ul>{a.links.map(l => <li key={l.url}><Plain>{l.text}</Plain> <SourceLink url={l.url} /></li>)}</ul>
         </>
       )}
       <details className="mt-3">
         <summary>How this was found</summary>
         {a.notFound.length > 0 && <ul className="list-disc pl-5">{a.notFound.map(n => <li key={n}><Plain>{n}</Plain></li>)}</ul>}
-        <CallList events={a.events} />
-        <p className="text-muted">These calls are not in the trace download.</p>
+        {a.cached ? <p>Cached project summary. No new calls were made.</p> :
+          <><CallList events={a.events} /><p className="text-muted">These calls are not in the trace download.</p></>}
       </details>
     </>
   );

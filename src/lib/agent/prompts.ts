@@ -101,14 +101,16 @@ function link(value: unknown, base: string, type: "issues" | "releases") {
 async function searchWeb(p: PackageFinding, result: Investigation, scope: ReturnType<typeof createContext>) {
   // A private name must not reach a search engine. A release record shows that the registry already publishes it.
   if (!p.checksRun.includes("Release comparison")) {
+    result.webStatus = "skipped";
     result.notFound.push("Web search skipped. No public release record confirms this package name.");
     return;
   }
   const { name, ecosystem, currentVersion: version, versionSource } = p;
   const response = await scope.ctx.callDiscovered({ goal: "web", dependency: { name, ecosystem, version, versionSource,
     declaredRange: null, sourceFile: "", isDirect: false } });
-  const reports = response.ok ? securityReports(response.data, name) : [];
-  result.evidenceFor.push(...reports);
+  const reports = response.ok ? securityReports(response.data, name, version) : [];
+  result.webStatus = !response.ok ? "unavailable" : reports.length ? "leads" : "no_results";
+  if (reports.length) result.webReports = reports;
   if (!response.ok) result.notFound.push("Web search unavailable" + (response.reason === "unavailable" ? "." : ` (${response.reason}).`));
   else if (!reports.length) result.notFound.push("No matching report from a known security publisher in the first web results.");
 }
@@ -116,7 +118,7 @@ async function searchWeb(p: PackageFinding, result: Investigation, scope: Return
 /** requested: a person asked for this review. A scan reads repository records itself, so its own reviews skip that step. */
 export async function investigate(p: PackageFinding, scope: ReturnType<typeof createContext>,
   allowance = { remaining: INVESTIGATION_CALLS }, requested = false): Promise<Investigation> {
-  const result: Investigation = { innocentExplanation: null, evidenceFor: [], evidenceAgainst: [], notFound: [] };
+  const result: Investigation = { webStatus: "skipped", innocentExplanation: null, evidenceFor: [], evidenceAgainst: [], notFound: [] };
   const base = p.repoMetadata.repoUrl;
   const match = base?.match(/^https:\/\/github\.com\/([\w.-]+)\/([\w.-]+)$/);
   if (!match || !base || !p.currentVersion) {
@@ -125,7 +127,7 @@ export async function investigate(p: PackageFinding, scope: ReturnType<typeof cr
     result.nextStep = "Confirm the project URL and installed version before checking releases and issues.";
     await scope.bounded(allowance, async () => {
       if (p.currentVersion) await searchWeb(p, result, scope);
-      if (result.evidenceFor.length) result.nextStep = "Read the linked reports and check whether they cover this version.";
+      if (result.webReports?.length) result.nextStep = "Read the linked reports and check whether they cover this version.";
       await explain(p, result, scope);
     });
     return result;
@@ -134,9 +136,8 @@ export async function investigate(p: PackageFinding, scope: ReturnType<typeof cr
   const version = p.currentVersion;
   return scope.bounded(allowance, async () => {
     const goals = ["releases", "issues"] as const;
-    const web: Investigation = { innocentExplanation: null, evidenceFor: [], evidenceAgainst: [], notFound: [] };
     const [answers] = await Promise.all([
-      Promise.all(goals.map(goal => scope.ctx.callDiscovered({ goal, owner, repo }))), searchWeb(p, web, scope)]);
+      Promise.all(goals.map(goal => scope.ctx.callDiscovered({ goal, owner, repo }))), searchWeb(p, result, scope)]);
     for (const [i, goal] of goals.entries()) {
       const response = answers[i];
       if (!response.ok || !Array.isArray(response.data)) {
@@ -155,18 +156,15 @@ export async function investigate(p: PackageFinding, scope: ReturnType<typeof cr
         if (goal === "issues" && typeof row.title === "string" && row.title.split(/[^\w.+-]+/).some(
           (word: string) => word === version || word === "v" + version) &&
           /malware|compromise|supply.chain|unauthori[sz]ed/i.test(row.title)) {
-          result.evidenceFor.push({ text: "A public issue raises a security concern about this version. It is unverified.", url });
+          (result.issueLeads ??= []).push({ text: "The issue title mentions this version. Check its context with the maintainers.", url });
           found = true;
         }
       }
       if (!found) result.notFound.push("No matching evidence in the returned " + goal + " page.");
     }
-    const issues = result.evidenceFor.length;
-    result.evidenceFor.push(...web.evidenceFor);
-    result.notFound.push(...web.notFound);
-    result.nextStep = result.evidenceFor.length > issues
+    result.nextStep = result.webReports?.length
       ? "Read the linked reports and check whether they cover this version."
-      : issues
+      : result.issueLeads?.length
       ? "Verify the issue with maintainers and compare the published version with its source."
       : result.evidenceAgainst.length
         ? "Compare the matching release with the registry provenance and install hooks."

@@ -4,7 +4,7 @@ import type { createContext } from "../mcp/context.ts";
 import { README, readText } from "../mcp/io.ts";
 import type { AboutResponse } from "../schemas/scan.ts";
 import { modelProvider } from "./prompts.ts";
-import { githubGap } from "./repository.ts";
+import { githubGap, repositoryIdentityGap } from "./repository.ts";
 import { oneLine, secureUrl } from "./web.ts";
 
 const DAILY = 100;
@@ -28,7 +28,7 @@ async function readReadme(owner: string, repo: string, scope: Scope) {
   return null;
 }
 
-/** The README, description and titles are outside text. The reply is only ever shown as text and cannot reach a finding. */
+/** The README and description are outside text. The reply is only ever shown as text and cannot reach a finding. */
 async function write(source: object, scope: Scope): Promise<string | null> {
   const provider = modelProvider("summary", { type: "string" }, { groq: 900, openai: 250 });
   if (!provider) return null;
@@ -51,7 +51,7 @@ async function write(source: object, scope: Scope): Promise<string | null> {
     const data = JSON.parse(await readText(response, 32768, signal));
     const reply = z.string().parse(provider.read(data.choices[0].message.content));
     const summary = oneLine(reply, 700);
-    if (summary.length < 20 || /https?:|www\./i.test(summary)) throw Error();
+    if (summary.length < 20 || summary.split(/\s+/).length > 80 || /https?:|www\./i.test(summary)) throw Error();
     answered = true;
     return summary;
   } catch {
@@ -67,34 +67,46 @@ export async function describe(githubUrl: string, scope: Scope): Promise<Draft> 
   const repo = name.replace(/\.git$/, "");
   const about: Draft = { summary: null, writtenBy: null, url: `https://github.com/${owner}/${repo}`, facts: null, links: [], notFound: [] };
   const [readme, record] = await Promise.all([readReadme(owner, repo, scope), scope.ctx.callDiscovered({ goal: "repository", owner, repo })]);
-  const found = record.ok ? repository.safeParse(record.data).data : undefined;
+  const gap = record.ok ? repositoryIdentityGap(record.data, owner + "/" + repo) : githubGap("repository details", record.reason);
+  const found = record.ok && !gap ? repository.safeParse(record.data).data : undefined;
   const line = (value: string | null | undefined, length: number) => oneLine(value ?? "", length) || null;
   if (found) about.facts = { language: line(found.language, 40), stars: found.stargazers_count ?? null, archived: found.archived ?? null,
     topics: found.topics.map(t => oneLine(t, 40)).filter(Boolean).slice(0, 8) };
-  else about.notFound.push(githubGap("repository details", record.ok ? undefined : record.reason));
+  else about.notFound.push(gap ?? githubGap("repository details"));
   if (!readme) about.notFound.push("No README could be read.");
   // Nothing public confirmed this repository, so its name goes no further.
   if (!found && !readme) return about;
 
   const web = await scope.ctx.callDiscovered({ goal: "project", owner, repo });
   const hits = web.ok ? results.safeParse(web.data).data?.results ?? [] : [];
-  const own = `/${owner}/${repo}`.toLowerCase();
+  const [account, project] = [owner.toLowerCase(), repo.toLowerCase()];
   const seen = new Set<string>();
   about.links = hits.flatMap(hit => {
     const url = hit && secureUrl(hit.url);
     const title = hit ? oneLine(hit.title, 140) : "";
-    if (!url || !title.toLowerCase().includes(repo.toLowerCase()) || seen.has(url.hostname) || seen.size >= 3 ||
-        (url.hostname === "github.com" && (url.pathname + "/").toLowerCase().startsWith(own + "/"))) return [];
+    if (!url || !title || seen.has(url.hostname) || seen.size >= 3 || url.hostname === "github.com") return [];
+    // Only keep pages whose address identifies this project, even when a title repeats the owner's name.
+    const path = url.pathname.toLowerCase().split("/").filter(Boolean);
+    const matches = url.hostname.endsWith(".github.io")
+      ? url.hostname === account + ".github.io" && path[0] === project
+      : path.some((part, i) => part === account && path[i + 1] === project);
+    if (!matches) return [];
     seen.add(url.hostname);
     return [{ text: title, url: url.href }];
   });
   if (!web.ok) about.notFound.push("Web search unavailable" + (web.reason === "unavailable" ? "." : ` (${web.reason}).`));
 
+  else if (!about.links.length) about.notFound.push("No web result linked to this exact project path.");
+
   const description = line(found?.description, 500);
-  const summary = await write({ name: `${owner}/${repo}`, description, topics: about.facts?.topics, readme,
-    pageTitles: about.links.map(l => l.text) }, scope);
+  // A name or search headline alone cannot establish what this repository does.
+  const summary = readme || description
+    ? await write({ name: owner + "/" + repo, description, topics: about.facts?.topics, readme }, scope) : null;
   if (summary) Object.assign(about, { summary, writtenBy: "model" });
-  else if (description) Object.assign(about, { summary: description, writtenBy: "maintainers" });
+  else if (description) {
+    about.notFound.push("AI summary unavailable. Showing the GitHub description.");
+    Object.assign(about, { summary: description, writtenBy: "maintainers" });
+  }
   else about.notFound.push("No summary could be written.");
   return about;
 }

@@ -123,7 +123,7 @@ export function executeTemplate(p: Plan, retry: boolean) {
   const input = JSON.stringify({ route_id: p.route, ...args });
   // Search results carry whole pages. Only what the report can show leaves the sandbox.
   const body = p.provider === "exa"
-    ? "{results:(x.body.results || []).slice(0, 10).map(r => ({title:r.title, url:r.url, publishedDate:r.publishedDate}))}" : "x.body";
+    ? "{results:Array.isArray(x.body?.results) ? x.body.results.slice(0, 10).map(r => ({title:r?.title, url:r?.url, publishedDate:r?.publishedDate})) : null}" : "x.body";
   return `async () => {
     const x = await produck.call(${input});
     return {status:x.status, truncated:!!x.body_truncated, body:x.status === 200 ? ${body} : null};
