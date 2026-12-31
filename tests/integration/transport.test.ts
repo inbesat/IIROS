@@ -280,3 +280,33 @@ test("only a successful retry after a transient error counts as recovery", async
     await scope.close();
   }
 });
+
+for (const [name, fail] of Object.entries({
+  "an HTTP error": () => ({ status: 500, truncated: false, body: null }),
+  "a rejected tool call": () => { throw Error(); },
+})) test(name + " leaves other lookups in the same session running", async () => {
+  let opened = 0;
+  let closed = 0;
+  const healthy = Promise.withResolvers<void>();
+  const scope = createContext(new AbortController().signal, () => {}, false, { open: () => {
+    opened++;
+    const ended = Promise.withResolvers<never>();
+    ended.promise.catch(() => {});
+    return { async call(tool, code) {
+      if (tool === "search") return route;
+      if (code.includes('"broken"')) return fail();
+      // Closing a real session rejects whatever is still waiting on it.
+      if (code.includes('"slow"')) await Promise.race([healthy.promise, ended.promise]);
+      return { status: 200, truncated: false, body: [] };
+    }, async close() { closed++; ended.reject(Error("closed")); } };
+  } });
+  assert.ok((await scope.ctx.callDiscovered(tags)).ok);
+  // This read is still open when its neighbour fails.
+  const slow = scope.ctx.callDiscovered({ ...tags, repo: "slow" });
+  const broken = await scope.ctx.callDiscovered({ ...tags, repo: "broken" });
+  assert.ok(!broken.ok && broken.reason === "unavailable");
+  healthy.resolve();
+  assert.equal((await slow).ok, true);
+  await scope.close();
+  assert.equal(closed, opened, "every session is closed once the scan ends");
+});

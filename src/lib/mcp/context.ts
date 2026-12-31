@@ -31,6 +31,8 @@ export function createContext(signal: AbortSignal, send: (event: SSEStreamEvent)
   const stop = new AbortController();
   const lifetime = AbortSignal.any([signal, stop.signal]);
   let session: Session | undefined;
+  // Sessions with a rejected call. New calls avoid them, but reads already waiting on one may still finish.
+  const retired = new Set<Session>();
   const budget = deps.budget ?? { remaining: 80 };
   let allowance = { remaining: Infinity };
   const outOfTime = () => performance.now() - start >= (deps.softMs ?? Infinity);
@@ -60,12 +62,13 @@ export function createContext(signal: AbortSignal, send: (event: SSEStreamEvent)
     note("Tool budget exhausted");
     return false;
   }
-  const closeSession = async () => {
-    const active = session;
+  const closeSessions = async () => {
+    const open = session ? [...retired, session] : [...retired];
     session = undefined;
-    await active?.close().catch(() => {});
+    retired.clear();
+    await Promise.all(open.map(s => s.close().catch(() => {})));
   };
-  lifetime.addEventListener("abort", () => { void closeSession(); }, { once: true });
+  lifetime.addEventListener("abort", () => { void closeSessions(); }, { once: true });
 
   function record(event: TraceEvent) {
     lifetime.throwIfAborted();
@@ -83,11 +86,14 @@ export function createContext(signal: AbortSignal, send: (event: SSEStreamEvent)
 
   async function call(name: "search" | "execute", code: string) {
     const deadline = AbortSignal.any([lifetime, AbortSignal.timeout(10000), ...(cutoff ? [cutoff] : [])]);
-    session ??= (deps.open ?? createSession)();
+    const active = session ??= (deps.open ?? createSession)();
     try {
-      return await session.call(name, code, deadline);
+      return await active.call(name, code, deadline);
     } catch {
-      await closeSession();
+      if (session === active) {
+        session = undefined;
+        retired.add(active);
+      }
       throw Error();
     }
   }
@@ -201,11 +207,8 @@ export function createContext(signal: AbortSignal, send: (event: SSEStreamEvent)
           } });
         }
         if (result.status === 401 || result.status === 403) return failure("denied");
-        if (result.ok) return { ok: true, data: result.data };
-        await closeSession();
-        return failure("unavailable");
+        return result.ok ? { ok: true, data: result.data } : failure("unavailable");
       } catch {
-        await closeSession();
         lifetime.throwIfAborted();
         return failure("unavailable");
       }
@@ -260,7 +263,7 @@ export function createContext(signal: AbortSignal, send: (event: SSEStreamEvent)
       }
     },
     async close() {
-    const closing = closeSession();
+    const closing = closeSessions();
     stop.abort();
     await closing;
   } };
