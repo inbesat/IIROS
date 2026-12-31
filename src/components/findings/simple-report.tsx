@@ -6,6 +6,7 @@ import type { Reviews } from "../scan/review-store.ts";
 import { type OpenEvidence, useEvidenceDrawer } from "./evidence-drawer.tsx";
 import { PackageBlocks } from "./package-blocks.tsx";
 import { Plain } from "./parts.tsx";
+import { Receipt } from "./receipt.tsx";
 import { simpleCard, simpleGap, simpleGroups, simpleHeadline, simpleLabel } from "./simple.ts";
 import { groups, modeLabel, plural, reasonText, utc, visibleText } from "./view.ts";
 
@@ -74,7 +75,10 @@ export function SimpleReport({ report: r, sample, reviews = "Off for sample repo
             {skipped && "This replay did not look up known security problems."}
           </p>
         </header>
-        <PackageBlocks verdicts={groups(r.packages).flatMap(g => g.packages).map(p => p.verdict)} />
+        <div className="hero-side">
+          <Receipt report={r} simple />
+          <PackageBlocks verdicts={groups(r.packages).flatMap(g => g.packages).map(p => p.verdict)} />
+        </div>
       </div>
       <section id="findings" tabIndex={-1} aria-label="Findings" className="mt-8 max-w-6xl">
         {cards.length > 0 && (
