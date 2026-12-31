@@ -14,7 +14,7 @@ import { createRecorder } from "./recorder.ts";
 import { maskEmails, outcomeOf, rescore, summarize, type CaseResult, type Review } from "./summary.ts";
 import type { FrozenCase } from "./versions.ts";
 
-const TIMEOUT = 45000; // Same deadline and soft stop as the scan API.
+const TIMEOUT = 45000; // Keep the original comparison deadline. Interactive scans now allow 60 seconds.
 type Transport = { get: typeof fetch; open?: () => Session };
 type Evidence = { name: string; evidence: ReleaseEvidence; check: AdvisoryCheck };
 type SavedCase = CaseResult & Pick<PackageFinding, "verdict" | "behavioralSignals" | "couldNotCheck"> & { version: string };

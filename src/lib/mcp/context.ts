@@ -70,6 +70,12 @@ export function createContext(signal: AbortSignal, send: (event: SSEStreamEvent)
     note("Tool budget exhausted");
     return false;
   }
+  function permitExecution(p: Plan) {
+    if (!permitTool()) return false;
+    if (p.provider !== "exa" || ++searches <= WEB_SEARCHES) return true;
+    note("Daily web search budget exhausted");
+    return false;
+  }
   const closeSessions = async () => {
     const open = session ? [...retired, session] : [...retired];
     session = undefined;
@@ -252,13 +258,13 @@ export function createContext(signal: AbortSignal, send: (event: SSEStreamEvent)
         if (!found(p) && !permitTool()) return failure("budget");
         if (!await discover(p)) return failure("denied");
         lifetime.throwIfAborted();
-        if (!permitTool() || (p.provider === "exa" && ++searches > WEB_SEARCHES)) return failure("budget");
+        if (!permitExecution(p)) return failure("budget");
         let result = await execute(p, false);
         const reducePage = result.status === 422 && p.args.query?.per_page === 10;
         const transient = [502, 503, 504].includes(result.status);
         if (reducePage || transient) {
           const httpStatus = result.status;
-          if (!permitTool()) return failure("budget");
+          if (!permitExecution(p)) return failure("budget");
           result = await execute(p, true, reducePage);
           if (result.ok) record({ type: "quirk_healed", payload: {
             id: crypto.randomUUID(), provider: p.provider, httpStatus,
