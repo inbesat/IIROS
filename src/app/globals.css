@@ -118,6 +118,9 @@
   .header-link:only-of-type:last-child { margin-right: 0; }
   .header-link:hover { background: rgb(255 228 232 / 0.09); }
 
+  .header-link:has(+ .header-link) { margin-right: 0; }
+  @media (width < 30rem) { .glass-header { column-gap: 0.25rem; } .header-link { padding-inline: 0.5rem; } }
+
   .landing { padding-top: 0.5rem; }
   .landing[hidden] { display: none; }
   .scan-form { max-width: 40rem; }
@@ -189,6 +192,22 @@
   .ch-brand { margin-bottom: 1rem; }
   .ch-samples { display: inline-flex; align-items: center; min-height: 2.75rem; padding-inline: 0.5rem; text-decoration: underline; text-decoration-color: var(--color-control); text-underline-offset: 0.3em; }
   .ch-samples:hover { text-decoration-color: var(--color-ink); }
+  .ch-links { display: flex; flex-wrap: wrap; justify-content: center; column-gap: 1rem; }
+  /* Coding agent section under the hero. The landing page has no fixed header to scroll clear of. */
+  .agents { display: grid; gap: 2rem 4rem; margin-top: clamp(3rem, 8vw, 6rem); scroll-margin-top: -8rem; }
+  .agents h2 { font-size: clamp(1.875rem, 1.4rem + 2vw, 3rem); line-height: 1.08; letter-spacing: -0.025em; font-weight: 600; text-wrap: balance; }
+  .copy { margin-top: 1.25rem; }
+  .copy-box { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; margin-top: 0.375rem; padding: 0.5rem 0.5rem 0.5rem 0.875rem; border: 1px solid var(--color-line); border-radius: 0.625rem; background: var(--color-panel); }
+  .copy-box code { flex: 1 1 14rem; min-width: 0; font-size: 0.875rem; }
+  .copy-status { min-height: 1.5rem; color: var(--color-muted); font-size: 0.875rem; }
+  .agent-tools > div { padding-block: 0.75rem; border-top: 1px solid var(--color-line); }
+  .agent-tools dt, .agent-call { font-family: var(--font-mono); font-weight: 600; }
+  .agent-reply { min-width: 0; align-self: start; padding: clamp(1rem, 3vw, 1.75rem); border: 1px solid var(--color-line); border-radius: 0.875rem; background: var(--color-panel); }
+  .agent-call { margin-top: 1.25rem; }
+  .agent-decision { color: var(--color-advisory); font-size: 1.75rem; font-weight: 600; line-height: 1.3; }
+  .agent-reply dl > div { margin-top: 0.75rem; padding-top: 0.75rem; border-top: 1px solid var(--color-line); }
+  .agent-reply dt { color: var(--color-muted); font-size: 0.875rem; }
+  .agent-note { color: var(--color-muted); }
   .ch-composer {
     position: relative; z-index: 6; width: min(100% - 2rem, 42rem); margin: 1.25rem auto 0; padding: 0.875rem 1rem 1.375rem; text-align: left;
     border-radius: 1.25rem; background: color-mix(in srgb, var(--color-panel) 82%, transparent); backdrop-filter: blur(18px) saturate(1.4);
@@ -417,6 +436,8 @@
   }
 
   @media (width >= 56rem) {
+    .agents { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); }
+    .agent-note { grid-column: 1 / -1; }
     .simple-parts { grid-template-columns: repeat(3, minmax(0, 1fr)); }
     .hero { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 2rem; padding-top: 1rem; }
     /* The receipt fills the right column and the blocks sit under the headline, so no column is left empty. */

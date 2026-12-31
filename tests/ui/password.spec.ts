@@ -17,6 +17,11 @@ test("nothing is served without the password", async ({ request }) => {
 
 test.describe("with the password", () => {
   test.use({ httpCredentials: login });
+  test("the coding agent section mentions the login but never the password", async ({ page }) => {
+    await page.goto("/");
+    await expect(page.getByRole("region", { name: "Use it from your coding agent" })).toContainText("This site asks for a login.");
+    expect(await page.content()).not.toContain(locked.password);
+  });
   test("the page loads and a replay streams to the end", async ({ page }) => {
     const refused: string[] = [];
     page.on("requestfailed", r => refused.push(r.url()));

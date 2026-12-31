@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { CSSProperties } from "react";
 import { loadSample } from "../../samples/index.ts";
+import { AgentSection } from "../components/agents/agent-section.tsx";
 import { Brand } from "../components/brand/logo.tsx";
 import { GlassHeader } from "../components/findings/glass-header.tsx";
 import { ModeBanner } from "../components/findings/mode-banner.tsx";
@@ -20,13 +21,16 @@ const samples = [
 export default async function Home({ searchParams }: { searchParams: Promise<{ sample?: string | string[] }> }) {
   const requested = (await searchParams).sample;
   if (requested === undefined) return (
-    <Scanner>
+    <Scanner below={<AgentSection locked={!!process.env.DEMO_PASSWORD} />}>
       <Brand className="ch-brand" />
       <HeroHeading>See what ACTUALLY changed!</HeroHeading>
       <p className="ch-lead">
         Paste a GitHub repo. IISOR checks its packages for known security problems, compares releases with earlier ones and shows the evidence.
       </p>
-      <Link href="/?sample=mixed" className="ch-samples">Sample reports</Link>
+      <p className="ch-links">
+        <Link href="/?sample=mixed" className="ch-samples">Sample reports</Link>
+        <a href="#agents" className="ch-samples">Use it from your coding agent</a>
+      </p>
     </Scanner>
   );
   const index = Math.max(0, samples.findIndex(s => s.id === requested));
@@ -39,6 +43,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ s
       <GlassHeader>
         <Brand />
         <Link href="/" className="header-link">New scan</Link>
+        <Link href="/#agents" className="header-link">For agents</Link>
         <nav aria-label="Sample reports" className="switcher"
           style={{ "--index": index, "--column": index % 3, "--row": Math.floor(index / 3) } as CSSProperties}>
           {samples.map(s => (

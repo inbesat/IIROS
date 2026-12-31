@@ -117,7 +117,7 @@ The team has deployed the app on Render. It redeploys when `main` changes, and i
 
 ## Use it from a coding agent
 
-The app is also an MCP server, at `/api/mcp`. For Claude Code, against a local server:
+The app is also an MCP server, at `/api/mcp`. The homepage has a section with the right command for the address you opened, and a Copy button. For Claude Code, against a local server:
 
 ```sh
 claude mcp add --transport http iisor http://localhost:3000/api/mcp
