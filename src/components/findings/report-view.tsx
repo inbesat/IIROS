@@ -45,8 +45,8 @@ export function ReportView({ report: r, sample, events, reviews = "Off for sampl
           </section>
           {r.combinedPatchDiff && (
             <section className="mt-8">
-              <h2 className="mb-3 text-xl font-semibold">Combined diff for review</h2>
-              <Diff label="Combined diff, not applied">{r.combinedPatchDiff}</Diff>
+              <h2 className="mb-3 text-xl font-semibold">Illustrative changes for review</h2>
+              <Diff label="Illustrative changes · review before editing">{r.combinedPatchDiff}</Diff>
             </section>
           )}
         </div>
@@ -55,6 +55,13 @@ export function ReportView({ report: r, sample, events, reviews = "Off for sampl
           <h2 id="coverage-title" className="text-xl font-semibold">What was covered</h2>
           <dl className="context-list mt-3">
             <div><dt>Dependencies scanned</dt><dd>{total}</dd></div>
+            {r.target.coverage && Object.entries({
+              Discovered: r.target.coverage.discovered, Parsed: r.target.coverage.parsed,
+              "Exact versions": r.target.coverage.exact, "Advisories completed": r.target.coverage.advisoryCompleted,
+              "Partial checks": r.target.coverage.partial, "Checks unavailable": r.target.coverage.failed,
+              Unsupported: r.target.coverage.unsupported, Invalid: r.target.coverage.invalid,
+              "Over entry limit": r.target.coverage.truncated,
+            }).map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
             <div><dt>Deep-checked</dt><dd>{r.target.deepInspectedCount}</dd></div>
             <div><dt>Not deep-checked</dt><dd>{r.target.notChecked}</dd></div>
           </dl>

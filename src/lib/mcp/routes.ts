@@ -6,7 +6,7 @@ import { packageName, segment, version } from "./io.ts";
 
 const dependency = z.strictObject({
   ecosystem: Ecosystem, name: packageName, version: version.nullable(),
-  declaredRange: z.string().max(512).nullable(), sourceFile: z.string().max(512),
+  declaration: z.string().max(512).optional(), declaredRange: z.string().max(512).nullable(), sourceFile: z.string().max(512),
   isDirect: z.boolean(), versionSource: VersionSource,
 });
 const request = z.discriminatedUnion("goal", [
@@ -114,7 +114,7 @@ export function approved(p: Plan, d: z.infer<typeof discovery>) {
 
 export function executeTemplate(p: Plan, retry: boolean) {
   const args = { ...p.args };
-  if (retry) args.query = { ...args.query, per_page: 1 };
+  if (retry && args.query?.per_page === 10) args.query = { ...args.query, per_page: 1 };
   // The ID comes from the local allowlist, never from a tool response.
   const input = JSON.stringify({ route_id: p.route, ...args });
   return `async () => {

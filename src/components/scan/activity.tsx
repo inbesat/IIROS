@@ -44,7 +44,7 @@ function Item({ event }: { event: SSEStreamEvent }) {
     case "mcp_execute": {
       const e = event.payload;
       return (
-        <Entry via="Produck call" title={<Plain>{e.purpose}</Plain>} outcome={`${executeOutcome[e.status]}, ${ms(e.durationMs)}`}>
+        <Entry via="Produck call" title={<Plain>{e.purpose}</Plain>} outcome={`${executeOutcome[e.status]}${e.statusCode ? " HTTP " + e.statusCode : ""}, ${ms(e.durationMs)}`}>
           <p className="text-sm text-muted">Service: {list(e.servicesCalled, "None recorded")}</p>
           <Code code={e.code} />
         </Entry>
@@ -125,6 +125,15 @@ export function ServicesUsed({ telemetry: t }: { telemetry: DependencyRiskReport
     <section className="mt-8" aria-labelledby="services-title">
       <h2 id="services-title" className="text-xl font-semibold">What the agent used</h2>
       <dl className="context-list mt-3">
+        {t.activity && <>
+          <div><dt>Discovered</dt><dd>{list(t.discovered ?? [], "None")}</dd></div>
+          <div><dt>Selected</dt><dd>{list(t.activity.selected, "None")}</dd></div>
+          <div><dt>Attempted</dt><dd>{list(t.activity.attempted, "None")}</dd></div>
+          <div><dt>Successful services via Produck</dt><dd>{t.activity.successful.length}</dd></div>
+          <div><dt>Failed calls</dt><dd>{t.activity.failed}</dd></div>
+          <div><dt>Direct calls</dt><dd>{t.activity.direct}</dd></div>
+          <div><dt>Produck calls including discovery</dt><dd>{t.activity.mediated}</dd></div>
+        </>}
         <div><dt>Produck searches</dt><dd>{t.totalSearchCalls}</dd></div>
         <div><dt>Produck calls</dt><dd>{t.totalExecuteCalls}</dd></div>
         <div><dt>Services through Produck</dt><dd>{list(t.servicesDynamicallyUsed, "None")}</dd></div>

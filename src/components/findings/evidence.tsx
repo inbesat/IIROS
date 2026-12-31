@@ -31,9 +31,12 @@ export function InvestigationDetails({ investigation: i }: { investigation: Inve
       <p>This does not change the verdict or score.</p>
       <EvidenceList title="Supports the concern" items={i.evidenceFor} />
       <EvidenceList title="Against the concern" items={i.evidenceAgainst} />
+      {i.repositoryContext && <EvidenceList title="Repository context" items={i.repositoryContext} />}
       <h4 className="mt-4 font-semibold">Alternative explanation</h4>
       <p>{i.innocentExplanation ? <Plain>{i.innocentExplanation}</Plain> : "None recorded"}</p>
       <h4 className="mt-4 font-semibold">Not found</h4>
+      {i.stopReason && <p><Plain>{i.stopReason}</Plain></p>}
+      {i.nextStep && <p className="mt-2"><strong>Verify next</strong> <Plain>{i.nextStep}</Plain></p>}
       <TextList items={i.notFound} empty="None recorded" />
     </>
   );
@@ -117,7 +120,7 @@ export function Evidence({ finding: p, titleId, investigation, alert }: {
           <p>Version <span className="font-mono"><Plain>{p.remediation.recommendedVersion}</Plain></span></p>
         )}
         <p><Plain>{p.remediation.rationale}</Plain></p>
-        {p.remediation.patchDiff && <div className="mt-3"><Diff label="Suggested diff, not applied">{p.remediation.patchDiff}</Diff></div>}
+        {p.remediation.patchDiff && <div className="mt-3"><Diff label="Illustrative change · review constraints and regenerate hashes">{p.remediation.patchDiff}</Diff></div>}
       </Section>
 
       {alert}
@@ -126,6 +129,7 @@ export function Evidence({ finding: p, titleId, investigation, alert }: {
         <dl className="context-list">
           {context.map(([label, value]) => <div key={label}><dt className="text-muted">{label}</dt><dd><Plain>{value}</Plain></dd></div>)}
         </dl>
+        {repo.repositoryGap && <p><Plain>{repo.repositoryGap}</Plain></p>}
         <SourceLink url={repo.repoUrl} />
       </Section>
     </div>

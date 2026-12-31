@@ -166,7 +166,10 @@ test("the server with no sender reports that nothing was sent", async () => {
     new Request("http://localhost" + path, { ...init, headers: { "Content-Type": "application/json", cookie: "phantomsbom_session=s" } }))) as typeof fetch);
   await reviews.preview(key);
   await reviews.approve(key);
-  assert.equal(reviews.getState().get(key).alert.status, "disabled");
+  const alert = reviews.getState().get(key).alert;
+  assert.equal(alert.preview?.previewOnly, true);
+  assert.equal(alert.status, "ready", "approval is blocked locally");
+  reviews.dispose();
 });
 
 test("follow-up needs a finished live scan and the server's permission", async () => {

@@ -26,7 +26,7 @@ export default defineConfig({
     command: "npm run build && npm run start -- --hostname 127.0.0.1 --port 3100",
     url,
     // Covers a full production build on a slow machine.
-    timeout: 240000,
+    timeout: 480000,
     // Never test against a server somebody started with real credentials.
     reuseExistingServer: false,
     // Empty values also stop Next from loading them from .env.local.

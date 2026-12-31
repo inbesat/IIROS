@@ -224,9 +224,10 @@ test("every signal matches the shared schema and explains itself", () => {
     assert.equal(signal.sourceUrl, null);
   }
 });
-test("evidence names the new email and the new dependency", () => {
+test("evidence reports the email change privately and names the new dependency", () => {
   const { signals } = scoreRelease(evidence({ ...added(before(DAY)), publisher: "ana <ana@evil.example>" }));
-  assert.match(signals.find(s => s.signalId === "PUBLISHER_CHANGED")!.after, /ana@evil\.example/);
+  assert.doesNotMatch(JSON.stringify(signals), /@/);
+  assert.match(signals.find(s => s.signalId === "PUBLISHER_CHANGED")!.evidence, /email changed/);
   assert.match(signals.find(s => s.signalId === "NEW_YOUNG_DEPENDENCY")!.evidence, /fresh/);
 });
 

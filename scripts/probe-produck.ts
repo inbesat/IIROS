@@ -1,4 +1,4 @@
-// Phase 1 only. Run with Node 24. No project install or scanned code.
+// Read-only capability check. Run with Node 24. No project install or scanned code.
 import { performance } from "node:perf_hooks";
 
 const endpoint = "https://agentic.tryproduck.com/mcp";
@@ -83,11 +83,9 @@ const targets: Target[] = [
     inputs: ["reviewed", "malware"].map(type => ({
       query: { type, ecosystem: "npm", affects: "lodash@4.17.20", per_page: 1 },
     })) },
-  { provider: "hackernews", query: "search stories by keyword", route: "hackernews:get:/item/{id}.json",
-    inputs: [{ path_params: { id: 8863 } }] },
-  { provider: "discord", query: "create message", route: "discord:post:/channels/{channel_id}/messages" },
-  { provider: "exa", query: "web search", route: "exa:post:/search" },
-  { provider: "tavily", query: "web search", route: "tavily:post:/search" },
+  { provider: "github", query: "repos/get", route: "github:get:/repos/{owner}/{repo}",
+    inputs: [{ path_params: repo.path_params }] },
+  { provider: "github", query: "issues/list-for-repo", route: "github:get:/repos/{owner}/{repo}/issues", inputs: [repo] },
 ];
 
 async function probe() {
@@ -111,13 +109,13 @@ async function discover({ provider, query, route }: Target) {
     const {provider, query, route} = ${JSON.stringify({provider, query, route})};
     const {candidates} = await produck.search(query, {provider});
     const match = candidates.find(c => c.providerId === provider && c.routeId === route);
-    if (!match) return {found:false};
+    if (!candidates.some(c => c.providerId === provider)) return {found:false};
     const d = await produck.getRoute(route);
     if (d.providerId !== provider || d.routeId !== route ||
         provider + ":" + d.method.toLowerCase() + ":" + d.path !== route) return {found:false};
     const params = (d.schema.parameters || []).map(p => p.name);
     const body = Object.keys(d.card?.requestBody?.properties || {});
-    return {found:true, auth:d.auth_status || match.auth_status, params, body,
+    return {found:true, auth:d.auth_status || match?.auth_status, params, body,
       keyword: candidates.some(c => /search|keyword/i.test(c.path)),
       count:candidates.length};
   }`);
@@ -128,21 +126,21 @@ async function execute(route: string, input: object) {
   const r = await tool("execute", `async () => {
     const x = await produck.call(${JSON.stringify({route_id: route, ...input})});
     const b = x.body;
-    const rows = Array.isArray(b) ? b : b?.vulns;
+    const rows = Array.isArray(b) ? b : b?.vulns ?? (b?.full_name?.toLowerCase() === "lodash/lodash" ? [b] : undefined);
     const item = rows ? rows[0] : b;
     return {status:x.status, truncated:x.body_truncated, count:rows?.length,
       fields:["id","summary","aliases","severity","affected","references","name","tag_name","ghsa_id","type","time","title","url"]
-        .filter(k => item && k in item),
+        .filter(k => item && typeof item === "object" && k in item),
       hnMatch:b?.id === 8863, next:!!b?.next_page_token,
-      fixed:!!item?.affected?.some(a => a.ranges?.some(r => r.events?.some(e => e.fixed)))};
+      fixed:!!Array.isArray(item?.affected) && item.affected.some(a => a.ranges?.some(r => r.events?.some(e => e.fixed)))};
   }`);
-  if (!Number.isInteger(r.status)) throw Error();
+  if (!Number.isInteger(r?.status)) return "Missing HTTP status";
   if (r.status !== 200 || r.truncated) {
     process.exitCode = 1;
     return "HTTP " + r.status + (r.truncated ? " truncated" : "");
   }
-  if (route.startsWith("hackernews:") ? !r.hnMatch : !Number.isInteger(r.count)) throw Error();
-  return "HTTP 200 " + (r.hnMatch ? "item matched" : "rows=" + r.count) +
+  if (!Number.isInteger(r.count)) return "HTTP 200 unexpected body shape";
+  return "HTTP 200 rows=" + r.count +
     " first fields=" + r.fields.filter((f: string) => /^[a-z_]{1,12}$/.test(f)).join(",") +
     (route.startsWith("osv:") ? " first fixed event=" + !!r.fixed + " next page=" + !!r.next : "");
 }

@@ -3,13 +3,12 @@ import { NOT_FOUND, packageName, version as versionText } from "../mcp/io.ts";
 import { packageKey } from "../schemas/ports.ts";
 import type { Dependency, MetadataRequest, ParsedInput, ScanContext } from "../schemas/ports.ts";
 import type { ScanRequest } from "../schemas/scan.ts";
-import { markerOf } from "./marker.ts";
 
 type Filename = Extract<MetadataRequest, { source: "raw.githubusercontent.com" }>["filename"];
 type Collected = { dependencies: Dependency[]; unsupported: number; invalid: number };
 /** unreadable names repository files that exist or may exist but could not be used. */
 export type ParsedRepository = ParsedInput & { unreadable?: string[] };
-type Entry = Pick<Dependency, "ecosystem" | "name" | "version" | "declaredRange" | "isDirect" | "versionSource">;
+type Entry = Pick<Dependency, "ecosystem" | "name" | "version" | "declaredRange" | "isDirect" | "versionSource" | "declaration">;
 type Json = Record<string, unknown>;
 
 const ENTRY_LIMIT = 500;
@@ -34,7 +33,7 @@ class Collector {
   constructor(sourceFile: Filename) { this.sourceFile = sourceFile; }
 
   add(entry: Entry) {
-    if (!packageName.safeParse(entry.name).success || entry.name.startsWith("_") ||
+    if ((entry.declaration?.length ?? 0) > 512 || !packageName.safeParse(entry.name).success || entry.name.startsWith("_") ||
         (entry.version !== null && !versionText.safeParse(entry.version).success) ||
         (entry.declaredRange?.length ?? 0) > 512) this.result.invalid++;
     else this.result.dependencies.push({ ...entry, sourceFile: this.sourceFile });
@@ -64,7 +63,8 @@ function parsePackageJson(content: string): Collected {
       // Files, git, URLs, workspaces and GitHub shorthand do not come from the registry.
       if (/[:/]/.test(range)) { collector.result.unsupported++; continue; }
       const exact = NPM_EXACT.exec(range)?.[1] ?? null;
-      collector.add({ ecosystem: "npm", name, version: exact, declaredRange: range || "*", isDirect: true,
+      const declaration = key === name ? undefined : JSON.stringify(key) + ": " + JSON.stringify(raw);
+      collector.add({ ecosystem: "npm", ...(declaration && { declaration }), name, version: exact, declaredRange: range || "*", isDirect: true,
         versionSource: exact ? "exact" : "range" });
     }
   }
@@ -147,13 +147,25 @@ function parseRequirements(content: string): Collected {
       if (index || /^(?:-r|-c|-e|--requirement|--constraint|--editable)/.test(entry)) collector.result.unsupported++;
       continue;
     }
+    if (/\s(?:--(?:no-index|index-url|extra-index-url|find-links)|-[if])(?:[\s=]|$)/.test(entry)) {
+      foreignIndex = true;
+      collector.result.unsupported++;
+      continue;
+    }
     const [requirement, ...rest] = entry.replace(/\s--hash[=\s].*$/, "").split(";").map(part => part.trim());
     const marker = rest.join(";");
+    if (/[@\p{Cc}]/u.test(marker) || /\s--(?!hash[=\s])/.test(requirement)) {
+      collector.result.unsupported++;
+      continue;
+    }
+    // Markers are opaque. Never turn an empty condition into an unconditional pin.
+    if (rest.length && !marker) { collector.result.invalid++; continue; }
     if (/[@/]|:/.test(requirement)) { collector.result.unsupported++; continue; }
     const match = /^([A-Za-z0-9](?:[\w.-]*[A-Za-z0-9])?)\s*(?:\[[^\]]*\])?\s*((?:[=<>!~]=?=?[^=<>!~].*)?)$/.exec(requirement);
     if (!match) { collector.result.invalid++; continue; }
-    const pin = match[2].split(",").map(s => /^={2,3}\s*([^*\s]+)$/.exec(s.trim())?.[1]).find(Boolean) ?? null;
-    collector.add({ ecosystem: "PyPI", name: match[1].toLowerCase().replace(/[-_.]+/g, "-"), version: pin,
+    const pin = /^={2,3}\s*([0-9][\w.+!-]*)$/.exec(match[2].trim())?.[1] ?? null;
+    collector.add({ ecosystem: "PyPI", declaration: requirement + (marker ? " ; " + marker : ""),
+      name: match[1].toLowerCase().replace(/[-_.]+/g, "-"), version: pin,
       declaredRange: [match[2].trim(), marker && "; " + marker].filter(Boolean).join(" ") || null, isDirect: true, versionSource: pin ? "exact" : "range" });
   }
   // Names on a private index may be confidential, and PyPI may hold unrelated packages with the same names.
@@ -173,8 +185,7 @@ function finish(...parts: Collected[]): ParsedInput {
   for (const dependency of parts.flatMap(p => p.dependencies)) {
     const key = packageKey(dependency);
     const known = unique.get(key);
-    // An entry that always applies says more than a conditional one for the same version.
-    if (!known || (dependency.isDirect && !known.isDirect) || (markerOf(known) && !markerOf(dependency))) unique.set(key, dependency);
+    if (!known || (dependency.isDirect && !known.isDirect)) unique.set(key, dependency);
   }
   const all = [...unique.values()].sort((a, b) => Number(b.isDirect) - Number(a.isDirect));
   const total = (field: "unsupported" | "invalid") => parts.reduce((sum, p) => sum + p[field], 0);

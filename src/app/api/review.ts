@@ -148,7 +148,7 @@ export function createReviewStore(settings: Settings) {
       const message = "PhantomSBOM review · " + p.ecosystem + " " + name + " · " + verdictLabel(p);
       previews.set(previewId, Object.freeze({ session, scanId: action.scanId, key: action.packageKey,
         destination, message, expires }));
-      return json({ previewId, message, expiresAt: new Date(expires).toISOString() });
+      return json({ previewOnly: !settings.fakeSender, previewId, message, expiresAt: new Date(expires).toISOString() });
     }
     const preview = previews.get(action.previewId);
     if (!preview || preview.session !== session || !scans.get(preview.scanId)?.packages.has(preview.key))
@@ -180,5 +180,5 @@ export function alertDestination(env: Record<string, string | undefined>) {
 const host = globalThis as typeof globalThis & { phantomReviews?: ReturnType<typeof createReviewStore> };
 export const reviews = host.phantomReviews ??= createReviewStore({
   enabled: process.env.NODE_ENV !== "production" || process.env.PHANTOM_SINGLE_PROCESS === "1",
-  destination: () => alertDestination(process.env),
+  destination: () => process.env.ALERTS_ENABLED === "true" ? "preview-only" : undefined,
 });

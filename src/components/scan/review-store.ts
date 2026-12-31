@@ -97,7 +97,7 @@ export function createReviews(scanId: string, fetcher: typeof fetch, now: () => 
 
   async function approve(packageKey: string) {
     const { status, preview } = get(packageKey).alert;
-    if (status !== "ready" || !preview) return;
+    if (status !== "ready" || !preview || preview.previewOnly) return;
     if (now() >= deadlines.get(packageKey)!.at) return expire(packageKey);
     clearDeadline(packageKey);
     // Locks before the request leaves, so repeated clicks cannot send twice.

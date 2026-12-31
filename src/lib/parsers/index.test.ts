@@ -93,7 +93,7 @@ test("requirements.txt reads pins, extras, markers, comments and hashes", async 
     "jinja2>=3,<4", "django==4.2.*", "click", "multi==1.0,!=1.1"].join("\r\n"));
   assert.deepEqual(brief(result), ["flask@3.0.0 exact direct", "requests@2.32.3 exact direct",
     "ruamel-yaml@0.18.6 exact direct", "numpy@1.26.4 exact direct", "jinja2@>=3,<4 range direct",
-    "django@==4.2.* range direct", "click@null range direct", "multi@1.0 exact direct"]);
+    "django@==4.2.* range direct", "click@null range direct", "multi@==1.0,!=1.1 range direct"]);
   assert.ok(result.dependencies.every(d => d.ecosystem === "PyPI"));
   assert.deepEqual(result.skipped, none);
 });
@@ -115,14 +115,15 @@ test("a private package index makes every requirement unsupported", async () => 
   const official = await parse("requirements.txt", "--index-url https://pypi.org/simple\na==1.0");
   assert.deepEqual(brief(official), ["a@1.0 exact direct"]);
 });
-test("a requirement keeps its environment marker, and a certain entry replaces a conditional one", async () => {
+test("a requirement keeps its environment marker, and unconditional entries retain their own rows", async () => {
   const marker = "python_version < '3.8'";
   const result = await parse("requirements.txt", [`a==1.0 ; ${marker} --hash=sha256:aa`, `b>=1;${marker}`, `c ; ${marker}`,
     "d==1.0;", `e==1.0 ; ${marker}`, "e==1.0", "f==1.0", `f==1.0 ; ${marker}`,
     "g==1.0 ; python_version < '3'", "g==2.0 ; python_version >= '3'"].join("\n"));
   assert.deepEqual(result.dependencies.map(d => [d.name, d.version, d.declaredRange]), [
-    ["a", "1.0", "==1.0 ; " + marker], ["b", null, ">=1 ; " + marker], ["c", null, "; " + marker], ["d", "1.0", "==1.0"],
-    ["e", "1.0", "==1.0"], ["f", "1.0", "==1.0"], ["g", "1.0", "==1.0 ; python_version < '3'"],
+    ["a", "1.0", "==1.0 ; " + marker], ["b", null, ">=1 ; " + marker], ["c", null, "; " + marker],
+    ["e", "1.0", "==1.0 ; " + marker], ["e", "1.0", "==1.0"], ["f", "1.0", "==1.0"],
+    ["f", "1.0", "==1.0 ; " + marker], ["g", "1.0", "==1.0 ; python_version < '3'"],
     ["g", "2.0", "==2.0 ; python_version >= '3'"]]);
 });
 

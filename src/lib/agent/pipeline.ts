@@ -1,8 +1,9 @@
 import "server-only";
-import { packageKey, type AdvisoryCheck, type Dependency, type DetectionPorts,
+import { metadataKey, type AdvisoryCheck, type Dependency, type DetectionPorts,
   type ReleaseEvidence, type ScoreResult } from "../schemas/ports.ts";
 import { type DependencyRiskReport, type PackageFinding, type ScanRequest } from "../schemas/scan.ts";
 import { now, type createContext } from "../mcp/context.ts";
+import { repositoryStatus } from "./repository.ts";
 import { markerOf } from "../parsers/marker.ts";
 import type { ParsedRepository } from "../parsers/index.ts";
 import { INVESTIGATION_CALLS, investigate } from "./prompts.ts";
@@ -33,6 +34,10 @@ function unavailable(dependency: Dependency, reason: string): ReleaseEvidence {
       latestAuthor: null, isArchived: null, maintainerCount: null } };
 }
 
+function publicName(name: string | null) {
+  return name && !/[<>@]/.test(name) ? name : null;
+}
+
 export function finding(ports: Detection, evidence: ReleaseEvidence, check: AdvisoryCheck | null,
   checksRun: string[]): PackageFinding {
   const d = evidence.dependency;
@@ -50,9 +55,10 @@ export function finding(ports: Detection, evidence: ReleaseEvidence, check: Advi
     remediation = { action: "AUDIT_BEFORE_MERGE", recommendedVersion: null, patchDiff: "",
       rationale: "Resolve missing evidence before choosing a version." };
   }
-  return { name: d.name, ecosystem: d.ecosystem, currentVersion: d.version, declaredRange: d.declaredRange,
+  return { name: d.name, ecosystem: d.ecosystem, currentVersion: d.version, ...(d.declaration && { declaration: d.declaration }), declaredRange: d.declaredRange,
     versionSource: d.versionSource, verdict: status, takeoverRiskScore: result.score,
-    behavioralSignals: result.signals, vulnerabilities: advisories, repoMetadata: evidence.repoMetadata,
+    behavioralSignals: result.signals, vulnerabilities: advisories,
+    repoMetadata: { ...evidence.repoMetadata, latestAuthor: publicName(evidence.repoMetadata.latestAuthor) },
     remediation, checksRun, couldNotCheck: unique(gaps),
     checkCoverage: !evidence.release && check?.coverage === "failed" ? "failed" : gaps.length ? "limited" : "full" };
 }
@@ -68,7 +74,7 @@ async function markArchived(packages: PackageFinding[], scope: Scope, maxInvesti
   // The first answer takes two calls, a route search and the lookup itself.
   if (!scope.hasProvider() || spare < 2) return;
   await scope.optional(spare, 5000, async () => {
-    const known = new Map<string, boolean | null>();
+    const known = new Map<string, ReturnType<typeof repositoryStatus>>();
     for (const p of packages) {
       const url = p.repoMetadata.repoUrl;
       if (!url) continue;
@@ -76,10 +82,11 @@ async function markArchived(packages: PackageFinding[], scope: Scope, maxInvesti
       const key = (owner + "/" + repo).toLowerCase();
       if (!known.has(key)) {
         const result = await scope.ctx.callDiscovered({ goal: "repository", owner, repo });
-        const archived = result.ok ? (result.data as { archived?: unknown } | null)?.archived : null;
-        known.set(key, typeof archived === "boolean" ? archived : null);
+        known.set(key, result.ok ? repositoryStatus(result.data, key) :
+          { archived: null, gap: "GitHub repository unavailable (" + result.reason + ")." });
       }
-      p.repoMetadata = { ...p.repoMetadata, isArchived: known.get(key)! };
+      const { archived, gap } = known.get(key)!;
+      p.repoMetadata = { ...p.repoMetadata, isArchived: archived, ...(gap && { repositoryGap: gap }) };
     }
   });
 }
@@ -90,6 +97,11 @@ export async function scan(input: ScanRequest, scope: Scope, ports: Detection): 
   const reasons: string[] = [];
   const limit = input.options?.maxForensicPackages ?? 15;
   let deep = 0;
+  let discovered = 0;
+  let invalid = 0;
+  let unsupported = 0;
+  let truncated = 0;
+  let checked = 0;
   let cutoff: string | null = null;
   let label = input.inputType === "manifest_text" ? input.manifestFilename : "Public repository";
   const source = input.inputType === "preset" && input.presetId === "preset-live-repo"
@@ -128,6 +140,8 @@ export async function scan(input: ScanRequest, scope: Scope, ports: Detection): 
       throw new UnreadableInput(source.inputType === "github_url"
         ? "No supported manifest could be read from this repository." : "The manifest could not be read.");
     });
+    ({ unsupported, invalid, truncated } = skipped);
+    discovered = dependencies.length + unsupported + invalid + truncated;
     for (const [kind, count] of Object.entries(skipped)) if (count) reasons.push(kind + " entries: " + count);
     for (const file of unreadable) reasons.push(file + " could not be read");
     const conditional = dependencies.filter(markerOf).length;
@@ -139,43 +153,66 @@ export async function scan(input: ScanRequest, scope: Scope, ports: Detection): 
     phase(2, "running", "Checking exact versions");
     // Every entry needs an advisory lookup. Keep about three attempts for each
     // release review, or a large lockfile would leave none.
-    const exact = dependencies.filter(d => d.version).length;
+    const lookups = [...new Map(dependencies.map(d => [metadataKey(d), d])).values()];
+    const exact = lookups.filter(d => d.version).length;
+    const reviewReserve = Math.min(exact, input.options?.maxInvestigations ?? 5) * INVESTIGATION_CALLS;
     const reserved = Math.min(40, 3 * Math.min(limit, exact));
-    const checks = await scope.bounded({ remaining: Math.max(1, scope.budget.remaining - reserved) },
-      () => ports.checkAdvisories(dependencies, ctx));
-    const checked = dependencies.filter(d => checks[packageKey(d)]?.coverage === "full").length;
+    const advisoryBudget = Math.max(1, scope.budget.remaining - reserved);
+    const checks = await scope.bounded({ remaining: advisoryBudget },
+      () => ports.checkAdvisories(lookups, ctx));
+    checked = dependencies.filter(d => checks[metadataKey(d)]?.coverage === "full").length;
     const done = (count: number) => count === dependencies.length ? "completed" : "warning";
     phase(2, done(checked), "Advisory checks completed for " + checked + " of " + dependencies.length + " entries");
     phase(3, "running", "Comparing release metadata");
-    let attempted = 0;
-    for (const d of dependencies) {
-      ctx.signal.throwIfAborted();
-      const check = checks[packageKey(d)] ?? { advisories: [], coverage: "failed", couldNotCheck: ["Advisories not checked"] };
-      const checksRun = d.version && check.coverage !== "failed" ? ["Advisories"] : [];
-      let evidence: ReleaseEvidence;
-      if (d.version && attempted < limit && !scope.budgetExhausted()) {
-        attempted++;
-        const extra: string[] = [];
-        evidence = await ports.inspectRelease(d, { ...ctx, async readMetadata(request) {
-          const response = await ctx.readMetadata(request);
-          if (!response.ok && response.message.includes("exceeds")) extra.push(response.message);
-          return response;
-        } });
-        evidence.couldNotCheck.push(...extra);
-        if (evidence.release) {
-          deep++;
-          checksRun.push("Release comparison");
+    const releases = new Map<string, ReleaseEvidence>();
+    const metadata = new Map<string, ReturnType<typeof ctx.readMetadata>>();
+    // Bound in-flight reads and cache only a small window of public records.
+    const read: typeof ctx.readMetadata = request => {
+      const key = JSON.stringify(request);
+      const existing = metadata.get(key);
+      if (existing) return existing;
+      if (metadata.size >= 4) metadata.delete(metadata.keys().next().value!);
+      const pending = ctx.readMetadata(request);
+      metadata.set(key, pending);
+      return pending;
+    };
+    const remaining = Math.max(0, scope.budget.remaining - Math.min(8, reviewReserve));
+    await scope.bounded({ remaining }, async () => {
+      for (const d of dependencies) {
+        ctx.signal.throwIfAborted();
+        const check = checks[metadataKey(d)] ?? { advisories: [], coverage: "failed", couldNotCheck: ["Advisories not checked"] };
+        const checksRun = d.version && check.coverage !== "failed" ? ["Advisories"] : [];
+        let evidence: ReleaseEvidence;
+        const key = metadataKey(d);
+        const cached = releases.get(key);
+        if (cached) {
+          evidence = { ...cached, dependency: d };
+          if (evidence.release) checksRun.push("Release comparison");
+        } else if (d.version && releases.size < limit && !scope.budgetExhausted()) {
+          const extra: string[] = [];
+          evidence = await ports.inspectRelease(d, { ...ctx, async readMetadata(request) {
+            const response = await read(request);
+            if (!response.ok && response.message.includes("exceeds")) extra.push(response.message);
+            return response;
+          } });
+          evidence.couldNotCheck.push(...extra);
+          releases.set(key, evidence);
+          if (evidence.release) {
+            checksRun.push("Release comparison");
+          }
+        } else {
+          evidence = unavailable(d, !d.version ? "Exact version unknown" :
+            scope.budgetExhausted() ? "Scan budget exhausted" : "Deep review limit reached");
         }
-      } else {
-        evidence = unavailable(d, !d.version ? "Exact version unknown" :
-          scope.budgetExhausted() ? "Scan budget exhausted" : "Deep review limit reached");
+        packages.push(finding(ports, evidence, check, checksRun));
       }
-      packages.push(finding(ports, evidence, check, checksRun));
-    }
+    });
+    deep = packages.filter(p => p.checksRun.includes("Release comparison")).length;
     phase(3, done(deep), "Release reviews completed for " + deep + " of " + packages.length + " entries");
     if (deep < packages.length) reasons.push("Entries without deep review: " + (packages.length - deep));
     const maxInvestigations = input.options?.maxInvestigations ?? 5;
-    const candidates = packages.filter(p => p.verdict === "ORANGE_SUSPICIOUS_RELEASE").slice(0, maxInvestigations);
+    const candidates = [...new Map(packages.filter(p => p.verdict === "ORANGE_SUSPICIOUS_RELEASE")
+      .map(p => [metadataKey({ ...p, version: p.currentVersion }), p])).values()].slice(0, maxInvestigations);
     if (candidates.length) phase(4, "running", "Reviewing independent evidence");
     for (const p of candidates) p.investigation = await investigate(p, scope);
     await markArchived(packages, scope, maxInvestigations);
@@ -187,7 +224,11 @@ export async function scan(input: ScanRequest, scope: Scope, ports: Detection): 
   return {
     scanId: crypto.randomUUID(), scannedAt: now(), isReplay: replay, replayCutoff: cutoff,
     target: { label, sourceType: input.inputType, ecosystems: [...new Set(packages.map(p => p.ecosystem))],
-      totalDependenciesScanned: packages.length, deepInspectedCount: deep, notChecked: packages.length - deep },
+      totalDependenciesScanned: packages.length, deepInspectedCount: deep, notChecked: packages.length - deep,
+      coverage: { discovered: replay ? packages.length : discovered, parsed: packages.length + truncated,
+        exact: packages.filter(p => p.currentVersion !== null).length, advisoryCompleted: checked,
+        partial: packages.filter(p => p.checkCoverage === "limited").length,
+        failed: packages.filter(p => p.checkCoverage === "failed").length, unsupported, invalid, truncated } },
     summary: { knownAdvisoryPackages: count("RED_KNOWN_ADVISORY"), suspiciousReleases: count("ORANGE_SUSPICIOUS_RELEASE"),
       noSignalPackages: count("GREEN_NO_SIGNALS"), incompletePackages: incomplete,
       brief: (replay ? "REPLAY · Advisory checks disabled. " : "Live metadata review. ") +
@@ -196,7 +237,7 @@ export async function scan(input: ScanRequest, scope: Scope, ports: Detection): 
           : "No supported dependencies found. No safety conclusion is possible.") },
     packages, combinedPatchDiff: packages.map(p => p.remediation.patchDiff).join(""),
     incompleteReasons: unique([...reasons, ...scope.gaps]),
-    produckTelemetry: { mcpToolsLoaded: 2, totalSearchCalls: 0, totalExecuteCalls: 0, quirksSelfHealedCount: 0,
+    produckTelemetry: { mcpToolsLoaded: 0, totalSearchCalls: 0, totalExecuteCalls: 0, quirksSelfHealedCount: 0,
       servicesDynamicallyUsed: [], directServicesUsed: [], estimatedTokensSavedInSandbox: null },
   };
 }

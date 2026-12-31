@@ -56,7 +56,7 @@ async function run(names: string[], { reply = metadata, ports, signal = new Abor
 /** Everything a reader could act on, without the status itself. */
 function withoutStatus(report: DependencyRiskReport) {
   return { ...report, scanId: "", scannedAt: "",
-    packages: report.packages.map(p => ({ ...p, repoMetadata: { ...p.repoMetadata, isArchived: null } })) };
+    packages: report.packages.map(p => ({ ...p, repoMetadata: { ...p.repoMetadata, isArchived: null, repositoryGap: undefined } })) };
 }
 /** The interval keeps the process alive, as an open socket would. */
 const hang: Reply = (_, signal) => new Promise((_, reject) => {
@@ -126,6 +126,9 @@ test("a lookup that fails or times out changes nothing else in the report", asyn
     "not found": () => ({ status: 404, truncated: false, body: null }),
     "a thrown error": () => { throw Error(); },
     "an odd answer": repo => ({ ...metadata(repo), body: { full_name: "acme/" + repo, archived: "yes" } }),
+    "renamed": () => metadata("renamed"),
+    "wrong owner": () => ({ status: 200, truncated: false, body: { full_name: "other/a", archived: true } }),
+    "missing identity": () => ({ status: 200, truncated: false, body: { archived: false } }),
     "no answer": hang,
   })) {
     const { report, archived } = await run(["a", "b"], { reply });

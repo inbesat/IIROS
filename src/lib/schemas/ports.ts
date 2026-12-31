@@ -9,13 +9,21 @@ export type Dependency = {
   name: string;
   version: string | null;
   declaredRange: string | null;
+  declaration?: string;
   sourceFile: string;
   isDirect: boolean;
   versionSource: PackageFinding["versionSource"];
 };
 
-export function packageKey(d: Pick<Dependency, "ecosystem" | "name" | "version" | "declaredRange">): string {
+export function metadataKey(d: Pick<Dependency, "ecosystem" | "name" | "version" | "declaredRange">): string {
   return JSON.stringify([d.ecosystem, d.name, d.version ?? d.declaredRange]);
+}
+
+/** Distinct Python declarations can share one exact release lookup. */
+export function packageKey(d: Parameters<typeof metadataKey>[0] & { declaration?: string }): string {
+  return d.ecosystem === "PyPI"
+    ? JSON.stringify([d.ecosystem, d.name, d.version, d.declaration ?? d.declaredRange])
+    : metadataKey(d);
 }
 
 export type Failure = {

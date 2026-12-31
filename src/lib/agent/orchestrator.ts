@@ -76,7 +76,11 @@ export function createScanHandler(options: Options = {}) {
           const report = DependencyRiskReport.parse(options.detection
             ? await scan(input, scope, options.detection) : await options.run!(input, scope.ctx));
           if (finished) return;
-          if (report.isReplay !== offline || report.target.deepInspectedCount > (input.options?.maxForensicPackages ?? 15))
+          const inspectedVersions = new Set(report.packages
+            .filter(p => report.isReplay || p.checksRun.includes("Release comparison"))
+            .map(p => JSON.stringify([p.ecosystem, p.name, p.currentVersion])));
+          const deepCount = report.target.coverage ? inspectedVersions.size : report.target.deepInspectedCount;
+          if (report.isReplay !== offline || deepCount > (input.options?.maxForensicPackages ?? 15))
             throw Error();
           const inspected = report.packages.filter(p => p.investigation).length;
           if (inspected > (input.options?.maxInvestigations ?? 5)) throw Error();
@@ -85,7 +89,8 @@ export function createScanHandler(options: Options = {}) {
           const trace = scope.trace(report.scanId);
           const { searchCalls, executeCalls, quirksHealed } = trace.summaryMetrics;
           report.produckTelemetry = {
-            mcpToolsLoaded: 2, totalSearchCalls: searchCalls, totalExecuteCalls: executeCalls,
+            activity: trace.summaryMetrics.activity, discovered: trace.summaryMetrics.servicesDiscovered,
+            mcpToolsLoaded: searchCalls + executeCalls ? 2 : 0, totalSearchCalls: searchCalls, totalExecuteCalls: executeCalls,
             quirksSelfHealedCount: quirksHealed, estimatedTokensSavedInSandbox: null,
             // Failed calls stay in the trace and the counts. error_retried means the retry succeeded.
             servicesDynamicallyUsed: [...new Set(trace.events.flatMap(e =>

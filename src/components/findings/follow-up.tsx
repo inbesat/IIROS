@@ -74,7 +74,7 @@ export function InvestigationSection({ finding: p, reviews }: { finding: Package
 
 function alertText({ status, message, via }: AlertState): ReactNode {
   switch (status) {
-    case "idle": return "See the exact message before deciding. Creating a preview sends nothing.";
+    case "idle": return "Preview only. Discord delivery is disabled.";
     case "loading": return "Creating the preview. Nothing has been sent.";
     case "ready": return "Nothing has been sent. Approving sends this exact message once.";
     case "sending": return "Waiting for the server to confirm.";
@@ -92,11 +92,11 @@ function LiveAlert({ id, reviews }: { id: string; reviews: Reviews }) {
   const { expired, alert: s } = useReview(reviews, id);
   const canPreview = !expired && ["idle", "loading", "expired", "refused", "failed", "unknown"].includes(s.status);
   const again = s.status === "failed" ? "Try again" : "Create a new preview";
-  const approving = s.status === "ready" || s.status === "sending";
+  const approving = !s.preview?.previewOnly && (s.status === "ready" || s.status === "sending");
   return (
     <>
       <Outcome step={s.status}>
-        <p>{expired && ["idle", "failed", "expired"].includes(s.status) ? scanExpired : alertText(s)}</p>
+        <p>{expired && ["idle", "failed", "expired"].includes(s.status) ? scanExpired : s.preview?.previewOnly ? "Preview only. Discord delivery is disabled." : alertText(s)}</p>
       </Outcome>
       {s.preview && (
         <figure className="mt-3">

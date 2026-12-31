@@ -260,3 +260,23 @@ test("installed SDK performs initialize and tool calls through the pinned endpoi
   assert.ok(!JSON.stringify(events).includes(marker));
   assert.equal(events.at(-1)?.type, "error");
 });
+
+test("only a successful retry after a transient error counts as recovery", async () => {
+  for (const status of [401, 403, 429, 502, 503, 504]) {
+    let calls = 0;
+    const scope = createContext(new AbortController().signal, () => {}, false, {
+      open: () => ({ async call(tool, code) {
+        if (tool === "search") return route;
+        assert.ok(code.includes('"per_page":10'));
+        return { status: calls++ ? 200 : status, truncated: false, body: [] };
+      }, async close() {} }),
+    });
+    const result = await scope.ctx.callDiscovered(tags);
+    const metrics = scope.trace(crypto.randomUUID()).summaryMetrics;
+    assert.equal(result.ok, status >= 500);
+    assert.equal(calls, status >= 500 ? 2 : 1);
+    assert.equal(metrics.activity?.failed, 1);
+    assert.equal(metrics.activity?.recovered, Number(result.ok));
+    await scope.close();
+  }
+});
