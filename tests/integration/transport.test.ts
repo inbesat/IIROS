@@ -310,3 +310,44 @@ for (const [name, fail] of Object.entries({
   await scope.close();
   assert.equal(closed, opened, "every session is closed once the scan ends");
 });
+
+test("an upstream HTTP error keeps its status through the real adapter, so recovery and access rules apply", async t => {
+  const original = process.env.PRODUCK_API_KEY;
+  process.env.PRODUCK_API_KEY = marker;
+  t.after(() => {
+    if (original === undefined) delete process.env.PRODUCK_API_KEY;
+    else process.env.PRODUCK_API_KEY = original;
+  });
+  // Produck marks every upstream error as a tool error, but its envelope still holds the status.
+  const upstream = (status: number) => ({ isError: status >= 400, content: [{ type: "text", text: JSON.stringify({
+    result: { status, truncated: false, body: status === 200 ? [] : null }, error: null, logs: [], latency_ms: 96 }) }] });
+  const crash = { isError: true, content: [{ type: "text", text: JSON.stringify({ result: { status: 200, truncated: false, body: [] },
+    error: "sandbox failed", logs: [] }) }] };
+  let answers: object[] = [];
+  t.mock.method(globalThis, "fetch", async (_: string, init: RequestInit) => {
+    if (init.method === "GET") return new Response(null, { status: 405 });
+    const { method, id, params } = JSON.parse(String(init.body));
+    if (id === undefined) return new Response(null, { status: 202 });
+    const result = method === "initialize" ? { protocolVersion: params.protocolVersion, capabilities: { tools: {} },
+      serverInfo: { name: "test", version: "1" } } : params.name === "search" ?
+      { content: [{ type: "text", text: JSON.stringify({ result: route }) }] } : answers.shift();
+    return Response.json({ jsonrpc: "2.0", id, result });
+  });
+  for (const [sent, outcome, codes, recovered] of [
+    [[upstream(503), upstream(200)], "ok", [503, 200], 1],
+    [[upstream(422), upstream(200)], "ok", [422, 200], 1],
+    [[upstream(503), upstream(503)], "unavailable", [503, 503], 0],
+    [[upstream(403)], "denied", [403], 0],
+    [[crash], "unavailable", [undefined], 0],
+  ] as const) {
+    answers = [...sent];
+    const scope = createContext(new AbortController().signal, () => {}, false);
+    const result = await scope.ctx.callDiscovered(tags);
+    assert.equal(result.ok ? "ok" : result.reason, outcome);
+    const { events, summaryMetrics } = scope.trace(crypto.randomUUID());
+    assert.deepEqual(events.flatMap(e => e.type === "mcp_execute" ? [e.payload.statusCode] : []), codes);
+    assert.equal(summaryMetrics.quirksHealed, recovered);
+    assert.equal(answers.length, 0);
+    await scope.close();
+  }
+});
