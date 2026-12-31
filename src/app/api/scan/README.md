@@ -61,7 +61,7 @@ A recoverable error leaves the stream open. Successful and partial scans termina
 - A `requirements.txt` that names a private index, or uses `--no-index`, has every entry counted as unsupported. No name from it is sent to any service.
 - Lockfile entries from git, folders, URLs, other workspaces or a registry that the file names as private are counted as unsupported, and their names are not sent either. A `Pipfile.lock` with a private source keeps only entries that name PyPI as their index. Newer `yarn.lock` files and `pnpm-lock.yaml` do not record a private registry that is set in `.npmrc` or `.yarnrc.yml`. The scan cannot tell those packages apart, so it looks their names up. The same is true of `package.json`.
 - Only `package-lock.json` version 2 or later, newer `yarn.lock` files, `pnpm-lock.yaml`, `uv.lock` and `Pipfile.lock` say which dependencies are direct. In Yarn 1 and Poetry files, a dependency counts as direct when no other package asks for it, so one that is both direct and required by another package can be shown as indirect.
-- A repository scan reads up to 8 files, which count towards the call limit. `yarn.lock` and `pnpm-lock.yaml` are read only if `package-lock.json` could not be used, and `package.json` only if none of the three could.
+- Read up to eight root files. Always try package.json and requirements.txt alongside the first usable lock per ecosystem (package-lock, Yarn, pnpm or uv, Poetry, Pipfile). Empty locks preserve missing declarations. Compare supported numeric ranges conservatively. Inspect sourceFiles, declaredRange, versionSource, couldNotCheck and incompleteReasons for reconciliation and conflicts. Standalone files have no companion.
 - The scan does not know the reader's Python version or system, so it cannot evaluate environment markers. A pinned requirement with a marker keeps its version and its advisory and release checks. Its `declaredRange` includes the marker, its coverage is `limited`, and `couldNotCheck` says that this version may not be installed. The report adds "Environment markers not evaluated: N".
 - `servicesDynamicallyUsed` and `directServicesUsed` name only services with at least one successful call. Failed calls stay in the trace and in the call totals.
 - `repoMetadata.isArchived` is context only and never affects a verdict, score or coverage. The scan looks it up last, for 5 seconds at most, once per repository. It uses only calls that later investigations could not need, 10 for each package that can still be reviewed. `null` means unknown, which is common in large scans. `repositoryGap` gives the reason when a lookup ran and failed. It is not listed in `couldNotCheck`, because it does not affect coverage.
@@ -122,9 +122,17 @@ Read the `X-PhantomSBOM-Review` header of the scan response. `session` means rev
 
 POST `{"githubUrl":"https://github.com/owner/repo"}` to /api/about from the page's own origin. The answer is `AboutResponse` in src/lib/schemas/scan.ts. Its `summary` is outside or generated text, so show it as plain text with its `writtenBy` label. 503 means no summary, and the scan is not affected.
 
+## Evidence boundaries
+
+`advisoryCoverage` and `comparisonCoverage` describe different operations. PyPI `repoMetadata.distributions` reports available file types. The installer, platform and hooks remain unknown. A wheel never proves installation.
+
+`POST /api/about` validates GitHub full_name before using details. A README can stand alone. Cached responses have `cached: true` and no fresh events. Its Exa links and the investigation’s `issueLeads` and `webReports` are unverified references. `webStatus` distinguishes skipped, unavailable, no_results and leads. A version mention or reassuring language is a headline classification only. Titles stay out of model inputs and risk assessment.
+
 ## MCP
 
 /api/mcp speaks MCP over streamable HTTP, without sessions, with the tools `check_package` and `check_manifest`. Both run the scan above, but keep no review session. A scan that fails is a tool error, never a decision.
+
+The [SDK demo](../../../../demo/mcp.mjs) prints structured content. `versionSource` distinguishes registry selection from explicit and lockfile versions. `conditional` identifies an unevaluated condition. Web references omit titles. `installationVerified` and `suggestedVersionVerified` remain false. Review decision, coverage, gaps and `humanReview` together. `unlisted` counts review items beyond the first 50. Use the dashboard for retained entries. `telemetry` belongs to this tool call. A preliminary registry selection read is separate. Release selection failure has no completed scan.
 
 ## Limits
 
