@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import type { Investigation, PackageFinding } from "../../lib/schemas/scan.ts";
 import { Change, Diff, Plain, SourceLink } from "./parts.tsx";
-import { actionNames, coverageLabel, scoreLabel, signalsByWeight, splitChecks, utc, verdictLabel, versionLabel } from "./view.ts";
+import { actionNames, coverageLabel, publisherNames, scoreLabel, signalsByWeight, splitChecks, utc, verdictLabel, versionLabel } from "./view.ts";
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return <section className="mt-8"><h3 className="mb-3 text-lg font-semibold">{title}</h3>{children}</section>;
@@ -34,7 +34,7 @@ export function Evidence({ finding: p, titleId }: { finding: PackageFinding; tit
   const context: [string, string][] = [
     ["Last release", repo.lastReleaseDate ? utc(repo.lastReleaseDate) : "Unknown"],
     ["Gap before release", repo.dormancyGapDays === null ? "Unknown" : `${repo.dormancyGapDays} days`],
-    ["Latest author", repo.latestAuthor ?? "Unknown"],
+    ["Latest author", repo.latestAuthor ? publisherNames(repo.latestAuthor).join(", ") : "Unknown"],
     ["Maintainers", repo.maintainerCount === null ? "Unknown" : String(repo.maintainerCount)],
     ["Archived", yesNo(repo.isArchived)],
   ];

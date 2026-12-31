@@ -117,3 +117,35 @@ test("the triage note appears only beside a score", () => {
   assert.match(text(createElement(Evidence, { finding: f.below, titleId: "t" })), /triage aid/i);
   assert.ok(!/triage aid/i.test(text(createElement(Evidence, { finding: f.range, titleId: "t" }))));
 });
+
+test("publisher changes never show an email address", () => {
+  const drawer = (before: string, after: string) => {
+    const finding = structuredClone(f.suspicious);
+    Object.assign(finding.behavioralSignals[0], { before, after });
+    const kept = structuredClone(finding);
+    const page = text(createElement(Evidence, { finding, titleId: "t" }));
+    const row = text(createElement(ReportView, { sample: true, events: [], report: report([{ ...finding,
+      behavioralSignals: [finding.behavioralSignals[0]], takeoverRiskScore: 40 }]) }));
+    assert.deepEqual(finding, kept);
+    for (const shown of [page, row]) assert.ok(!/@|test\.invalid/.test(shown), shown);
+    return page;
+  };
+  assert.match(drawer("first <a@test.invalid>, second <b@test.invalid>", "third <c@test.invalid>"),
+    /Before first, second After third/);
+  const same = /Same name, different email address/;
+  assert.match(drawer("first <a@test.invalid>", "first <c@test.invalid>"), same);
+  assert.match(drawer("first <a@test.invalid>, second <b@test.invalid>", "first <c@test.invalid>"), same);
+  assert.ok(!same.test(drawer("first <a@test.invalid>", "third")));
+  // A name can itself be an address, or be missing.
+  assert.match(drawer("first", "c@test.invalid <c@test.invalid>"), /After Email address hidden/);
+  assert.match(drawer("first", "<c@test.invalid>"), /After Name not recorded/);
+  assert.match(drawer("", "third"), /Before Not recorded After third/);
+});
+
+test("the latest author never shows an email address", () => {
+  const finding = structuredClone(f.suspicious);
+  finding.repoMetadata.latestAuthor = "c@test.invalid";
+  const page = text(createElement(Evidence, { finding, titleId: "t" }));
+  assert.match(page, /Latest author Email address hidden/);
+  assert.ok(!page.includes("test.invalid"));
+});

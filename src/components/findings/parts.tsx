@@ -1,5 +1,5 @@
 import type { Signal } from "../../lib/schemas/scan.ts";
-import { safeLink, signalNames, visibleText } from "./view.ts";
+import { changeValues, safeLink, signalNames, visibleText } from "./view.ts";
 
 export function Plain({ children }: { children: string }) {
   return <bdi>{visibleText(children)}</bdi>;
@@ -27,16 +27,19 @@ function Value({ label, value, className = "" }: { label: string; value: string;
 }
 
 export function Change({ signal }: { signal: Signal }) {
+  const values = changeValues(signal);
   return (
     <div>
       <div className="flex flex-wrap items-center justify-between gap-x-4">
         <span className="font-semibold">{signalNames[signal.signalId]}</span>
         <SourceLink url={signal.sourceUrl} />
       </div>
-      <dl className="grid grid-cols-2 gap-px border border-line bg-line">
-        <Value label="Before" value={signal.before} />
-        <Value label="After" value={signal.after} className="after-value" />
-      </dl>
+      {typeof values === "string" ? <p className="border border-line bg-page px-3 py-2">{values}</p> : (
+        <dl className="grid grid-cols-2 gap-px border border-line bg-line">
+          <Value label="Before" value={values.before} />
+          <Value label="After" value={values.after} className="after-value" />
+        </dl>
+      )}
     </div>
   );
 }

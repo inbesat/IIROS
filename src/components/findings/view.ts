@@ -99,6 +99,22 @@ export function safeLink(value: string | null): { href: string; host: string } |
   return { href: url.href, host: url.host };
 }
 
+/** Reads a list of "name <email>" entries and drops the addresses. */
+export function publisherNames(value: string): string[] {
+  const names = value.replace(/\s*<[^<>]*@[^<>]*>/g, "").replace(/[^\s<>,]+@[^\s<>,]+/g, "Email address hidden")
+    .split(",").map(name => name.trim()).filter(Boolean);
+  if (!names.length && value.trim()) return ["Name not recorded"];
+  return [...new Set(names)];
+}
+
+/** The before and after values to display, or a sentence when only the address changed. */
+export function changeValues(s: Signal): { before: string; after: string } | string {
+  if (s.signalId !== "PUBLISHER_CHANGED") return s;
+  const [before, after] = [publisherNames(s.before), publisherNames(s.after)];
+  if (s.after.includes("@") && after.every(name => before.includes(name))) return "Same name, different email address";
+  return { before: before.join(", "), after: after.join(", ") };
+}
+
 // Replay marks intentional skips and dated sources inside checksRun. The strings come from the scan API guide.
 export function splitChecks(checksRun: string[]) {
   const result = { completed: [] as string[], cutoff: null as string | null, advisoriesOff: false,

@@ -157,6 +157,7 @@ The current live route ends with "Detection modules are not connected yet." The 
 Order: verdict and package, advisories, signals, gaps, investigation, repository context, suggested step and diff.
 
 - Each signal shows its weight, before value, after value, evidence text and link together. A null link shows "No source link". An empty value shows "Not recorded".
+- Publisher changes show names only. If only the address changed, the row says "Same name, different email address". The scoring evidence is not altered.
 - Archived or single-maintainer repositories appear under "Context, not scored".
 - `NO_ACTION` reads "No change suggested". All other suggestions say "for review". Nothing is applied automatically.
 - The drawer uses the native dialog: Escape closes it, focus stays inside and then returns to the opening row.

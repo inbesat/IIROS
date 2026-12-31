@@ -145,6 +145,8 @@ test("the real replay keeps its label from selection to report", async ({ page }
   await expect(drawer).toContainText("REPLAY");
   await expect(drawer).toContainText("Disabled for this replay");
   await expect(drawer.getByRole("heading", { name: "Replay sources" })).toBeVisible();
+  await expect(drawer).toContainText("Publisher");
+  expect(await page.locator("main").innerText()).not.toMatch(/\S@\S+\.\w/);
   await page.keyboard.press("Escape");
   const [file] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Download trace" }).click()]);
   expect(file.suggestedFilename()).toMatch(/^phantomsbom-replay-trace-/);
