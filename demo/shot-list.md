@@ -116,7 +116,7 @@ The agent's check and the browser scans are separate scans with separate IDs. Ne
 - **Action:** click "Download trace" in the report, then switch to the evaluation tab.
 - **On screen:** the results table for all five runs
 - **Caption:** Latest run: 0 flagged of 18 completed, 2 incomplete
-- **Say:** "Every scan exports its trace. In our latest test, fourteen of twenty releases completed with no flags. Six were incomplete, and we say so."
+- **Say:** "Every scan exports its trace. In our latest test, eighteen of twenty releases completed with no flags. Two were incomplete, and we say so."
 - **If it fails:** open `eval/README.md` from the local folder in a Markdown viewer.
 
 ## Before publishing
