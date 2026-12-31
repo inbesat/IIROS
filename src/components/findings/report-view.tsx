@@ -1,12 +1,13 @@
 import type { DependencyRiskReport, SSEStreamEvent } from "../../lib/schemas/scan.ts";
 import { Activity, ServicesUsed } from "../scan/activity.tsx";
+import type { Reviews } from "../scan/review-store.ts";
 import { FindingsTable } from "./findings-table.tsx";
 import { PackageBlocks } from "./package-blocks.tsx";
 import { Diff, Plain } from "./parts.tsx";
 import { groups, headline, modeLabel, utc } from "./view.ts";
 
-export function ReportView({ report: r, sample, events }: {
-  report: DependencyRiskReport; sample: boolean; events: SSEStreamEvent[];
+export function ReportView({ report: r, sample, events, reviews = "Off for sample reports." }: {
+  report: DependencyRiskReport; sample: boolean; events: SSEStreamEvent[]; reviews?: Reviews | string;
 }) {
   const total = r.target.totalDependenciesScanned;
   const counts: [string, number, string?][] = [
@@ -39,7 +40,7 @@ export function ReportView({ report: r, sample, events }: {
           <section id="findings" tabIndex={-1} aria-labelledby="findings-title" className="mt-8">
             <h2 id="findings-title" className="text-xl font-semibold">Findings</h2>
             <p className="mb-3 text-muted">Showing {r.packages.length} of {total} {total === 1 ? "dependency" : "dependencies"}</p>
-            {r.packages.length > 0 ? <FindingsTable packages={r.packages} mode={modeLabel(sample, r.isReplay)} />
+            {r.packages.length > 0 ? <FindingsTable packages={r.packages} mode={modeLabel(sample, r.isReplay)} reviews={reviews} />
               : <p>{total ? "The report lists no package details." : "The manifest has no entries to review."}</p>}
           </section>
           {r.combinedPatchDiff && (

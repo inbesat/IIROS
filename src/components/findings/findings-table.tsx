@@ -4,7 +4,9 @@ import { useId, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { packageKey } from "../../lib/schemas/ports.ts";
 import type { PackageFinding } from "../../lib/schemas/scan.ts";
+import type { Reviews } from "../scan/review-store.ts";
 import { Evidence } from "./evidence.tsx";
+import { AlertSection, InvestigationSection } from "./follow-up.tsx";
 import { Change, Plain } from "./parts.tsx";
 import { coverageLabel, groups, scoreLabel, topSignal, verdictLabel, versionLabel, visibleText } from "./view.ts";
 
@@ -22,7 +24,9 @@ function MainChange({ finding: p }: { finding: PackageFinding }) {
 }
 
 // Explicit roles keep table semantics when narrow screens display rows as blocks.
-export function FindingsTable({ packages, mode }: { packages: PackageFinding[]; mode: string }) {
+export function FindingsTable({ packages, mode, reviews }: {
+  packages: PackageFinding[]; mode: string; reviews: Reviews | string;
+}) {
   const [selected, setSelected] = useState<PackageFinding | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const opener = useRef<HTMLButtonElement | null>(null);
@@ -37,10 +41,11 @@ export function FindingsTable({ packages, mode }: { packages: PackageFinding[]; 
     dialog.current.scrollTop = 0;
   }
 
-  // Close events arrive late, so ignore one that lands after a reopen.
+  // The browser returns focus itself unless the opener never had it, as in Safari after a click.
+  // Close events arrive late, so never take focus from wherever the user went next.
   // The content stays rendered so it can slide out with the drawer.
   function closed() {
-    if (!dialog.current?.open) opener.current?.focus();
+    if (!dialog.current?.open && document.activeElement === document.body) opener.current?.focus();
   }
 
   return (
@@ -90,7 +95,9 @@ export function FindingsTable({ packages, mode }: { packages: PackageFinding[]; 
               <button type="button" className="button" onClick={() => dialog.current?.close()}>Close evidence</button>
               {mode && <strong>{mode}</strong>}
             </div>
-            <Evidence finding={selected} titleId={titleId} />
+            <Evidence key={packageKey({ ...selected, version: selected.currentVersion })} finding={selected} titleId={titleId}
+              investigation={<InvestigationSection finding={selected} reviews={reviews} />}
+              alert={<AlertSection finding={selected} reviews={reviews} />} />
           </div>
         )}
       </dialog>

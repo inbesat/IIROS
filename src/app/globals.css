@@ -95,7 +95,8 @@
   .scan-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem 2rem; margin-top: 2rem; padding-bottom: 1.25rem; border-bottom: 1px solid var(--color-line); }
   .scan-title { font-size: 1.5rem; font-weight: 600; line-height: 1.25; }
   .progress { max-width: 48rem; margin-top: 2rem; }
-  .button:disabled { border-color: var(--color-line); color: var(--color-muted); }
+  .primary[aria-disabled="true"] { background: var(--color-line); color: var(--color-ink); }
+  .button:disabled, .button[aria-disabled="true"] { border-color: var(--color-line); color: var(--color-muted); }
 
   .activity { margin-top: 2rem; }
   .progress .activity { margin-top: 0; }

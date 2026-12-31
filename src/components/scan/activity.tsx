@@ -70,6 +70,10 @@ function Item({ event }: { event: SSEStreamEvent }) {
   }
 }
 
+export function CallList({ events }: { events: TraceEvent[] }) {
+  return <ol>{events.map((event, i) => <Item key={i} event={event} />)}</ol>;
+}
+
 type Phase = Extract<SSEStreamEvent, { type: "phase_update" }>["payload"];
 type Stage = { stage: number; label: string; updates: Phase[]; events: SSEStreamEvent[] };
 

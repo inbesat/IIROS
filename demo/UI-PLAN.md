@@ -1,6 +1,6 @@
 # PhantomSBOM UI plan
 
-P3 frontend, Phase 1. Based on main at `fff9dc5` and the 1.2 contracts. Phase 2 built the findings page. Phase 3 built the inputs, scan states, activity and trace download. The investigation and Discord sections are still plans.
+P3 frontend, Phase 1. Based on main at `fff9dc5` and the 1.2 contracts. Phase 2 built the findings page. Phase 3 built the inputs, scan states, activity and trace download. Phase 4 built the investigation and Discord sections.
 
 ## Finding card in five lines
 
@@ -210,22 +210,29 @@ The download stays disabled until `trace_ready` arrives with the report's scan I
 
 ## Investigate further
 
-For one selected package in a completed live scan. States: available, running, result, failed, unavailable, expired (410), limit reached.
+For one selected package in a completed live scan, in the evidence drawer. States: available, running, result, failed (try again), limit reached and scan expired.
 
-The result shows evidence for, evidence against, an alternative explanation and what was not found. Empty lists are stated. A fixed line says "This does not change the verdict or score." The verdict and score are always read from the original report.
+- It is offered for any verdict with an exact version, and never starts by itself. A package with only a range would use one of the five reviews and find nothing.
+- A package investigated during the scan shows that result and no button.
+- The result shows what supports the concern, what speaks against it, an alternative explanation, what was not found and the calls made. Empty lists are stated. A fixed line says "This does not change the verdict or score." The verdict and score are always read from the original report.
+- When follow-up is off, one line says why: sample, replay, unfinished scan or not offered by the server.
 
 ## Discord approval preview
 
-1. Offered for known advisories and suspicious releases in a completed live scan. Opening it sends nothing.
+1. Offered for known advisories and suspicious releases in a completed live scan. Creating a preview sends nothing.
 2. The preview shows the exact message as plain text, the expiry time, and "Nothing has been sent".
-3. "Send this message" is the approval. It locks on the first click and sends only the `previewId`.
-4. The result shows the returned status and `via` values.
+3. "Approve and send" is the approval. It locks on the first click and sends only the `previewId`. The second click of a double-click is ignored.
+4. The result follows the returned status. `disabled` reads "Nothing was sent". `accepted` through `fake` says that no real message was sent.
 
 | Problem | Behaviour |
 | --- | --- |
-| Expired locally or 410 | Approval is disabled. The user can request a new preview |
+| Expired locally or 410 | Approval disappears. The user can create a new preview. Time left is measured on the server's clock |
+| Scan expired (410 on a preview or investigation) | Both actions end for every package, and the page suggests a new scan |
+| 400 or 409 on approval | The server's message, and "This attempt sent nothing" |
 | Feature unavailable | "Discord alerts are not enabled on this server" |
-| Connection lost after approval | "Delivery unknown. Check Discord before trying again." No automatic retry, and this preview stays locked |
+| Any other failure after approval | "Delivery unknown. Check Discord before creating another preview." No automatic retry, and this preview stays locked |
+
+Screenshots in `demo/screenshots/` use invented SAMPLE data. The drawer images come from a finished scan with invented API replies, because follow-up is off for sample reports.
 
 Tests use a fake transport only. No real message is ever sent.
 
