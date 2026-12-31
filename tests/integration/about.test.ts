@@ -140,3 +140,32 @@ test("unrelated addresses are ignored even with an exact title and accepted titl
   assert.deepEqual(about.links.map(l => l.url), ["https://acme.github.io/demo/docs"]);
   assert.doesNotMatch(prompts[0], /Untrusted page/);
 });
+
+const hrefs = async (options: Setup, t: TestContext) => (await read(await setup(t, options).ask())).links.map(l => l.url);
+const page = (url: string) => ({ title: "A page about demo", url });
+
+test("the website named in the GitHub record is accepted, but not pages outside it", async t => {
+  const web = ["https://charts.example/start", "https://docs.charts.example/", "https://charts.example.evil.example/", "https://notcharts.example/"].map(page);
+  assert.deepEqual(await hrefs({ repo: { ...record, homepage: "https://www.charts.example" }, web }, t),
+    ["https://charts.example/start", "https://docs.charts.example/"]);
+  assert.deepEqual(await hrefs({ web }, t), []);
+});
+test("a homepage inside a shared site accepts only that part of it", async t => {
+  const web = ["https://pypi.example/project/other/", "https://pypi.example/project/demo2/", "https://sub.pypi.example/project/demo/", "https://pypi.example/project/demo/files"].map(page);
+  assert.deepEqual(await hrefs({ repo: { ...record, homepage: "https://pypi.example/project/demo/" }, web }, t), ["https://pypi.example/project/demo/files"]);
+});
+test("a website named in the README is accepted only when its address carries the project or owner name", async t => {
+  const text = '# Demo\n<a href="https://demo.dev">Website</a> [Docs](https://docs.demo.dev/start) [Chat](https://chat.example/invite) ' +
+    "![badge](https://badges.example/demo.svg) <https://acme.example/> https://demo.readthedocs.io/en/latest";
+  assert.deepEqual(await hrefs({ text, web: ["https://chat.example/invite", "https://badges.example/demo.svg", "https://demo.dev/", "https://acme.example/demo",
+    "https://demo.readthedocs.io/"].map(page) }, t), ["https://demo.dev/", "https://acme.example/demo", "https://demo.readthedocs.io/"]);
+  assert.deepEqual(await hrefs({ web: [page("https://demo.dev/")] }, t), [], "not named in the README");
+  assert.deepEqual(await hrefs({ text: "# Demo\nBuilt with https://demo.python.example and https://other.dev/demo",
+    web: [page("https://demo.python.example/"), page("https://other.dev/demo")] }, t), [], "the name must be the site's own");
+});
+test("a bad homepage is ignored and another repository's homepage is never used", async t => {
+  const web = [page("https://charts.example/")];
+  for (const homepage of ["http://charts.example", "javascript:alert(1)", "https://user@charts.example", "", null, 7, "https://github.com/acme"])
+    assert.deepEqual(await hrefs({ repo: { ...record, homepage }, web: [...web, page("https://github.com/acme/x")] }, t), [], String(homepage));
+  assert.deepEqual(await hrefs({ repo: { ...record, full_name: "other/demo", homepage: "https://charts.example" }, web }, t), []);
+});
