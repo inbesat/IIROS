@@ -1,0 +1,119 @@
+"use client";
+
+import Link from "next/link";
+import { type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import type { ProduckTraceExport, SSEStreamEvent } from "../../lib/schemas/scan.ts";
+import { GlassHeader } from "../findings/glass-header.tsx";
+import { ModeBanner } from "../findings/mode-banner.tsx";
+import { PackageBlocks } from "../findings/package-blocks.tsx";
+import { Plain } from "../findings/parts.tsx";
+import { ReportView } from "../findings/report-view.tsx";
+import { Activity } from "./activity.tsx";
+import { inputLabel, isReplay } from "./request.ts";
+import { ScanForm } from "./scan-form.tsx";
+import { createScanner, idle, isActive, type ScanState } from "./scanner-store.ts";
+import { statusText, traceFilename } from "./status.ts";
+
+function download(trace: ProduckTraceExport, replay: boolean) {
+  const url = URL.createObjectURL(new Blob([JSON.stringify(trace, null, 2)], { type: "application/json" }));
+  const link = Object.assign(document.createElement("a"), { href: url, download: traceFilename(trace, replay) });
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function Provisional({ events }: { events: SSEStreamEvent[] }) {
+  const flagged = events.flatMap(e => e.type === "package_flagged" ? [e.payload] : []);
+  if (!flagged.length) return null;
+  return (
+    <section className="mb-8" aria-labelledby="provisional-title">
+      <h2 id="provisional-title" className="text-xl font-semibold">Provisional findings</h2>
+      <p className="text-muted">The report has not arrived, so these are not final.</p>
+      <ul className="mt-3">
+        {flagged.map((p, i) => (
+          <li key={i} className="border-t border-line py-3">
+            <p className="verdict" data-verdict={p.verdict}><Plain>{p.headline}</Plain></p>
+            <p><Plain>{p.packageName}</Plain> <span className="text-muted">{p.ecosystem} <Plain>{p.version ?? "No exact version"}</Plain></span></p>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function ScanBar({ state: s, onStop, onRetry, onReset }: {
+  state: ScanState; onStop: () => void; onRetry: () => void; onReset: () => void;
+}) {
+  const title = useRef<HTMLDivElement>(null);
+  const active = isActive(s);
+  // Starting a scan hides the form, and finishing one removes the Stop button.
+  useEffect(() => {
+    if (document.activeElement === document.body || !document.activeElement?.checkVisibility()) title.current?.focus();
+  }, [s.run, active]);
+  const replay = isReplay(s.input);
+  return (
+    <section className="scan-bar" aria-label="Scan status">
+      <div className="min-w-0">
+        <div ref={title} tabIndex={-1} role="heading" aria-level={s.report ? 2 : 1} className="scan-title">
+          {replay ? "Replay" : active ? "Scanning" : "Scan"}: <Plain>{inputLabel(s.input!)}</Plain>
+        </div>
+        <p role="status"><Plain>{statusText(s)}</Plain></p>
+      </div>
+      <div className="flex flex-wrap gap-3">
+        {active && <button type="button" className="button" onClick={onStop}>Stop</button>}
+        {s.report && (
+          <button type="button" className="button" disabled={!s.trace} onClick={() => s.trace && download(s.trace, replay)}>
+            {s.trace ? "Download trace" : active ? "Preparing trace" : "No trace available"}
+          </button>
+        )}
+        {!active && s.status !== "complete" && <button type="button" className="button" onClick={onRetry}>Try again</button>}
+        {!active && <button type="button" className="button" onClick={onReset}>New scan</button>}
+      </div>
+    </section>
+  );
+}
+
+export function Scanner({ children }: { children: ReactNode }) {
+  const [scanner] = useState(() => createScanner());
+  const state = useSyncExternalStore(scanner.subscribe, scanner.getState, () => idle);
+  const [replayChosen, setReplayChosen] = useState(false);
+  const main = useRef<HTMLElement>(null);
+  const started = state.status !== "idle" && state.status !== "rejected";
+  useEffect(() => scanner.stop, [scanner]);
+
+  function reset() {
+    scanner.reset();
+    // Wait until the form is visible again before moving focus into it.
+    requestAnimationFrame(() => main.current?.querySelector<HTMLElement>(".segments input:checked")?.focus());
+  }
+
+  return (
+    <>
+      <ModeBanner sample={false} replay={started ? isReplay(state.input) : replayChosen} cutoff={state.report?.replayCutoff} />
+      <GlassHeader>
+        <p className="text-lg font-semibold">PhantomSBOM</p>
+        <Link href="/?sample=mixed" className="header-link">Sample reports</Link>
+      </GlassHeader>
+      <main ref={main} className="page-width pb-16">
+        <div hidden={started} className="landing">
+          <div>
+            {children}
+            <ScanForm rejection={state.status === "rejected" ? state.message || "The scanner refused this input." : ""}
+              onScan={scanner.start} onReplay={setReplayChosen} />
+          </div>
+          <PackageBlocks verdicts={Array(8).fill("GREEN_NO_SIGNALS")} caption="In a report, each block is a package and its core color follows the verdict." />
+        </div>
+        {started && (
+          <>
+            <ScanBar state={state} onStop={scanner.stop} onReset={reset} onRetry={() => scanner.start(state.input!)} />
+            {state.report ? <ReportView key={state.run} sample={false} report={state.report} events={state.events} /> : (
+              <div className="progress">
+                <Provisional events={state.events} />
+                <Activity events={state.events} />
+              </div>
+            )}
+          </>
+        )}
+      </main>
+    </>
+  );
+}

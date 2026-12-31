@@ -113,7 +113,7 @@ function start(canvas: HTMLCanvasElement, gl: WebGL2RenderingContext, program: W
   };
 }
 
-export function PackageBlocks({ verdicts }: { verdicts: Verdict[] }) {
+export function PackageBlocks({ verdicts, caption }: { verdicts: Verdict[]; caption?: string }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const shown = verdicts.slice(0, maxBlocks);
   const kinds = shown.join();
@@ -144,8 +144,8 @@ export function PackageBlocks({ verdicts }: { verdicts: Verdict[] }) {
     <figure className="blocks">
       <canvas ref={ref} aria-hidden="true" />
       <figcaption>
-        {verdicts.length > maxBlocks ? `The ${maxBlocks} most urgent of ${verdicts.length} listed packages, one per block.`
-          : "One block for each listed package."} The core color follows the verdict.
+        {caption ?? <>{verdicts.length > maxBlocks ? `The ${maxBlocks} most urgent of ${verdicts.length} listed packages, one per block.`
+          : "One block for each listed package."} The core color follows the verdict.</>}
       </figcaption>
     </figure>
   );

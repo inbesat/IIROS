@@ -14,21 +14,43 @@ const { Evidence } = await import("../../src/components/findings/evidence.tsx");
 const html = (element: ReactElement) => renderToStaticMarkup(element);
 const text = (element: ReactElement) => html(element).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
 
-for (const name of ["complete", "incomplete", "replay"] as const) {
+for (const name of ["mixed", "complete", "incomplete", "empty", "replay", "replay-suspicious"] as const) {
   test(name + " sample renders with its mode labels", () => {
-    const sample = loadSample(name);
-    const banner = text(createElement(ModeBanner, { sample: true, report: sample.report }));
+    const { report: r } = loadSample(name);
+    const banner = text(createElement(ModeBanner, { sample: true, replay: r.isReplay, cutoff: r.replayCutoff }));
     assert.match(banner, /SAMPLE/);
-    assert.equal(/REPLAY/.test(banner), name === "replay");
-    if (name === "replay") assert.match(banner, /cutoff 2026-\d\d-\d\d \d\d:\d\d UTC/);
-    const page = text(createElement(ReportView, { sample: true, report: sample.report }));
-    assert.match(page, /phantom-demo/);
-    for (const gap of sample.report.incompleteReasons) assert.ok(page.includes(gap), gap);
+    assert.equal(/REPLAY/.test(banner), name.startsWith("replay"));
+    if (r.isReplay) assert.match(banner, /cutoff 2026-\d\d-\d\d \d\d:\d\d UTC/);
+    const page = text(createElement(ReportView, { sample: true, events: [], report: r }));
+    for (const p of r.packages) assert.ok(page.includes(p.name), p.name);
+    for (const gap of r.incompleteReasons) assert.ok(page.includes(gap), gap);
+    for (const p of r.packages) {
+      const drawer = text(createElement(Evidence, { finding: p, titleId: "t" }));
+      for (const gap of p.couldNotCheck) assert.ok(drawer.includes(gap), gap);
+    }
   });
 }
 
+test("a disabled replay advisory check is neither a completed check nor a gap", () => {
+  const [finding] = loadSample("replay-suspicious").report.packages;
+  const page = text(createElement(Evidence, { finding, titleId: "t" }));
+  assert.match(page, /Advisory lookup Disabled for this replay/);
+  assert.match(page, /Case cutoff 2026-03-31 12:00 UTC/);
+  assert.match(page, /Checks run Offline comparison/);
+  assert.ok(!page.includes("Advisory checks disabled"));
+});
+
+test("replay sources become links and unsafe ones stay text", () => {
+  const finding = { ...f.clean, checksRun: ["Offline comparison",
+    "registry · 2026-03-30T00:00:00Z · https://example.com/source", "report · date unknown · javascript:alert(1)"] };
+  const page = html(createElement(Evidence, { finding, titleId: "t" }));
+  assert.match(page, /href="https:\/\/example\.com\/source"/);
+  assert.ok(!page.includes('href="javascript:'));
+  assert.match(page, /report · date unknown · javascript:alert\(1\)/);
+});
+
 test("counts match the summary and keep omitted deep checks separate", () => {
-  const page = text(createElement(ReportView, { sample: true, report: report(Object.values(f), 42, 34) }));
+  const page = text(createElement(ReportView, { sample: true, events: [], report: report(Object.values(f), 42, 34) }));
   assert.match(page, /Known advisory 2 /);
   assert.match(page, /Suspicious release 2 /);
   assert.match(page, /Incomplete 3 /);
@@ -75,23 +97,55 @@ test("advisory, investigation and context gaps are explicit", () => {
 
 test("button names expose hidden characters", () => {
   const finding = { ...f.clean, name: "safe\u202Egnp" };
-  assert.match(html(createElement(ReportView, { sample: true, report: report([finding]) })),
+  assert.match(html(createElement(ReportView, { sample: true, events: [], report: report([finding]) })),
     /aria-label="View evidence for safe\[U\+202E\]gnp 1\.0\.0"/);
 });
 
 test("an empty report explains itself", () => {
-  const page = text(createElement(ReportView, { sample: true, report: report([]) }));
+  const page = text(createElement(ReportView, { sample: true, events: [], report: report([]) }));
   assert.match(page, /No dependencies found/);
-  assert.ok(!/<table/.test(html(createElement(ReportView, { sample: true, report: report([]) }))));
+  assert.ok(!/<table/.test(html(createElement(ReportView, { sample: true, events: [], report: report([]) }))));
 });
 
 test("no rendered state claims a package is safe or malicious", () => {
   const pages = Object.values(f).map(finding => text(createElement(Evidence, { finding, titleId: "t" })));
-  pages.push(text(createElement(ReportView, { sample: true, report: report(Object.values(f)) })));
+  pages.push(text(createElement(ReportView, { sample: true, events: [], report: report(Object.values(f)) })));
   for (const page of pages) assert.ok(!/\b(is safe|compromised|malicious|probability)\b/i.test(page));
 });
 
 test("the triage note appears only beside a score", () => {
   assert.match(text(createElement(Evidence, { finding: f.below, titleId: "t" })), /triage aid/i);
   assert.ok(!/triage aid/i.test(text(createElement(Evidence, { finding: f.range, titleId: "t" }))));
+});
+
+test("publisher changes never show an email address", () => {
+  const drawer = (before: string, after: string) => {
+    const finding = structuredClone(f.suspicious);
+    Object.assign(finding.behavioralSignals[0], { before, after });
+    const kept = structuredClone(finding);
+    const page = text(createElement(Evidence, { finding, titleId: "t" }));
+    const row = text(createElement(ReportView, { sample: true, events: [], report: report([{ ...finding,
+      behavioralSignals: [finding.behavioralSignals[0]], takeoverRiskScore: 40 }]) }));
+    assert.deepEqual(finding, kept);
+    for (const shown of [page, row]) assert.ok(!/@|test\.invalid/.test(shown), shown);
+    return page;
+  };
+  assert.match(drawer("first <a@test.invalid>, second <b@test.invalid>", "third <c@test.invalid>"),
+    /Before first, second After third/);
+  const same = /Same name, different email address/;
+  assert.match(drawer("first <a@test.invalid>", "first <c@test.invalid>"), same);
+  assert.match(drawer("first <a@test.invalid>, second <b@test.invalid>", "first <c@test.invalid>"), same);
+  assert.ok(!same.test(drawer("first <a@test.invalid>", "third")));
+  // A name can itself be an address, or be missing.
+  assert.match(drawer("first", "c@test.invalid <c@test.invalid>"), /After Email address hidden/);
+  assert.match(drawer("first", "<c@test.invalid>"), /After Name not recorded/);
+  assert.match(drawer("", "third"), /Before Not recorded After third/);
+});
+
+test("the latest author never shows an email address", () => {
+  const finding = structuredClone(f.suspicious);
+  finding.repoMetadata.latestAuthor = "c@test.invalid";
+  const page = text(createElement(Evidence, { finding, titleId: "t" }));
+  assert.match(page, /Latest author Email address hidden/);
+  assert.ok(!page.includes("test.invalid"));
 });
