@@ -31,8 +31,9 @@ async function run(names: string[], { reply = metadata, ports, signal = new Abor
     open: () => ({
       async call(tool, code, abort) {
         const goal = code.includes("osv:post") ? "osv" : code.includes("{repo}/releases") ? "releases" :
-          code.includes("{repo}/issues") ? "issues" : "repository";
+          code.includes("{repo}/issues") ? "issues" : code.includes("exa:post") ? "web" : "repository";
         log.push(tool + " " + goal);
+        if (goal === "web") return { count: 0 };
         if (tool === "search") return goal === "osv" ? osv :
           github("/repos/{owner}/{repo}" + (goal === "repository" ? "" : "/" + goal));
         if (goal === "osv") return { status: 200, truncated: false, body: {} };
@@ -75,7 +76,7 @@ test("archived status is looked up after advisories, release reviews and investi
   assert.deepEqual(archived, [true, true]);
   const first = log.indexOf("search repository");
   assert.deepEqual(log.slice(first), ["search repository", "execute repository", "execute repository"]);
-  for (const earlier of ["execute osv", "npm b", "execute releases", "execute issues"])
+  for (const earlier of ["execute osv", "npm b", "execute releases", "execute issues", "search web"])
     assert.ok(log.includes(earlier) && log.lastIndexOf(earlier) < first, earlier);
 });
 
@@ -87,8 +88,8 @@ test("packages that share a repository share one lookup", async () => {
 
 // Three packages use 1 OSV search, 3 OSV calls and 3 registry reads, and could each be investigated later.
 const used = 7;
-const kept = 3 * 8;
-test("only spare calls are used, so Investigate further keeps its eight calls per package", async () => {
+const kept = 3 * 10;
+test("only spare calls are used, so Investigate further keeps its ten calls per package", async () => {
   const some = await run(["a", "b", "c"], { budget: { remaining: used + kept + 2 } });
   assert.deepEqual(some.archived, [true, null, null]);
   assert.equal(some.left, kept);
@@ -98,9 +99,9 @@ test("only spare calls are used, so Investigate further keeps its eight calls pe
   assert.equal(none.left, kept + 1);
 });
 test("packages investigated during the scan need no further reserve", async () => {
-  // Each investigation makes two calls here, after one search for releases and one for issues.
+  // Each investigation makes two calls here, after one search each for releases, issues and the web.
   const { archived, left } = await run(["a", "b", "c"], { ports: { isSuspicious: () => true },
-    budget: { remaining: used + 8 + 4 } });
+    budget: { remaining: used + 9 + 4 } });
   assert.deepEqual(archived, [true, true, true]);
   assert.equal(left, 0);
 });

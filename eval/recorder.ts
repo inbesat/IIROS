@@ -1,6 +1,7 @@
 import type { Session } from "../src/lib/mcp/client.ts";
+import { LIMITS } from "../src/lib/mcp/io.ts";
 
-const LIMIT = 4194304; // The app's metadata limit. One byte more is enough to reproduce "oversized".
+const LIMIT = LIMITS["npm registry"] * 1048576; // One byte more is enough to reproduce "oversized".
 type Saved = { ok: true; value: unknown } | { ok: false };
 type Page = { bytes: Uint8Array<ArrayBuffer>; status: number; type: string };
 

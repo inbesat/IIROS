@@ -44,8 +44,8 @@ test("GitHub presets preserve scan options and repository validation", () => {
 test("valid discriminants, defaults and boundary limits", () => {
   for (const input of [manifest, repo, { inputType: "preset", presetId: "preset-live-repo" }]) {
     assert.deepEqual(ScanRequest.parse({ ...input, options: {} }).options,
-      { maxForensicPackages: 40, maxInvestigations: 5 });
-    ScanRequest.parse({ ...input, options: { maxForensicPackages: 40, maxInvestigations: 0 } });
+      { maxForensicPackages: 150, maxInvestigations: 5 });
+    ScanRequest.parse({ ...input, options: { maxForensicPackages: 150, maxInvestigations: 0 } });
   }
 });
 test("reject mixed inputs, unsafe URLs, missing fields and invalid limits", () => {
@@ -54,7 +54,7 @@ test("reject mixed inputs, unsafe URLs, missing fields and invalid limits", () =
     { ...manifest, manifestContent: " " }, { ...manifest, manifestFilename: "install.sh" },
     ...["http://github.com/a/b","https://github.com.evil.invalid/a/b","https://user@github.com/a/b",
       "https://github.com/a/b?key=value","https://github.com/a/b/tree/main"].map(githubUrl => ({ ...repo, githubUrl })),
-    ...[{maxInvestigations:6},{maxInvestigations:-1},{maxForensicPackages:41},
+    ...[{maxInvestigations:6},{maxInvestigations:-1},{maxForensicPackages:151},
       {maxForensicPackages:1.5}].map(options => ({ ...manifest, options })),
   ]) assert.equal(ScanRequest.safeParse(bad).success, false);
 });

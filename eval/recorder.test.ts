@@ -27,8 +27,8 @@ test("recording stops just past the app's size limit", async () => {
   const r = createRecorder(async () => new Response(endless, { headers: { "content-type": "application/json" } }),
     () => { throw Error("unused"); });
   const body = await (await r.live.get("https://x.test/big")).arrayBuffer();
-  assert.ok(body.byteLength > 4194304);
-  assert.ok(sent < 8388608);
+  assert.ok(body.byteLength > 48 * 1048576);
+  assert.ok(sent < 53 * 1048576);
 });
 
 test("failures replay as failures, for reads and provider calls", async () => {

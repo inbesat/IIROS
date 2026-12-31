@@ -6,7 +6,7 @@ On Render, leave the health check path empty, because the login answers 401. The
 
 ## Before you make it public
 
-1. **Protect the Produck credits.** A scan can use up to 160 outside calls, many of them to Produck, so one visitor can use the daily limit of 1,000 Produck calls, or a 500-credit free plan, within minutes. Set `DEMO_PASSWORD` as described under [Password](#password). Without it the app has no login. Watch the credit balance during the demo.
+1. **Protect the Produck credits.** A scan can use up to 400 outside calls, many of them to Produck, so one visitor can use the daily limit of 1,000 Produck calls, or a 500-credit free plan, within minutes. Set `DEMO_PASSWORD` as described under [Password](#password). Without it the app has no login. Watch the credit balance during the demo.
 2. **Set the spend limits** listed under [Spending](#spending). The code cannot set them.
 3. **Decide about the Git history.** Older commits of `fixtures/axios-replay.ts` contain two real email addresses, which are also in npm's public records and news reports. Commits also show their authors' addresses. Making the repository public publishes both. Removing them means rewriting history, which the whole team must agree on.
 
@@ -16,11 +16,11 @@ On Render, leave the health check path empty, because the login answers 401. The
 | --- | --- |
 | One long-running Node process, exactly one instance | Reviews, previews, rate limits and daily limits live in memory |
 | Node 22.15 or newer. Tested on 24.14.1 only | `engines` has no upper limit, so pin the version at the host |
-| Streaming responses of at least 45 seconds, without buffering | Scans stream their progress |
+| Streaming responses of at least 60 seconds, without buffering | Scans stream their progress |
 | The original `Host` header | Reviews refuse a request whose `Origin` does not match it |
 | HTTPS | The session cookie is `Secure` when the page is served over HTTPS |
 | Outbound HTTPS | To agentic.tryproduck.com, registry.npmjs.org, pypi.org, raw.githubusercontent.com and the selected model host (api.groq.com or api.openai.com) |
-| 512 MB of memory | Measured peak was 143 MB with three scans at once, on Windows |
+| 512 MB of memory | The largest npm records (next, vite, typescript and five more) in one scan peaked at about 270 MB on Windows, without the web server, with Node's heap capped at 160 to 256 MB. Without a cap it reached 367 MB, so set `NODE_OPTIONS=--max-old-space-size=256` on a 512 MB host |
 
 Do not use serverless functions or more than one instance for the full app. If you must, leave `PHANTOM_SINGLE_PROCESS` unset. Scans and replays still work, reviews and alerts turn off, and each instance then has its own limits.
 
@@ -63,7 +63,7 @@ The app never logs the password or puts it in a response or trace.
 
 1. Record the previous artifact, commit and environment configuration securely. Check out the approved revision in a fresh app directory on Node 24.14.1.
 2. Run `npm ci --include=dev`, `npm run typecheck`, `npm run lint`, `npm test` and `npm run build`. Store the complete app including .next, public assets and runtime modules.
-3. Inject the server variables above at runtime. Use a single supervised instance. Run `npm run start -- --hostname 127.0.0.1 --port 3000` behind a local TLS proxy. Forward Host and original protocol. Disable response buffering and caching for /api. Set the upstream read timeout to at least 60 seconds.
+3. Inject the server variables above at runtime. Use a single supervised instance. Run `npm run start -- --hostname 127.0.0.1 --port 3000` behind a local TLS proxy. Forward Host and original protocol. Disable response buffering and caching for /api. Set the upstream read timeout to at least 75 seconds.
 4. Before routing demo traffic, perform the checks below. Reject the release if progress arrives only at completion or private routes bypass authentication.
 
 ## Check the deployment
@@ -100,10 +100,12 @@ There is no database, so nothing needs restoring. A restart ends running scans, 
 
 | Limit | Value | Set by |
 | --- | --- | --- |
-| Calls per scan, including later investigations | 160 | Code |
-| Investigations | 5 per scan, 8 calls each | Code |
+| Calls per scan, including later investigations | 400 | Code |
+| Investigations | 5 per scan, 10 calls each | Code |
 | Produck calls | 1,000 per UTC day | Code, resets on restart |
-| Model calls | 25 per UTC day, 512 output tokens each | Code, resets on restart |
+| Web searches | 50 per UTC day. One for each investigation and project summary | Code, resets on restart |
+| Model explanations | 25 per UTC day, 512 output tokens each | Code, resets on restart |
+| Project summaries | 100 per UTC day, 900 output tokens each. Repeats within an hour are free | Code, resets on restart |
 | Produck plan | Free: 500 credits, no card. Pro: $10 a month for 2,000 | Account owner |
 | Groq monthly limit | Blocks calls at the amount you choose. Paid plans only | Organization owner, under Settings, Billing, Limits |
 
@@ -114,7 +116,8 @@ Plan details were read on 2026-12-31. Produck does not say on its pricing page h
 | Control | Checked on a running server |
 | --- | --- |
 | 12 scan requests a minute for the whole server, including invalid ones | The 13th got 429 |
-| 3 scans at once | The 4th got 429 |
+| 3 scans at once, including those from coding agents | The 4th got 429 |
+| 12 project summaries a minute, 3 at once | Tests only |
 | Login on every page, file and API route while `DEMO_PASSWORD` is set | 401 without it |
 | 1 MiB per scan, 4 KiB per review request | Larger requests got 400 |
 | JSON only on every route, and the page's own origin for reviews and alerts | Others got 400 |
