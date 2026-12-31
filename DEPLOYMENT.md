@@ -76,6 +76,12 @@ The app never logs the password or puts it in a response or trace.
 6. Stop ends a running scan, and Download trace saves a file.
 7. The page works on a phone.
 
+### MCP and evidence readiness
+
+Check unauthenticated POST requests to `/api/mcp` and `/api/about` for 401 when protected. Allow Streamable HTTP POST with JSON and event-stream Accept headers. Preserve Host and the original Origin. Keep response buffering off. In a local production rehearsal run `node demo/mcp.mjs` and `node demo/mcp.mjs --manifest`. Verify scan IDs, missing coverage and exact-version handling. Test the deployed URL only after team approval using a configured MCP client. The local SDK example is loopback-only.
+
+Check that the selected project summary shows only matched repository details, and web references are labelled unverified. Check expired reviews after a restart and rehearse the rollback below before sharing access.
+
 ### Health check
 
 The app has no health route. For a port check, use the app's port. For a full check that spends no credits, run the offline replay and look for `final_report`:
@@ -103,9 +109,9 @@ There is no database, so nothing needs restoring. A restart ends running scans, 
 | Calls per scan, including later investigations | 400 | Code |
 | Investigations | 5 per scan, 10 calls each | Code |
 | Produck calls | 1,000 per UTC day | Code, resets on restart |
-| Web searches | 50 per UTC day. One for each investigation and project summary | Code, resets on restart |
+| Web searches | 50 per UTC day. Shared between investigations and project summaries, including retries | Code, resets on restart |
 | Model explanations | 25 per UTC day, 512 output tokens each | Code, resets on restart |
-| Project summaries | 100 per UTC day, 900 output tokens each. Repeats within an hour are free | Code, resets on restart |
+| Project summaries | 100 per UTC day, 900 output tokens each. Successful AI summaries may be cached for an hour | Code, resets on restart |
 | Produck plan | Free: 500 credits, no card. Pro: $10 a month for 2,000 | Account owner |
 | Groq monthly limit | Blocks calls at the amount you choose. Paid plans only | Organization owner, under Settings, Billing, Limits |
 

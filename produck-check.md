@@ -49,6 +49,20 @@ Both commands passed. Exit zero includes discovery-only and connection-required 
 
 P2 can use the observed OSV shape and direct registry metadata as implementation guidance. P3 should show unavailable checks explicitly and distinguish direct calls from Produck. No schema or shared contract changed. Phase 2 requires the separate baseline prompt. P2 and P3 implementation waits for the merged baseline and its commit hash.
 
+## Latest live check, 2026-12-31 at 15:07 UTC
+
+From a local production build at `f36a0d8`. These are the newest results. The two sections below and above are older records.
+
+| Service through Produck | Result | Evidence |
+| --- | --- | --- |
+| OSV advisories | Answered every lookup, one at a time and in a batch of 20 | [latest-live-scan.json](traces/latest-live-scan.json), [latest-repository.json](traces/latest-repository.json) |
+| Exa web search | Answered in an investigation, a repository scan and a project summary | [latest-investigation.jsonl](traces/latest-investigation.jsonl), [latest-project-summary.jsonl](traces/latest-project-summary.jsonl) |
+| GitHub public issues | HTTP 200 for lodash, HTTP 301 for another project | The investigation and repository files |
+| GitHub public repository record | Failed every time, mostly with HTTP 502. The one retry failed too | All four files |
+| GitHub releases, tags and global advisories | Found, but need an account connection | The investigation and repository files |
+
+Direct calls to npm, raw.githubusercontent.com and the model provider also worked. They are not Produck calls. No live scan has recorded a recovery.
+
 ## Update, 2026-12-31: what the finished app uses
 
 The probe above is the Phase 1 record and is unchanged. This is what later live scans and investigations showed.

@@ -1,23 +1,32 @@
 # Detection evaluation
 
-Twenty current releases, frozen in `versions.json` before the first score, and two offline replays. The rules were fixed beforehand in [PLAN.md](PLAN.md). Three live runs on 2026-12-31 are saved, and none has been replaced or edited.
+Twenty current releases, frozen in `versions.json` before the first score, and two offline replays. The rules were fixed beforehand in [PLAN.md](PLAN.md). Four live runs on 2026-12-31 are saved, and none has been replaced or edited.
 
 ## Results
 
-| Measure | `initial` | `stabilization` | `postbuild` |
-| --- | ---: | ---: | ---: |
-| Tested commit | `d068261` | `24fd418` | `7577c5a` |
-| Comparison releases | 20 | 20 | 20 |
-| Completed | 11 | 4 | 11 |
-| Incomplete | 9 | 16 | 9 |
-| Known advisories | 0 | 0 | 0 |
-| Flagged, out of completed | 0 of 11 | 0 of 4 | 0 of 11 |
-| Median duration, completed cases | 2,735 ms | 3,576 ms | 3,470 ms |
-| Same result when repeated on the same responses | 20 of 20 | 20 of 20 | 20 of 20 |
+| Measure | `initial` | `stabilization` | `postbuild` | `audit-v3` |
+| --- | ---: | ---: | ---: | ---: |
+| Tested commit | `d068261` | `24fd418` | `7577c5a` | `f36a0d8` |
+| Comparison releases | 20 | 20 | 20 | 20 |
+| Completed | 11 | 4 | 11 | 14 |
+| Incomplete | 9 | 16 | 9 | 6 |
+| Known advisories | 0 | 0 | 0 | 0 |
+| Flagged, out of completed | 0 of 11 | 0 of 4 | 0 of 11 | 0 of 14 |
+| Median duration, completed cases | 2,735 ms | 3,576 ms | 3,470 ms | 6,382 ms |
+| Same result when repeated on the same responses | 20 of 20 | 20 of 20 | 20 of 20 | 20 of 20 |
+
+`audit-v3` tested the current detection code. The other three describe older code. All four used the same frozen list, SHA-256 `2cca5d6c…`.
 
 Always read the flagged count with the incomplete count. An incomplete case is not a pass.
 
-### Why the middle run completed fewer cases
+### What changed in `audit-v3`
+
+- **react, vite and @types/node now complete.** Their npm records were over the old 4 MiB limit. The limit is now 48 MiB. TypeScript can be read too, but has fewer than two earlier 7.x releases to compare.
+- **All four Python releases stay incomplete.** We can now read their upload proofs. But PyPI cannot tell us which file an installer would pick, so whether build code runs stays unknown. That is an essential check, and we do not guess it.
+- **Advisory coverage was full for all 20 releases.**
+- **Completed cases took longer.** The runs were hours apart on one laptop, with different load and more data to read. We did not measure the cause.
+
+### Why `stabilization` completed fewer cases
 
 In `stabilization`, the advisory lookup through Produck was unavailable for the first 12 releases, express to @types/node, and worked for the last 8. That turned 7 releases that complete in the other runs into incomplete ones. The other 5 are incomplete in every run.
 
@@ -27,18 +36,20 @@ In `stabilization`, the advisory lookup through Produck was unavailable for the 
 
 This points to a temporary problem between the app and Produck. The runs did not record an HTTP status, so the cause is unknown. One good run shows that the lookup recovered, not that it cannot happen again.
 
-The medians are not a speed comparison. The middle one covers only 4 cases, and each run is a single pass on one computer.
+The medians are not a speed comparison. The `stabilization` one covers only 4 cases, and each run is a single pass on one computer.
 
-### After the last run
+### Fixes after `postbuild`
 
-Two transport fixes came later (`d1bcd5e` and `5134c22`). The app now reads the HTTP status inside a Produck error, so it can retry a 502, 503 or 504 once. We cannot say whether that would have helped the middle run. Scoring did not change: all 60 saved cases give the same verdict, score, signals and gaps when rescored offline with the final code.
+Two transport fixes came later (`d1bcd5e` and `5134c22`), and `audit-v3` includes them. The app now reads the HTTP status inside a Produck error, so it can retry a 502, 503 or 504 once. We cannot say whether that would have helped the `stabilization` run. No scoring rule changed: all 80 saved cases give the same verdict, score, signals and gaps when rescored offline with the current code.
 
 | Replay, offline and reported separately | Score | Verdict |
 | --- | ---: | --- |
 | axios 1.14.1 | 100 | Suspicious release, five signals |
 | axios 0.30.4 | 55 | Incomplete. Two signals, but its provenance is not documented |
 
-The outcomes below are from `initial` and `postbuild`, which agree on every release.
+The replays gave the same result in all four runs.
+
+Outcomes in `audit-v3`:
 
 | Release | Outcome | Reason if incomplete, or gap |
 | --- | --- | --- |
@@ -53,29 +64,29 @@ The outcomes below are from `initial` and `postbuild`, which agree on every rele
 | yargs 18.2.1 | Below threshold | |
 | uuid 14.0.3 | Below threshold | |
 | follow-redirects 1.16.3 | Below threshold | |
-| react 19.3.1 | Incomplete | npm record over 4 MiB |
-| typescript 7.1.2 | Incomplete | npm record over 4 MiB |
-| vite 8.4.6 | Incomplete | npm record over 4 MiB |
-| @types/node 26.6.12 | Incomplete | npm record over 4 MiB |
-| commander 15.1.0 | Incomplete | Only one earlier 15.x release |
-| requests 2.34.2 | Incomplete | PyPI lacks provenance and install script data |
+| react 19.3.1 | Below threshold | |
+| vite 8.4.6 | Below threshold | Source check missing: no gitHead, and GitHub is not connected |
+| @types/node 26.6.12 | Below threshold | Same as vite |
+| typescript 7.1.2 | Incomplete | Fewer than two earlier 7.x releases |
+| commander 15.1.0 | Incomplete | Fewer than two earlier 15.x releases |
+| requests 2.34.2 | Incomplete | Install scripts could not be compared |
 | flask 3.1.3 | Incomplete | Same |
 | numpy 2.6.0 | Incomplete | Same, and dependency lists could not be compared |
-| pydantic 2.14.4 | Incomplete | Same |
+| pydantic 2.14.4 | Incomplete | Install scripts could not be compared |
 
-"Below threshold" is not a safety claim. All 11 scored 0.
+"Below threshold" is not a safety claim. All 14 scored 0.
 
 ## Limitations
 
-- **Small sample.** Zero flags in 11 releases does not show a zero false alarm rate. For a random sample of that size, the true rate could still be as high as about 24% (95% bound), and these packages were hand-picked, not random.
-- **No Python result.** All four PyPI cases are incomplete here. The scanner has since started reading PyPI's upload proofs and wheels, so a new run would differ. These recorded runs were not changed.
-- **One rule was barely tested.** None of the 11 completed releases added a dependency, so the young-dependency lookup never ran on them.
+- **Small sample.** Zero flags in 14 releases does not show a zero false alarm rate. For a random sample of that size, the true rate could still be as high as about 19% (95% bound), and these packages were hand-picked, not random.
+- **No Python result.** All four PyPI cases are incomplete in every run. The evaluation says nothing about Python detection.
+- **One rule was barely tested.** None of the 11 releases that completed in `initial` added a dependency, so the young-dependency lookup never ran on them.
 - **A known false alarm source did not appear.** LOST_TRUSTED_PUBLISHING would flag the normal axios 0.30.3 release (PLAN.md, section 3). That package is not in this list.
-- **GitHub is not connected in Produck.** Source tags, archived status and GitHub advisory details were unavailable. This left a gap in one completed case and changed no verdict.
+- **GitHub is not connected in Produck.** Source tags, archived status and GitHub advisory details were unavailable. This left a gap in three completed `audit-v3` cases and changed no verdict.
 - **The replays show one incident.** They are reconstructed from later reports and do not measure general accuracy.
 - **Durations come from one computer**, with one release per scan.
 
-There has been no tuning. No rule, weight, release or saved result changed between runs.
+There has been no tuning. No rule, weight, threshold, release or saved result changed between runs. What the scanner can read did change, as described above.
 
 ## Commands
 
@@ -91,7 +102,7 @@ Score the evidence of the latest run again, offline, and recount with any human 
 node --conditions=react-server --experimental-strip-types eval/run.ts --check
 ```
 
-Run everything live. This takes about a minute and needs `PRODUCK_API_KEY` in `.env.local`:
+Run everything live. This takes about two minutes and needs `PRODUCK_API_KEY` in `.env.local`:
 
 ```sh
 node --conditions=react-server --experimental-strip-types --env-file=.env.local eval/run.ts --label <name> --reason "<why>"
