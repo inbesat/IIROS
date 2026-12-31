@@ -124,9 +124,9 @@ POST `{"githubUrl":"https://github.com/owner/repo"}` to /api/about from the page
 
 ## Evidence boundaries
 
-`advisoryCoverage` and `comparisonCoverage` describe different operations. PyPI `repoMetadata.distributions` reports available file types. The installer, platform and hooks remain unknown. A wheel never proves installation.
+`advisoryCoverage` and `comparisonCoverage` describe different operations. PyPI `repoMetadata.distributions` reports available file types. The installer, platform and hooks remain unknown. A wheel never proves installation. The install check only asks whether a Python release relies more on a source build than the previous one.
 
-`POST /api/about` validates GitHub full_name before using details. A README can stand alone. Cached responses have `cached: true` and no fresh events. Its Exa links and the investigation’s `issueLeads` and `webReports` are unverified references. `webStatus` distinguishes skipped, unavailable, no_results and leads. A version mention or reassuring language is a headline classification only. Titles stay out of model inputs and risk assessment.
+`POST /api/about` validates GitHub full_name before using details. A README can stand alone. Cached responses have `cached: true` and no fresh events. Its Exa links must match the GitHub homepage, a README site under the project or owner name, or an address with the exact owner and repository. The links and the investigation’s `issueLeads` and `webReports` are unverified references. `webStatus` distinguishes skipped, unavailable, no_results and leads. A version mention or reassuring language is a headline classification only. Titles stay out of model inputs and risk assessment.
 
 ## MCP
 

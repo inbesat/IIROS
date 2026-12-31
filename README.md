@@ -245,16 +245,17 @@ The first matching row decides the verdict:
 
 ## Results
 
-We fixed the rules and chose 20 current releases before scoring them, then ran the same set four times on 31 December 2026. Every run is kept.
+We fixed the rules and chose 20 current releases before scoring them, then ran the same set five times on 31 December 2026. Every run is kept.
 
 | Run | Completed | Incomplete | Flagged | Median, completed |
 | --- | ---: | ---: | ---: | ---: |
 | `initial` | 11 | 9 | 0 | 2.7 s |
 | `stabilization` | 4 | 16 | 0 | 3.6 s |
 | `postbuild` | 11 | 9 | 0 | 3.5 s |
-| `audit-v3`, current code | 14 | 6 | 0 | 6.4 s |
+| `audit-v3` | 14 | 6 | 0 | 6.4 s |
+| `python-comparison`, current code | 18 | 2 | 0 | 6.5 s |
 
-The `stabilization` run lost its first 12 advisory lookups to a temporary problem reaching the service. In `audit-v3`, three npm releases completed that were too large to read before. TypeScript, commander and all four Python packages stayed incomplete. Zero flags in 14 completed releases is not a false alarm rate. The sample is small and hand-picked, and incomplete cases are not passes. See the [method and limitations](eval/README.md).
+The `stabilization` run lost its first 12 advisory lookups to a temporary problem reaching the service. In `audit-v3`, three npm releases completed that were too large to read before. `python-comparison` completed the four Python packages, because we changed how Python releases are compared after seeing the earlier runs. TypeScript and commander stayed incomplete. Zero flags in 18 completed releases is not a false alarm rate. The sample is small and hand-picked, and incomplete cases are not passes. See the [method and limitations](eval/README.md).
 
 **REPLAY, offline.** Two axios releases from one incident, rebuilt from later public reports, with the advisory check turned off. They do not measure accuracy.
 
@@ -273,7 +274,7 @@ Distinct Python conditions stay separate. We count declarations after deduplicat
 
 - **GitHub is not connected in Produck.** Tags, releases and global advisories are unavailable. A release without a recorded source commit gets a gap instead of a source check.
 - **Archived status is often unknown.** The scan looks it up last, for 5 seconds at most, and only with calls it can spare. Missing or renamed repository identities leave status unknown. Check the evidence gaps.
-- **Python distribution uncertainty.** Upload proofs and available wheels or sources describe published files. No target platform, selected artifact, installation hooks or installed version is verified. Essential missing checks leave Python results incomplete unless a known advisory takes priority.
+- **Python distribution uncertainty.** Upload proofs and available wheels or sources describe published files. We do not know which file an installer will pick, and we do not read build code. We check whether a release relies more on building from source than the previous one did. If it does, or if we cannot tell, the result is incomplete unless a known advisory takes priority. A change inside existing build code is not seen.
 - **Large projects get fewer release comparisons.** A scan stops at 60 seconds, 400 outside calls, 500 entries and 150 release comparisons. Every exact version can still get its advisory lookup. The report lists what was left out.
 - **A web search can miss a report.** Finding nothing is not evidence that a release is fine.
 - **Arbitrary ranges are not resolved.** An entry without an exact version is incomplete, so a lockfile gives better results than `package.json`.

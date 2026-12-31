@@ -18,7 +18,7 @@ All exits 0. npm test 446/446, eval tests 16/16, zero skipped, eval/run.ts --che
 
 ## Handoff to Opus — user requested switch
 
-Read the original full brief at C:/Users/Lenovo/.codex/attachments/a4aa8e0d-d409-4bd7-a285-c268125da4d6/Pasted text.txt. Continue on fix/final-audit-v3. No external publishing, changes to credentials, messages or scanned package installation. Preserve working changes and historical captures.
+Read the original full brief, which is kept outside this repository. Continue on fix/final-audit-v3. No external publishing, changes to credentials, messages or scanned package installation. Preserve working changes and historical captures.
 
 - cef30a5 Exa retry cap and baseline. dab5779 identity validation, neutral web/issue leads, UI and regression tests. ff54a8b lock reconciliation, registry checks, PyPI uncertainty, structured MCP outputs, demo/mcp.mjs. f36a0d8 API documentation.
 - Focused suites passed 93 context, 115 parser/integration, 45 registry/SDK (including 12 SDK), 1 budget. Overlap, do not add together. Intermediate production build passed (v3prebuild.log), typecheck and focused lint passed. Final suite still required. README.md and DEPLOYMENT.md partially edited and uncommitted.
@@ -39,3 +39,8 @@ All queued jobs from the handoff had finished with EXIT 0, so none was rerun. Th
 - Final results are in FINAL-AUDIT.md.
 
 Left for the team: push, pull request, merge, deployment check, video and submission.
+
+## Follow-up, same day
+
+- `9ebdb0c` compares Python releases with the previous one on source builds. `f50eec0` accepts a project's own website. Fifth evaluation run `python-comparison` on `f50eec0`: 18 completed, 2 incomplete, 0 flagged.
+- Main tests 490/490, evaluation tests 16/16, browser tests 37/37, type check and lint clean, 100 of 100 saved cases rescore the same.

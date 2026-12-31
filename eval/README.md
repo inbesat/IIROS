@@ -1,28 +1,34 @@
 # Detection evaluation
 
-Twenty current releases, frozen in `versions.json` before the first score, and two offline replays. The rules were fixed beforehand in [PLAN.md](PLAN.md). Four live runs on 2026-12-31 are saved, and none has been replaced or edited.
+Twenty current releases, frozen in `versions.json` before the first score, and two offline replays. The rules were fixed beforehand in [PLAN.md](PLAN.md). Five live runs on 2026-12-31 are saved, and none has been replaced or edited.
 
 ## Results
 
-| Measure | `initial` | `stabilization` | `postbuild` | `audit-v3` |
-| --- | ---: | ---: | ---: | ---: |
-| Tested commit | `d068261` | `24fd418` | `7577c5a` | `f36a0d8` |
-| Comparison releases | 20 | 20 | 20 | 20 |
-| Completed | 11 | 4 | 11 | 14 |
-| Incomplete | 9 | 16 | 9 | 6 |
-| Known advisories | 0 | 0 | 0 | 0 |
-| Flagged, out of completed | 0 of 11 | 0 of 4 | 0 of 11 | 0 of 14 |
-| Median duration, completed cases | 2,735 ms | 3,576 ms | 3,470 ms | 6,382 ms |
-| Same result when repeated on the same responses | 20 of 20 | 20 of 20 | 20 of 20 | 20 of 20 |
+| Measure | `initial` | `stabilization` | `postbuild` | `audit-v3` | `python-comparison` |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Tested commit | `d068261` | `24fd418` | `7577c5a` | `f36a0d8` | `f50eec0` |
+| Comparison releases | 20 | 20 | 20 | 20 | 20 |
+| Completed | 11 | 4 | 11 | 14 | 18 |
+| Incomplete | 9 | 16 | 9 | 6 | 2 |
+| Known advisories | 0 | 0 | 0 | 0 | 0 |
+| Flagged, out of completed | 0 of 11 | 0 of 4 | 0 of 11 | 0 of 14 | 0 of 18 |
+| Median duration, completed cases | 2,735 ms | 3,576 ms | 3,470 ms | 6,382 ms | 6,524 ms |
+| Same result when repeated on the same responses | 20 of 20 | 20 of 20 | 20 of 20 | 20 of 20 | 20 of 20 |
 
-`audit-v3` tested the current detection code. The other three describe older code. All four used the same frozen list, SHA-256 `2cca5d6c…`.
+`python-comparison` tested the current detection code. The other four describe older code. All five used the same frozen list, SHA-256 `2cca5d6c…`.
 
 Always read the flagged count with the incomplete count. An incomplete case is not a pass.
+
+### What changed in `python-comparison`
+
+- **All four Python releases now complete.** The install script check asks whether a release adds something new. For Python it now compares how much this release and the previous one rely on building from source. If that did not grow, the release added no new build step.
+- **We made this change after seeing the earlier runs.** It was not in the plan. It changes how one check is decided, not a weight, the threshold or the frozen list. The extra completed cases are not independent proof that the check works.
+- **It does not read build code.** A package that already builds from source could change that code, and we would not see it. Each Python result still says that the chosen file depends on the environment.
 
 ### What changed in `audit-v3`
 
 - **react, vite and @types/node now complete.** Their npm records were over the old 4 MiB limit. The limit is now 48 MiB. TypeScript can be read too, but has fewer than two earlier 7.x releases to compare.
-- **All four Python releases stay incomplete.** We can now read their upload proofs. But PyPI cannot tell us which file an installer would pick, so whether build code runs stays unknown. That is an essential check, and we do not guess it.
+- **All four Python releases stayed incomplete.** We could read their upload proofs. But PyPI cannot tell us which file an installer would pick, so this version left the install check undecided for every Python release.
 - **Advisory coverage was full for all 20 releases.**
 - **Completed cases took longer.** The runs were hours apart on one laptop, with different load and more data to read. We did not measure the cause.
 
@@ -40,16 +46,16 @@ The medians are not a speed comparison. The `stabilization` one covers only 4 ca
 
 ### Fixes after `postbuild`
 
-Two transport fixes came later (`d1bcd5e` and `5134c22`), and `audit-v3` includes them. The app now reads the HTTP status inside a Produck error, so it can retry a 502, 503 or 504 once. We cannot say whether that would have helped the `stabilization` run. No scoring rule changed: all 80 saved cases give the same verdict, score, signals and gaps when rescored offline with the current code.
+Two transport fixes came later (`d1bcd5e` and `5134c22`), and the later runs include them. The app now reads the HTTP status inside a Produck error, so it can retry a 502, 503 or 504 once. We cannot say whether that would have helped the `stabilization` run. All 100 saved cases give the same verdict, score, signals and gaps when rescored offline with the current code.
 
 | Replay, offline and reported separately | Score | Verdict |
 | --- | ---: | --- |
 | axios 1.14.1 | 100 | Suspicious release, five signals |
 | axios 0.30.4 | 55 | Incomplete. Two signals, but its provenance is not documented |
 
-The replays gave the same result in all four runs.
+The replays gave the same result in all five runs.
 
-Outcomes in `audit-v3`:
+Outcomes in `python-comparison`:
 
 | Release | Outcome | Reason if incomplete, or gap |
 | --- | --- | --- |
@@ -69,24 +75,24 @@ Outcomes in `audit-v3`:
 | @types/node 26.6.12 | Below threshold | Same as vite |
 | typescript 7.1.2 | Incomplete | Fewer than two earlier 7.x releases |
 | commander 15.1.0 | Incomplete | Fewer than two earlier 15.x releases |
-| requests 2.34.2 | Incomplete | Install scripts could not be compared |
-| flask 3.1.3 | Incomplete | Same |
-| numpy 2.6.0 | Incomplete | Same, and dependency lists could not be compared |
-| pydantic 2.14.4 | Incomplete | Install scripts could not be compared |
+| requests 2.34.2 | Below threshold | PyPI shows no source commit or uploader, and the chosen file depends on the environment |
+| flask 3.1.3 | Below threshold | Same as requests |
+| numpy 2.6.0 | Below threshold | Same as requests |
+| pydantic 2.14.4 | Below threshold | Same as requests |
 
-"Below threshold" is not a safety claim. All 14 scored 0.
+"Below threshold" is not a safety claim. All 18 scored 0.
 
 ## Limitations
 
-- **Small sample.** Zero flags in 14 releases does not show a zero false alarm rate. For a random sample of that size, the true rate could still be as high as about 19% (95% bound), and these packages were hand-picked, not random.
-- **No Python result.** All four PyPI cases are incomplete in every run. The evaluation says nothing about Python detection.
+- **Small sample.** Zero flags in 18 releases does not show a zero false alarm rate. For a random sample of that size, the true rate could still be as high as about 15% (95% bound), and these packages were hand-picked, not random.
+- **Little Python evidence.** Four Python releases completed in one run, and none was flagged. That says nothing about how well the scan catches a bad Python release.
 - **One rule was barely tested.** None of the 11 releases that completed in `initial` added a dependency, so the young-dependency lookup never ran on them.
 - **A known false alarm source did not appear.** LOST_TRUSTED_PUBLISHING would flag the normal axios 0.30.3 release (PLAN.md, section 3). That package is not in this list.
-- **GitHub is not connected in Produck.** Source tags, archived status and GitHub advisory details were unavailable. This left a gap in three completed `audit-v3` cases and changed no verdict.
+- **GitHub is not connected in Produck.** Source tags, archived status and GitHub advisory details were unavailable. This left a gap in seven completed `python-comparison` cases and changed no verdict.
 - **The replays show one incident.** They are reconstructed from later reports and do not measure general accuracy.
 - **Durations come from one computer**, with one release per scan.
 
-There has been no tuning. No rule, weight, threshold, release or saved result changed between runs. What the scanner can read did change, as described above.
+No weight, threshold, release or saved result changed between runs. What the scanner can read changed in `audit-v3`, and how Python installs are compared changed in `python-comparison`, as described above.
 
 ## Commands
 

@@ -6,7 +6,7 @@ The app is deployed on Render from `main`. The final branch reaches it only afte
 
 ## 1. Repository
 
-- [ ] Review the local commits on `fix/final-audit-v3`, push the branch, open a pull request and merge it
+- [ ] Merge `fix/final-audit-v3` into `main`
 - [ ] Decide about the two real email addresses in old commits of `fixtures/axios-replay.ts`. See [DEPLOYMENT.md](DEPLOYMENT.md#before-you-make-it-public)
 - [ ] Make the repository public, or give the judges access
 - [ ] Open it in a private browser window. Check that the README images and links work

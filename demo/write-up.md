@@ -47,20 +47,21 @@ GitHub tags, releases and global advisories need an account connection in Produc
 
 ## Results
 
-We fixed the rules and chose 20 current releases before scoring them, then ran the same set four times on 31 December 2026. There was no tuning, and every run is saved in [eval/results.json](../eval/results.json).
+We fixed the rules and chose 20 current releases before scoring them, then ran the same set five times on 31 December 2026. No weight or threshold changed, and every run is saved in [eval/results.json](../eval/results.json).
 
 | Run | Completed | Incomplete | Flagged |
 | --- | ---: | ---: | ---: |
 | `initial` | 11 | 9 | 0 of 11 |
 | `stabilization` | 4 | 16 | 0 of 4 |
 | `postbuild` | 11 | 9 | 0 of 11 |
-| `audit-v3`, current code | 14 | 6 | 0 of 14 |
+| `audit-v3` | 14 | 6 | 0 of 14 |
+| `python-comparison`, current code | 18 | 2 | 0 of 18 |
 
 The `stabilization` run lost its first 12 advisory lookups to a temporary problem reaching the service, so those entries are incomplete.
 
-In the latest run, all 20 advisory lookups finished. Six releases stayed incomplete. Four are Python packages, because PyPI does not show which file an installer would pick or whether build code would run. TypeScript and commander had too few earlier versions to compare.
+In the latest run, all 20 advisory lookups finished. The four Python packages completed for the first time. After seeing the earlier runs, we changed that check to ask whether a release relies more on building from source than the previous one. TypeScript and commander stayed incomplete, with too few earlier versions to compare.
 
-This is a small, hand-picked sample. No flags in 14 releases does not tell us how often normal releases would be flagged.
+This is a small, hand-picked sample. No flags in 18 releases does not tell us how often normal releases would be flagged.
 
 ### Axios replay
 
@@ -79,7 +80,7 @@ A [repository scan](../traces/latest-repository.json) of `surikov/webaudiofont` 
 
 ## What is missing
 
-- PyPI does not show who uploaded a release or its source commit. It also cannot tell us which file an installer would pick, so Python releases stay incomplete unless they have a known advisory.
+- PyPI does not show who uploaded a release or its source commit. It also cannot tell us which file an installer would pick. We compare the listed files with the previous release, but we never read build code.
 - A web search can miss a report. Finding nothing is not evidence that a release is fine.
 - GitHub releases, tags and global advisories need an account connection. Public GitHub reads through Produck often fail.
 - Discord has a preview but no sender.
