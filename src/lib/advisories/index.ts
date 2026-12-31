@@ -6,6 +6,10 @@ import { compareVersions, parseVersion } from "../registry/versions.ts";
 
 const PAGE_LIMIT = 5;
 const CONCURRENCY = 4;
+// Above this many exact versions, one call for each package would use up the scan's calls.
+const SINGLE_LIMIT = 10;
+const GROUP_SIZE = 20;
+const GROUP_CONCURRENCY = 2;
 const SEVERITIES = ["UNKNOWN", "LOW", "MEDIUM", "HIGH", "CRITICAL"] as const;
 type Severity = (typeof SEVERITIES)[number];
 
@@ -132,7 +136,8 @@ function merge(records: Advisory[]): Advisory[] {
 
 const failed = (reason: string): AdvisoryCheck => ({ advisories: [], coverage: "failed", couldNotCheck: [reason] });
 
-async function lookUp(dependency: Dependency, ctx: ScanContext): Promise<AdvisoryCheck> {
+/** A first page that a grouped call already returned is not requested again. */
+async function lookUp(dependency: Dependency, ctx: ScanContext, first?: unknown): Promise<AdvisoryCheck> {
   const records: Advisory[] = [];
   const gaps: string[] = [];
   const collect = (values: unknown[], read: typeof fromOsv) => {
@@ -152,7 +157,7 @@ async function lookUp(dependency: Dependency, ctx: ScanContext): Promise<Advisor
   const tokens = new Set<string>();
   let pageToken: string | undefined;
   for (let page = 1; ; page++) {
-    const result = await call(pageToken ? { pageToken } : {});
+    const result: Result<unknown> = page === 1 && first ? { ok: true, data: first } : await call(pageToken ? { pageToken } : {});
     const { data } = osvPage.safeParse(result.ok ? result.data : null);
     if (!data) {
       const reason = "Advisory lookup unavailable" + (result.ok || result.reason === "unavailable" ? "" : ` (${result.reason})`);
@@ -192,10 +197,32 @@ async function lookUp(dependency: Dependency, ctx: ScanContext): Promise<Advisor
   return { advisories, coverage: couldNotCheck.length ? "limited" : "full", couldNotCheck };
 }
 
+async function lookUpGroups(dependencies: Dependency[], ctx: ScanContext): Promise<Map<string, unknown>> {
+  const pages = new Map<string, unknown>();
+  if (!ctx.lookUpGroup || dependencies.length <= SINGLE_LIMIT) return pages;
+  const groups = Array.from({ length: Math.ceil(dependencies.length / GROUP_SIZE) },
+    (_, i) => dependencies.slice(i * GROUP_SIZE, (i + 1) * GROUP_SIZE));
+  const next = async (): Promise<boolean> => {
+    const group = groups.shift();
+    if (!group) return false;
+    const result = await ctx.lookUpGroup!(group);
+    ctx.signal.throwIfAborted();
+    if (result.ok) group.forEach((d, i) => { if (result.data[i]) pages.set(metadataKey(d), result.data[i]); });
+    // Later groups would be refused for the same reason.
+    else if (result.reason === "denied" || result.reason === "budget") groups.length = 0;
+    return true;
+  };
+  // The first group discovers the service. The rest reuse that route.
+  await next();
+  await Promise.all(Array.from({ length: GROUP_CONCURRENCY }, async () => { while (await next()); }));
+  return pages;
+}
+
 export async function checkAdvisories(dependencies: Dependency[], ctx: ScanContext): Promise<AdvisoryResults> {
   ctx.signal.throwIfAborted();
   const unique = new Map(dependencies.map(d => [metadataKey(d), d]));
   const results = new Map<string, AdvisoryCheck>();
+  const pages = await lookUpGroups([...unique.values()].filter(d => d.version), ctx);
   const queue = [...unique];
   let isExhausted = false;
   const next = async (): Promise<boolean> => {
@@ -203,9 +230,9 @@ export async function checkAdvisories(dependencies: Dependency[], ctx: ScanConte
     if (!item) return false;
     const [key, dependency] = item;
     if (!dependency.version) results.set(key, failed("Exact version unknown"));
-    else if (isExhausted) results.set(key, failed("Advisory lookup unavailable (budget)"));
+    else if (isExhausted && !pages.has(key)) results.set(key, failed("Advisory lookup unavailable (budget)"));
     else {
-      const check = await lookUp(dependency, ctx);
+      const check = await lookUp(dependency, ctx, pages.get(key));
       if (check.couldNotCheck.some(c => c.includes("(budget)"))) isExhausted = true;
       results.set(key, check);
     }

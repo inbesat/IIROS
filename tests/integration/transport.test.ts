@@ -3,7 +3,7 @@ import test from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
 import { POST } from "../../src/app/api/scan/route.ts";
 import { createScanHandler } from "../../src/lib/agent/orchestrator.ts";
-import { createContext } from "../../src/lib/mcp/context.ts";
+import { createContext, SCAN_CALLS } from "../../src/lib/mcp/context.ts";
 import { createSession, endpoint, type Session } from "../../src/lib/mcp/client.ts";
 import { metadataURL } from "../../src/lib/mcp/io.ts";
 import { ScanTranscript, type SSEStreamEvent } from "../../src/lib/schemas/scan.ts";
@@ -132,7 +132,8 @@ test("invalid and oversized requests receive JSON before streaming", async () =>
 test("raw URLs, arbitrary code, traversal and unsupported metadata rejected before IO", async () => {
   const scope = createContext(new AbortController().signal, () => {}, false,
     { open: () => assert.fail(), get: async () => assert.fail() });
-  assert.match(metadataURL({ source: "PyPI", name: "example" }), /^https:\/\/pypi.org\/pypi\/example\/json$/);
+  assert.equal(metadataURL({ source: "PyPI", name: "My_Example.x" }), "https://pypi.org/simple/my-example-x/");
+  assert.equal(metadataURL({ source: "PyPI", name: "example", version: "1.0" }), "https://pypi.org/pypi/example/1.0/json");
   assert.equal(metadataURL({source:"raw.githubusercontent.com", ...{owner:"team",repo:"project"},
     ref:"main", filename:"package-lock.json"}), "https://raw.githubusercontent.com/team/project/main/package-lock.json");
   for (const bad of [{ ...direct, name: "../archive.tgz" }, { ...direct, url: "https://example.invalid" },
@@ -144,6 +145,22 @@ test("raw URLs, arbitrary code, traversal and unsupported metadata rejected befo
     assert.ok(!result.ok && result.reason === "invalid");
   }
   await scope.close();
+});
+
+test("the PyPI index is requested and accepted as JSON only", async () => {
+  const run = async (type: string) => {
+    const accepts: (string | null)[] = [];
+    const scope = createContext(new AbortController().signal, () => {}, false, { get: (async (_: unknown, init: RequestInit) => {
+      accepts.push(new Headers(init.headers).get("accept"));
+      return new Response("{}", { headers: { "Content-Type": type } });
+    }) as typeof fetch });
+    const result = await scope.ctx.readMetadata({ source: "PyPI", name: "example" });
+    await scope.close();
+    return [result.ok, accepts[0]];
+  };
+  const json = "application/vnd.pypi.simple.v1+json";
+  assert.deepEqual(await run(json), [true, json]);
+  assert.deepEqual(await run("text/html"), [false, json]);
 });
 
 test("route identity, auth, method and schema are independently required", async () => {
@@ -212,7 +229,7 @@ test("offline mode blocks all IO and live call budget is finite", async () => {
   let calls = 0;
   const get = async () => { calls++; return Response.json({}); };
   const scope = createContext(new AbortController().signal, () => {}, false, { get });
-  for (let i = 0; i < 80; i++) assert.ok((await scope.ctx.readMetadata(direct)).ok);
+  for (let i = 0; i < SCAN_CALLS; i++) assert.ok((await scope.ctx.readMetadata(direct)).ok);
   const result = await scope.ctx.readMetadata(direct);
   assert.ok(!result.ok && result.reason === "budget");
   await scope.close();
@@ -222,7 +239,7 @@ test("offline mode blocks all IO and live call budget is finite", async () => {
     return loadSample("replay").report;
   } });
   await frames(await post(request(JSON.stringify({inputType:"preset",presetId:"preset-axios-replay"}))));
-  assert.equal(calls, 80);
+  assert.equal(calls, SCAN_CALLS);
 });
 
 test("installed SDK performs initialize and tool calls through the pinned endpoint", async t => {

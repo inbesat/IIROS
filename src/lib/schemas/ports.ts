@@ -51,6 +51,8 @@ export type ScanContext = {
   emit: (event: SSEStreamEvent) => void;
   readMetadata: (request: MetadataRequest) => Promise<Result<unknown>>;
   callDiscovered: (request: DiscoveryRequest) => Promise<Result<unknown>>;
+  /** First advisory pages for several exact versions, in order. Null marks one that must be looked up alone. */
+  lookUpGroup?: (dependencies: Dependency[]) => Promise<Result<unknown[]>>;
 };
 
 export type AdvisoryCheck = { advisories: Advisory[]; coverage: Coverage; couldNotCheck: string[] };

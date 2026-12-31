@@ -38,9 +38,42 @@ export function plural(count: number, noun: string): string {
   return `${count} ${noun}${count === 1 ? "" : "s"}`;
 }
 
+const noRecord = /^[A-Z_]+: release metadata unavailable$/;
+const plainGaps: Record<string, string> = {
+  "Deep review limit reached": "Release history not compared. This scan had reached its limit for comparisons.",
+  "Scan budget exhausted": "Release history not compared. The scan reached its call or time limit.",
+  "Advisory lookup unavailable (budget)": "Known advisories not checked. The scan reached its call or time limit.",
+  "Exact version unknown": "No exact version, so it could not be looked up.",
+};
+
+function gapText(gap: string): string {
+  const [, code, rest] = /^([A-Z]+(?:_[A-Z]+)+): (.+)$/.exec(gap) ?? [];
+  if (code) return (signalNames[code as Signal["signalId"]] ?? "Release check") + ": " + rest;
+  return plainGaps[gap] ?? gap;
+}
+
+/** Without a release record every release check fails for one reason, so the reader sees that reason once. */
+export function gapList(p: PackageFinding): string[] {
+  const rest = p.couldNotCheck.filter(gap => !noRecord.test(gap));
+  return [...new Set((rest.length ? rest : p.couldNotCheck.length ? ["Release metadata unavailable"] : []).map(gapText))];
+}
+
+/** The gap that explains most: advisories first, then a reason in words, then a single check. */
+export function mainGap(p: PackageFinding): string {
+  const coded = /^[A-Z]+(?:_[A-Z]+)+: /;
+  const gap = p.couldNotCheck.find(g => /advisor/i.test(g)) ?? p.couldNotCheck.find(g => !coded.test(g));
+  return gap ? gapText(gap) : gapList(p)[0] ?? "Some checks did not finish.";
+}
+
+/** True only when the advisory lookup finished and found nothing. */
+export function noKnownAdvisories(p: PackageFinding): boolean {
+  return !p.vulnerabilities.length && p.checksRun.includes("Advisories") && !p.couldNotCheck.some(g => /advisor/i.test(g));
+}
+
 export function coverageLabel(p: PackageFinding): string {
-  const state = { full: "Checks completed", limited: "Limited checks", failed: "Checks failed" }[p.checkCoverage];
-  return p.couldNotCheck.length ? `${state}, ${plural(p.couldNotCheck.length, "gap")}` : state;
+  const state = { full: "Checks completed", limited: "Partly checked", failed: "Not checked" }[p.checkCoverage];
+  const gaps = gapList(p).length;
+  return gaps ? `${state}, ${plural(gaps, "gap")}` : state;
 }
 
 export function versionLabel(p: PackageFinding): string {
@@ -57,16 +90,18 @@ export function topSignal(p: PackageFinding): Signal | undefined {
   return signalsByWeight(p)[0];
 }
 
-const sections: { label: string; verdicts: Verdict[] }[] = [
+const cleared = (p: PackageFinding) => p.verdict === "GREY_INCOMPLETE" && noKnownAdvisories(p);
+const sections: { label: string; verdicts: Verdict[]; cleared?: boolean }[] = [
   { label: "Needs review", verdicts: ["RED_KNOWN_ADVISORY", "ORANGE_SUSPICIOUS_RELEASE"] },
   { label: "Incomplete", verdicts: ["GREY_INCOMPLETE"] },
+  { label: "No known advisories, release check incomplete", verdicts: ["GREY_INCOMPLETE"], cleared: true },
   { label: "Below threshold", verdicts: ["GREEN_NO_SIGNALS"] },
 ];
 
 export function groups(packages: PackageFinding[]) {
-  return sections.map(({ label, verdicts }) => ({
+  return sections.map(({ label, verdicts, cleared: only = false }) => ({
     label,
-    packages: packages.filter(p => verdicts.includes(p.verdict)).sort((a, b) =>
+    packages: packages.filter(p => verdicts.includes(p.verdict) && cleared(p) === only).sort((a, b) =>
       verdicts.indexOf(a.verdict) - verdicts.indexOf(b.verdict) ||
       b.takeoverRiskScore - a.takeoverRiskScore || a.name.localeCompare(b.name)),
   })).filter(group => group.packages.length > 0);
@@ -85,7 +120,37 @@ export function headline(r: DependencyRiskReport): string {
   if (!r.target.totalDependenciesScanned && !r.incompleteReasons.length) return "No dependencies found";
   const gaps = r.incompleteReasons.length > 0 || r.target.notChecked > 0 ||
     r.packages.length < r.target.totalDependenciesScanned || r.packages.some(p => p.checkCoverage !== "full");
+  const c = r.target.coverage;
+  // Entries that were skipped or unreadable may still have advisories.
+  if (gaps && c && !r.isReplay && r.packages.length && c.advisoryCompleted === r.packages.length && !c.truncated && !c.invalid)
+    return "No known advisories found";
   return gaps ? "No alerts, but the review is incomplete" : "No releases reached the alert threshold";
+}
+
+export function summaryText(r: DependencyRiskReport): string {
+  const total = r.packages.length;
+  if (r.isReplay || !r.target.coverage || !total) return r.summary.brief;
+  const open = r.packages.filter(p => p.verdict === "GREY_INCOMPLETE");
+  const text = `${r.target.coverage.advisoryCompleted} of ${plural(total, "package")} checked for known advisories. ` +
+    `Release history compared for ${r.target.deepInspectedCount}.`;
+  if (!open.length) return text;
+  return text + ` ${plural(open.length, "package")} ${open.length === 1 ? "has" : "have"} no final verdict because some checks did not finish.`;
+}
+
+export function reasonText(reason: string): string {
+  const [, kind, digits] = /^(.+): (\d+)$/.exec(reason) ?? [];
+  const count = Number(digits);
+  const entries = `${count} ${count === 1 ? "entry" : "entries"}`;
+  switch (kind ?? reason) {
+    case "Entries without deep review": return "Release history not compared for " + plural(count, "package");
+    case "Missing essential checks": return "No final verdict for " + plural(count, "package");
+    case "unsupported entries": return `${entries} ${count === 1 ? "does" : "do"} not come from a public registry`;
+    case "invalid entries": return entries + " could not be read";
+    case "truncated entries": return entries + " over the limit of 500";
+    case "Attempt budget exhausted": return "The scan reached its call limit";
+    case "Scan time budget exhausted": return "The scan reached its time limit";
+    default: return reason;
+  }
 }
 
 // The drawer covers the page banner, so it repeats this label.

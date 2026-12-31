@@ -6,7 +6,7 @@ On Render, leave the health check path empty, because the login answers 401. The
 
 ## Before you make it public
 
-1. **Protect the Produck credits.** A large scan can use 80 Produck calls, so one visitor can use the daily limit of 1,000 calls, or a 500-credit free plan, within minutes. Set `DEMO_PASSWORD` as described under [Password](#password). Without it the app has no login. Watch the credit balance during the demo.
+1. **Protect the Produck credits.** A scan can use up to 160 outside calls, many of them to Produck, so one visitor can use the daily limit of 1,000 Produck calls, or a 500-credit free plan, within minutes. Set `DEMO_PASSWORD` as described under [Password](#password). Without it the app has no login. Watch the credit balance during the demo.
 2. **Set the spend limits** listed under [Spending](#spending). The code cannot set them.
 3. **Decide about the Git history.** Older commits of `fixtures/axios-replay.ts` contain two real email addresses, which are also in npm's public records and news reports. Commits also show their authors' addresses. Making the repository public publishes both. Removing them means rewriting history, which the whole team must agree on.
 
@@ -100,7 +100,7 @@ There is no database, so nothing needs restoring. A restart ends running scans, 
 
 | Limit | Value | Set by |
 | --- | --- | --- |
-| Calls per scan, including later investigations | 80 | Code |
+| Calls per scan, including later investigations | 160 | Code |
 | Investigations | 5 per scan, 8 calls each | Code |
 | Produck calls | 1,000 per UTC day | Code, resets on restart |
 | Model calls | 25 per UTC day, 512 output tokens each | Code, resets on restart |

@@ -123,8 +123,8 @@ test("oversized records, budget exhaustion and unexamined releases remain explic
   },async close(){}})});
   const dependencies=Object.fromEntries(Array.from({length:90},(_,i)=>["d"+i,"1.0.0"]));
   const large=await transcript(await bulk(request({...manifest,manifestContent:JSON.stringify({dependencies})})));
-  // One discovery and 39 lookups. The other 40 attempts stay reserved for release reviews.
-  assert.equal(large.trace.summaryMetrics.executeCalls,39);
+  // Grouped answers are unusable here, so one discovery and 59 other calls run. 100 attempts stay reserved for release reviews.
+  assert.equal(large.trace.summaryMetrics.executeCalls,59);
   assert.equal(large.report.target.notChecked,90);
   assert.ok(large.report.incompleteReasons.some(r=>r.includes("budget")));
 });
@@ -308,28 +308,32 @@ test("release allowance includes discovery, execution and corrected retry attemp
   } finally {await scope.close();}
 });
 
-const osvSession = (wait = 0) => ({ async call(name: "search" | "execute") {
+const osvSession = (wait = 0) => ({ async call(name: "search" | "execute", code: string) {
   if (wait) await delay(wait);
   return name === "search" ? {count:1,provider:"osv",method:"POST",path:"/v1/query",auth:"public",
-    route:"osv:post:/v1/query",body:["package","version"],params:[]} : {status:200,body:{},truncated:false};
+    route:"osv:post:/v1/query",body:["package","version"],params:[]} :
+    code.includes("Promise.all") ? Array.from({ length: code.split('"route_id"').length - 1 },
+      () => ({status:200,body:{},truncated:false,rawBytes:2})) : {status:200,body:{},truncated:false};
 }, async close() {} });
 const many = (count: number) => ({ ...manifest, manifestContent: JSON.stringify({ dependencies:
   Object.fromEntries(Array.from({ length: count }, (_, i) => ["d" + i, "1.0.2"])) }) });
 const npmReads = async (url: unknown) => Response.json(npmPackage(decodeURIComponent(String(url).split("/")[3]), [
   ["1.0.0","2025-01-01T00:00:00Z"],["1.0.1","2025-02-01T00:00:00Z"],["1.0.2","2025-03-01T00:00:00Z"]]));
 
-test("a large manifest leaves attempts for release reviews and reports unchecked advisories", async () => {
+test("a large manifest gets every advisory lookup and leaves attempts for release reviews", async () => {
   const post = createScanHandler({ detection, open: () => osvSession(), get: npmReads as typeof fetch });
   const { report, trace } = await transcript(await post(request(many(90))));
-  assert.equal(report.target.deepInspectedCount, 15);
-  assert.equal(report.target.notChecked, 75);
-  assert.equal(report.packages.filter(p => p.verdict === "GREEN_NO_SIGNALS").length, 15);
-  assert.ok(report.packages.at(-1)!.couldNotCheck.includes("Advisory lookup unavailable (budget)"));
-  assert.ok(trace.events.filter(e => e.type !== "phase_update").length <= 80);
+  assert.equal(report.target.deepInspectedCount, 40);
+  assert.equal(report.target.notChecked, 50);
+  assert.equal(report.target.coverage!.advisoryCompleted, 90);
+  assert.equal(report.packages.filter(p => p.verdict === "GREEN_NO_SIGNALS").length, 40);
+  assert.deepEqual(report.packages.at(-1)!.couldNotCheck.filter(c => c.startsWith("Advisory")), []);
+  assert.equal(trace.summaryMetrics.executeCalls, 5);
+  assert.ok(trace.events.filter(e => e.type !== "phase_update").length <= 160);
 });
 
 test("a slow provider ends in a partial report before the scan deadline", async () => {
-  const post = createScanHandler({ detection, timeoutMs: 1200, open: () => osvSession(150), get: npmReads as typeof fetch });
+  const post = createScanHandler({ detection, timeoutMs: 1200, open: () => osvSession(350), get: npmReads as typeof fetch });
   const { report } = await transcript(await post(request(many(90))));
   assert.ok(report.incompleteReasons.includes("Scan time budget exhausted"));
   assert.ok(report.summary.incompletePackages > 0);
@@ -482,10 +486,10 @@ test("synthetic manifests reconcile coverage, bounded calls and partial outcomes
     assert.equal(coverage.discovered, size);
     assert.equal(coverage.truncated, Math.max(0, size - 500));
     assert.equal(report.packages.length, Math.min(500, size));
-    assert.equal(report.target.deepInspectedCount, Math.min(size, 15));
-    assert.equal(coverage.advisoryCompleted, Math.min(size, 39));
+    assert.equal(report.target.deepInspectedCount, Math.min(size, 40));
+    assert.equal(coverage.advisoryCompleted, Math.min(size, 500));
     const activity = trace.summaryMetrics.activity!;
-    assert.ok(activity.direct + activity.mediated <= 80);
+    assert.ok(activity.direct + activity.mediated <= 160);
     console.log("Synthetic", size, coverage.advisoryCompleted, report.target.deepInspectedCount,
       report.summary.incompletePackages, Math.round(performance.now() - start));
   }

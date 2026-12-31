@@ -44,7 +44,7 @@ test("GitHub presets preserve scan options and repository validation", () => {
 test("valid discriminants, defaults and boundary limits", () => {
   for (const input of [manifest, repo, { inputType: "preset", presetId: "preset-live-repo" }]) {
     assert.deepEqual(ScanRequest.parse({ ...input, options: {} }).options,
-      { maxForensicPackages: 15, maxInvestigations: 5 });
+      { maxForensicPackages: 40, maxInvestigations: 5 });
     ScanRequest.parse({ ...input, options: { maxForensicPackages: 40, maxInvestigations: 0 } });
   }
 });

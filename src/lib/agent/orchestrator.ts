@@ -80,7 +80,7 @@ export function createScanHandler(options: Options = {}) {
             .filter(p => report.isReplay || p.checksRun.includes("Release comparison"))
             .map(p => JSON.stringify([p.ecosystem, p.name, p.currentVersion])));
           const deepCount = report.target.coverage ? inspectedVersions.size : report.target.deepInspectedCount;
-          if (report.isReplay !== offline || deepCount > (input.options?.maxForensicPackages ?? 15))
+          if (report.isReplay !== offline || deepCount > (input.options?.maxForensicPackages ?? 40))
             throw Error();
           const inspected = report.packages.filter(p => p.investigation).length;
           if (inspected > (input.options?.maxInvestigations ?? 5)) throw Error();

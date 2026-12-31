@@ -4,7 +4,7 @@ import type { Reviews } from "../scan/review-store.ts";
 import { FindingsTable } from "./findings-table.tsx";
 import { PackageBlocks } from "./package-blocks.tsx";
 import { Diff, Plain } from "./parts.tsx";
-import { groups, headline, modeLabel, utc } from "./view.ts";
+import { groups, headline, modeLabel, reasonText, summaryText, utc } from "./view.ts";
 
 export function ReportView({ report: r, sample, events, reviews = "Off for sample reports." }: {
   report: DependencyRiskReport; sample: boolean; events: SSEStreamEvent[]; reviews?: Reviews | string;
@@ -22,7 +22,7 @@ export function ReportView({ report: r, sample, events, reviews = "Off for sampl
         <header className="report-header">
           <p className="text-muted"><Plain>{r.target.label}</Plain>, {utc(r.scannedAt)}</p>
           <h1 id="report-title">{headline(r)}</h1>
-          <p className="mt-5 max-w-xl text-lg"><Plain>{r.summary.brief}</Plain></p>
+          <p className="mt-5 max-w-xl text-lg"><Plain>{summaryText(r)}</Plain></p>
         </header>
         <PackageBlocks verdicts={groups(r.packages).flatMap(g => g.packages).map(p => p.verdict)} />
       </div>
@@ -57,18 +57,18 @@ export function ReportView({ report: r, sample, events, reviews = "Off for sampl
             <div><dt>Dependencies scanned</dt><dd>{total}</dd></div>
             {r.target.coverage && Object.entries({
               Discovered: r.target.coverage.discovered, Parsed: r.target.coverage.parsed,
-              "Exact versions": r.target.coverage.exact, "Advisories completed": r.target.coverage.advisoryCompleted,
-              "Partial checks": r.target.coverage.partial, "Checks unavailable": r.target.coverage.failed,
+              "Exact versions": r.target.coverage.exact, "Checked for advisories": r.target.coverage.advisoryCompleted,
+              "Partly checked": r.target.coverage.partial, "Not checked": r.target.coverage.failed,
               Unsupported: r.target.coverage.unsupported, Invalid: r.target.coverage.invalid,
               "Over entry limit": r.target.coverage.truncated,
             }).map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
-            <div><dt>Deep-checked</dt><dd>{r.target.deepInspectedCount}</dd></div>
-            <div><dt>Not deep-checked</dt><dd>{r.target.notChecked}</dd></div>
+            <div><dt>Release history compared</dt><dd>{r.target.deepInspectedCount}</dd></div>
+            <div><dt>Release history not compared</dt><dd>{r.target.notChecked}</dd></div>
           </dl>
           {r.incompleteReasons.length > 0 && (
             <>
               <h3 className="mt-5 font-semibold">Why this is incomplete</h3>
-              <ul className="list-disc pl-5">{r.incompleteReasons.map((reason, i) => <li key={i}><Plain>{reason}</Plain></li>)}</ul>
+              <ul className="list-disc pl-5">{r.incompleteReasons.map((reason, i) => <li key={i}><Plain>{reasonText(reason)}</Plain></li>)}</ul>
             </>
           )}
           <p className="mt-5 text-muted">Release metadata gives clues, not proof. A result without alerts does not establish that a package is trustworthy.</p>

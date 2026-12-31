@@ -22,7 +22,9 @@ export function metadataURL(input: MetadataRequest) {
   const suffix = r.version ? "/" + encodeURIComponent(r.version) : "";
   if (r.source === "PyPI") {
     segment.parse(r.name);
-    return "https://pypi.org/pypi/" + name + suffix + "/json";
+    // The index lists every release with its files and upload proofs. Requirements need the page of one version.
+    return r.version ? "https://pypi.org/pypi/" + name + suffix + "/json" :
+      "https://pypi.org/simple/" + r.name.toLowerCase().replace(/[-_.]+/g, "-") + "/";
   }
   return "https://registry.npmjs.org/" + name + suffix;
 }
@@ -68,15 +70,17 @@ export async function readText(message: Request | Response, limit: number, signa
 export const NOT_FOUND = "File not found";
 export class Missing extends Error {}
 
+const PYPI_INDEX = "application/vnd.pypi.simple.v1+json";
 export async function readDirect(input: MetadataRequest, signal: AbortSignal, get: typeof fetch) {
   const url = metadataURL(input);
+  const raw = input.source === "raw.githubusercontent.com";
+  const json = input.source === "PyPI" && !input.version ? PYPI_INDEX : "application/json";
   const response = await get(url, {
     signal, redirect: "error", cache: "no-store", credentials: "omit",
-    headers: { Accept: input.source === "raw.githubusercontent.com" ? "text/plain" : "application/json" },
+    headers: { Accept: raw ? "text/plain" : json },
   });
-  const raw = input.source === "raw.githubusercontent.com";
   const mime = response.headers.get("content-type")?.split(";")[0].trim().toLowerCase();
-  if (response.status !== 200 || !(mime === "application/json" || (raw && mime === "text/plain"))) {
+  if (response.status !== 200 || !(mime === (raw ? "application/json" : json) || (raw && mime === "text/plain"))) {
     await response.body?.cancel();
     throw raw && response.status === 404 ? new Missing() : Error();
   }
