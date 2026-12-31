@@ -10,7 +10,7 @@ PhantomSBOM reviews npm and Python releases for changes like these. It looks up 
 
 It gives you a reason to look at a release. It does not decide whether a release can be trusted.
 
-- **Input:** a public GitHub repository, an uploaded or pasted `package-lock.json`, `package.json` or `requirements.txt`, or a preset.
+- **Input:** a public GitHub repository, an uploaded or pasted dependency file, or a preset. For npm packages: `package.json`, `package-lock.json`, `yarn.lock` or `pnpm-lock.yaml`. For Python: `requirements.txt`, `uv.lock`, `poetry.lock` or `Pipfile.lock`.
 - **For coding agents:** an [MCP server](#use-it-from-a-coding-agent), so an agent can ask about a package before it installs it.
 - **Output:** a report with verdicts, signals, gaps, a suggested next step and a trace of every outside call.
 - **Metadata only.** It does not download package archives, install dependencies or run scanned code.
@@ -100,7 +100,7 @@ The decision is `stop_and_review`, `incomplete` or `no_alert`. The answer holds 
 
 ## How a scan works
 
-1. **Manifest.** Read the entries and their exact versions. A repository is read at its default branch, in the root folder only. If `package-lock.json` can be read, `package.json` is not used.
+1. **Manifest.** Read the entries and their exact versions. A repository is read at its default branch, in the root folder only. A lockfile is used before the file it was made from, in this order: `package-lock.json`, `yarn.lock`, `pnpm-lock.yaml`, then `package.json`. For Python the first of `uv.lock`, `poetry.lock` and `Pipfile.lock` is read, and `requirements.txt` adds only what that lockfile does not cover.
 2. **Advisories.** Ask Produck about each exact version. Above 10 versions, one Produck call looks up 20 of them inside its sandbox and returns only the fields we use, so 500 entries need about 25 calls.
 3. **Release metadata.** Compare up to 150 releases, six at a time, with up to 10 earlier stable versions on the same major line. For Python, this includes PyPI's upload proofs.
 4. **Investigation.** For suspicious releases, look for GitHub releases, GitHub issues and reports on the web. You can also ask for this from the evidence panel.
@@ -144,7 +144,7 @@ These calls do not go through Produck. The report labels them "Direct call".
 | --- | --- |
 | `registry.npmjs.org` | npm release metadata |
 | `pypi.org` | PyPI release metadata |
-| `raw.githubusercontent.com` | The three supported manifest files and the README of a public repository |
+| `raw.githubusercontent.com` | The supported dependency files and the README of a public repository |
 | `api.groq.com` or `api.openai.com` | One choice from a fixed list of explanations, and the project summary |
 
 ### What the model does

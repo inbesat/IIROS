@@ -21,7 +21,8 @@ const options = z.strictObject({
 
 export const PresetId = z.enum(["preset-axios-replay", "preset-vulnerable-stack", "preset-live-repo"]);
 export type PresetId = z.infer<typeof PresetId>;
-export const ManifestFilename = z.enum(["package.json", "package-lock.json", "requirements.txt"]);
+export const ManifestFilename = z.enum(["package.json", "package-lock.json", "requirements.txt",
+  "yarn.lock", "pnpm-lock.yaml", "poetry.lock", "uv.lock", "Pipfile.lock"]);
 export const ScanRequest = z.discriminatedUnion("inputType", [
   z.strictObject({ inputType: z.literal("github_url"), githubUrl: github, options }),
   z.strictObject({

@@ -5,6 +5,11 @@ const types: [RegExp, Fields["filename"]][] = [
   [/^package-lock(?![a-z]).*\.json$/i, "package-lock.json"],
   [/^package(?![a-z]).*\.json$/i, "package.json"],
   [/^requirements(?![a-z]).*\.txt$/i, "requirements.txt"],
+  [/^yarn(?![a-z]).*\.lock$/i, "yarn.lock"],
+  [/^pnpm-lock(?![a-z]).*\.ya?ml$/i, "pnpm-lock.yaml"],
+  [/^poetry(?![a-z]).*\.lock$/i, "poetry.lock"],
+  [/^uv(?![a-z]).*\.lock$/i, "uv.lock"],
+  [/^pipfile(?![a-z]).*\.lock$/i, "Pipfile.lock"],
 ];
 export const names = filenames.slice(0, -1).join(", ") + " or " + filenames.at(-1);
 

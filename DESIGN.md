@@ -16,6 +16,6 @@ Use the signal weights in the JSON. A known matching advisory takes priority. Ot
 
 ## Scope and evidence
 
-Start with package-lock.json, package.json and pinned requirements.txt. Use at most 500 distinct entries, report truncation, and limit deep review to 15 by default. Ignore remote file references and untrusted scripts. Never forward raw uploads, private repository contents or credentials to the LLM. Use only approved public metadata. Sanitize trace fields before streaming or storage.
+Read package-lock.json, yarn.lock, pnpm-lock.yaml, package.json, uv.lock, poetry.lock, Pipfile.lock and pinned requirements.txt. Use at most 500 distinct entries, report truncation, and limit deep review to 15 by default. Ignore remote file references and untrusted scripts. Never forward raw uploads, private repository contents or credentials to the LLM. Use only approved public metadata. Sanitize trace fields before streaming or storage.
 
 Evaluate two reconstructions and 20 preselected comparison releases. Pin the list before measuring. Report initial results, incomplete cases, median duration and changes after tuning separately. A flag is a potential false alarm until reviewed. Two related replays do not establish general accuracy. A compromised trusted publishing pipeline may leave provenance intact.

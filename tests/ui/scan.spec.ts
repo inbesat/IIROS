@@ -127,7 +127,7 @@ test("an uploaded file is recognised by its name and sent", async ({ page }) => 
   await expect(page.locator("form [role=alert]")).toHaveText("Choose a file, or paste its text.");
   await expect(input).toBeFocused();
   await input.setInputFiles(file("photo.png", "x"));
-  await expect(input).toHaveAccessibleDescription(/^Choose a package\.json, package-lock\.json or requirements\.txt file\./);
+  await expect(input).toHaveAccessibleDescription(/^Choose a package\.json, .* or Pipfile\.lock file\./);
   await input.setInputFiles(file("requirements (1).txt", "flask==3.0.0"));
   await expect(page.locator(".upload")).toContainText("requirements (1).txt");
   await expect(input).toHaveAccessibleDescription(/^Will be read as requirements\.txt\./);
@@ -143,13 +143,13 @@ test("a file can be dropped on the box", async ({ page }) => {
   const box = (await page.locator(".upload").boundingBox())!;
   // A real drop from the system, so the browser's own file input has to accept it.
   const session = await page.context().newCDPSession(page);
-  const path = test.info().outputPath("requirements.txt");
-  writeFileSync(path, "flask==3.0.0");
+  const path = test.info().outputPath("yarn.lock");
+  writeFileSync(path, "# yarn lockfile v1\n");
   for (const type of ["dragEnter", "dragOver", "drop"] as const)
     await session.send("Input.dispatchDragEvent", { type, x: box.x + box.width / 2, y: box.y + box.height / 2,
       data: { items: [], files: [path], dragOperationsMask: 1 } });
-  await expect(page.locator(".upload")).toContainText("Will be read as requirements.txt");
-  expect(await sentBy(page)).toEqual(body);
+  await expect(page.locator(".upload")).toContainText("Will be read as yarn.lock");
+  expect(await sentBy(page)).toEqual({ ...body, manifestFilename: "yarn.lock", manifestContent: "# yarn lockfile v1\n" });
 });
 
 test("text left in the paste box is never sent from the upload box", async ({ page }) => {

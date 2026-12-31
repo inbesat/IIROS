@@ -90,7 +90,7 @@ function server(settings: Settings, signal: AbortSignal) {
       : { manifestFilename: "requirements.txt", manifestContent: name + "==" + wanted }) }, settings, signal), true);
   }));
   mcp.registerTool("check_manifest", { title: "Check a dependency file", annotations, outputSchema: Output,
-    description: "Checks the text of a package-lock.json, package.json or requirements.txt. Lists packages that need review or are incomplete, and counts the rest. " + NOTE,
+    description: "Checks the text of a dependency file: " + ManifestFilename.options.join(", ") + ". Lists packages that need review or are incomplete, and counts the rest. " + NOTE,
     inputSchema: { filename: ManifestFilename, content: z.string().min(1).max(1000000) },
   }, ({ filename, content }) => guarded(async () =>
     answer(await scanned({ inputType: "manifest_text", manifestFilename: filename, manifestContent: content }, settings, signal), false)));

@@ -2,10 +2,10 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { fail, fakeReads } from "../../../fixtures/fake-reads.ts";
 import { NOT_FOUND } from "../mcp/io.ts";
-import { ScanRequest } from "../schemas/scan.ts";
+import { ManifestFilename, ScanRequest } from "../schemas/scan.ts";
 import { parseInput } from "./index.ts";
 
-type Filename = "package.json" | "package-lock.json" | "requirements.txt";
+type Filename = (typeof ManifestFilename.options)[number];
 function parse(manifestFilename: Filename, content: unknown) {
   const manifestContent = typeof content === "string" ? content : JSON.stringify(content);
   return parseInput({ inputType: "manifest_text", manifestFilename, manifestContent }, fakeReads().ctx);
@@ -153,7 +153,7 @@ test("a repository is read from its lockfile first, with Python alongside", asyn
     "raw:package.json": '{"dependencies":{"a":"^1.0.0"}}' });
   const result = await parseInput(repo, ctx);
   assert.equal(result.dependencies.length, 6);
-  assert.deepEqual(reads.sort(), ["raw:package-lock.json", "raw:requirements.txt"]);
+  assert.deepEqual(reads.sort(), ["raw:Pipfile.lock", "raw:package-lock.json", "raw:poetry.lock", "raw:requirements.txt", "raw:uv.lock"]);
 });
 test("a repository without a readable lockfile falls back to package.json", async () => {
   for (const missing of [fail("unavailable"), "{broken"]) {
@@ -164,7 +164,8 @@ test("a repository without a readable lockfile falls back to package.json", asyn
 test("a repository names files that failed or were unreadable, and stays silent about missing ones", async () => {
   const missing = { ...fail("unavailable"), message: NOT_FOUND };
   const manifest = '{"dependencies":{"a":"^1.0.0"}}';
-  const unreadable = async (files: Record<string, unknown>) => (await parseInput(repo, fakeReads(files).ctx)).unreadable;
+  const unreadable = async (files: Record<string, unknown>) => (await parseInput(repo, fakeReads({
+    ...Object.fromEntries(ManifestFilename.options.map(name => ["raw:" + name, missing])), ...files }).ctx)).unreadable;
   assert.deepEqual(await unreadable({ "raw:package-lock.json": missing, "raw:requirements.txt": missing, "raw:package.json": manifest }), []);
   assert.deepEqual(await unreadable({ "raw:package-lock.json": fail("timeout"), "raw:requirements.txt": missing, "raw:package.json": manifest }),
     ["package-lock.json"]);
