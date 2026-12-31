@@ -1,5 +1,6 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
+import { showDeveloper } from "./view.ts";
 
 test.describe.configure({ mode: "parallel" });
 // The 3D shader stalls the page on a busy computer. These tests do not need it, and findings.spec.ts runs with it.
@@ -99,6 +100,7 @@ test("a scan shows activity, then the report, then the trace", async ({ page }) 
   const events = sample("");
   await push(page, events.slice(0, -1));
   await expect(page.getByText("these are not final")).toBeHidden();
+  await showDeveloper(page);
   await expect(page.getByRole("button", { name: "Preparing trace" })).toBeDisabled();
   await expect(page.getByRole("button", { name: /^View evidence/ })).toHaveCount(1);
   await page.getByRole("button", { name: "Stop" }).focus();
@@ -229,6 +231,7 @@ test("the real replay keeps its label from selection to report", async ({ page }
   await page.getByRole("button", { name: "Start replay" }).click();
   await expect(status(page)).toHaveText(/^Finished/);
   await expect(banner).toContainText("cutoff 2026-03-31 01:01 UTC");
+  await showDeveloper(page);
   await expect(page.locator(".context-list").filter({ hasText: "Produck calls" })).toContainText("Produck calls0");
   await page.getByRole("button", { name: "View evidence for axios 1.14.1" }).click();
   const drawer = page.getByRole("dialog");

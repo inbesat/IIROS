@@ -77,7 +77,7 @@ The agent's check and the browser scans are separate scans with separate IDs. Ne
 ### 4. REPLAY: axios, offline (1:05 to 1:30)
 
 - **Preparation:** a new tab on the home page.
-- **Action:** choose "Preset", keep "Axios replay, 31 March 2026", click "Start replay". Click "View evidence" on axios 1.14.1 and scroll through "What changed". Close it and hold on the 0.30.4 row.
+- **Action:** choose "Preset", keep "Axios replay, 31 March 2026", click "Start replay". Choose "Developer" above the report. Click "View evidence" on axios 1.14.1 and scroll through "What changed". Close it and hold on the 0.30.4 row.
 - **On screen:** the REPLAY banner, "Suspicious release", "Triage score 100 of 100", then "Incomplete" and "Partial score 55 of 100"
 - **Caption, for the whole shot:** REPLAY: offline reconstruction, not a live scan
 - **Say:** "This is an offline replay of the axios incident from March 2026, rebuilt from public reports. The publishing method changed, and a dependency only hours old arrived with an install script. It scores one hundred. The second release stays incomplete, because key evidence is missing."
@@ -85,7 +85,7 @@ The agent's check and the browser scans are separate scans with separate IDs. Ne
 
 ### 5. Repository scan in the dashboard (1:30 to 1:55)
 
-- **Preparation:** the finished `surikov/webaudiofont` report is open.
+- **Preparation:** the finished `surikov/webaudiofont` report is open, with "Developer" chosen.
 - **Action:** hold on "About this project", then scroll to the counts and "Findings".
 - **On screen:** "Written by AI from available repository information", "Unverified project links", the four verdict counts
 - **Caption:** Live scan of a public repository

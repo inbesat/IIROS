@@ -8,7 +8,7 @@ import { findings as f, report } from "./fixtures.ts";
 const { createElement } = await import("react");
 const { renderToStaticMarkup } = await import("react-dom/server");
 const { ModeBanner } = await import("../../src/components/findings/mode-banner.tsx");
-const { ReportView } = await import("../../src/components/findings/report-view.tsx");
+const { DeveloperReport: ReportView } = await import("../../src/components/findings/report-view.tsx");
 const { gapList, reasonText } = await import("../../src/components/findings/view.ts");
 const { Evidence } = await import("../../src/components/findings/evidence.tsx");
 const { AlertSection, InvestigationSection } = await import("../../src/components/findings/follow-up.tsx");

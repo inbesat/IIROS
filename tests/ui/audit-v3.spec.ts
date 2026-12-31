@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { showDeveloper } from "./view.ts";
 
 test.use({ launchOptions: { args: ["--disable-3d-apis"] } });
 
@@ -11,6 +12,7 @@ test("a long conditional range survives upload and an empty lock has no safety v
   await file.setInputFiles({ name: "requirements.txt", mimeType: "text/plain",
     buffer: Buffer.from(name + '>=2; os_name=="posix"') });
   await start.click();
+  await showDeveloper(page);
   const view = page.getByRole("button", { name: /View evidence for synthetic/ });
   await expect(view).toBeVisible();
   await view.click();

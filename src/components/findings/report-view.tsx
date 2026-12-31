@@ -1,14 +1,50 @@
+"use client";
+
+import { useSyncExternalStore } from "react";
 import type { DependencyRiskReport, SSEStreamEvent } from "../../lib/schemas/scan.ts";
 import { Activity, ServicesUsed } from "../scan/activity.tsx";
 import type { Reviews } from "../scan/review-store.ts";
 import { FindingsTable } from "./findings-table.tsx";
 import { PackageBlocks } from "./package-blocks.tsx";
 import { Diff, Plain } from "./parts.tsx";
+import { SimpleReport } from "./simple-report.tsx";
 import { groups, headline, modeLabel, reasonText, summaryText, utc } from "./view.ts";
 
-export function ReportView({ report: r, sample, events, reviews = "Off for sample reports." }: {
-  report: DependencyRiskReport; sample: boolean; events: SSEStreamEvent[]; reviews?: Reviews | string;
-}) {
+type View = "simple" | "developer";
+type ReportProps = { report: DependencyRiskReport; sample: boolean; events: SSEStreamEvent[]; reviews?: Reviews | string };
+
+// The choice lasts while the page is open, so the next report opens the same way.
+let chosen: View = "simple";
+const listeners = new Set<() => void>();
+function choose(view: View) {
+  chosen = view;
+  listeners.forEach(listener => listener());
+}
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => { listeners.delete(listener); };
+}
+
+/** Both views show the same results. Switching reads nothing new. */
+export function ReportView(props: ReportProps) {
+  const view = useSyncExternalStore<View>(subscribe, () => chosen, () => "simple");
+  return (
+    <>
+      <fieldset className="segments view-switch">
+        <legend className="sr-only">Report view</legend>
+        {(["simple", "developer"] as const).map(v => (
+          <label key={v}>
+            <input type="radio" name="report-view" value={v} checked={view === v} onChange={() => choose(v)} />
+            {v === "simple" ? "Simple" : "Developer"}
+          </label>
+        ))}
+      </fieldset>
+      {view === "simple" ? <SimpleReport {...props} /> : <DeveloperReport {...props} />}
+    </>
+  );
+}
+
+export function DeveloperReport({ report: r, sample, events, reviews = "Off for sample reports." }: ReportProps) {
   const total = r.target.totalDependenciesScanned;
   const counts: [string, number, string?][] = [
     ["Known advisory", r.summary.knownAdvisoryPackages, "RED_KNOWN_ADVISORY"],
