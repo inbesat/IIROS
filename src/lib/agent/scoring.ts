@@ -106,11 +106,20 @@ function changedPublisher({ release, baseline }: History): Outcome {
   };
 }
 
+const BUILDS = ["not_needed", "some_systems", "required"];
+
+/** PyPI lists no install scripts. A release adds no build step when it relies on a source build no more than the previous one. */
+function addsNoBuild(release: Release, previous?: Release): boolean {
+  const [now, old] = [release, previous].map(r => BUILDS.indexOf(r?.buildFromSource ?? ""));
+  return now >= 0 && now <= old;
+}
+
 function installScript(history: History): Outcome {
   const { release, baseline: [previous] } = history;
   const hooks = release.installHooks?.filter(h => INSTALL_HOOKS.includes(h)).sort();
   const old = previous?.installHooks;
-  const newHooks = hooks?.length ? old && hooks.filter(h => !old.includes(h)) : hooks;
+  const newHooks = hooks?.length ? old && hooks.filter(h => !old.includes(h)) :
+    hooks ?? (addsNoBuild(release, previous) ? [] : null);
 
   const added = addedDependencies(history);
   const hooked = release.dependenciesWithInstallHooks;

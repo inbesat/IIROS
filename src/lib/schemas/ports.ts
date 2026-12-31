@@ -69,6 +69,8 @@ export type Release = {
   dependencyFirstPublishedAt: Record<string, string | null>;
   installHooks: string[] | null; // Names only. Never include script bodies.
   dependenciesWithInstallHooks: string[] | null;
+  /** PyPI only. How much an ordinary install relies on building the source archive, judged from the listed files. */
+  buildFromSource?: "not_needed" | "some_systems" | "required" | null;
 };
 export type ReleaseEvidence = {
   dependency: Dependency;

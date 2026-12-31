@@ -4,7 +4,7 @@ import type { Release, ReplayCase } from "../src/lib/schemas/ports.ts";
 export type FieldSource = { status: "recorded" | "inferred" | "unknown"; sources: string[]; note: string };
 export type ReconstructedCase = ReplayCase & {
   reconstructed: true;
-  fields: Record<keyof Release, FieldSource>;
+  fields: Record<Exclude<keyof Release, "buildFromSource">, FieldSource>;
   baselineSource: FieldSource;
 };
 

@@ -136,6 +136,14 @@ function distributionKinds(files: z.infer<typeof pypiFile>[]): NonNullable<RepoM
   return !wheels ? "source_only" : wheels === files.length ? "wheel_only" : "mixed";
 }
 
+/** Installers prefer a wheel. A universal one fits every Python 3 system, others leave some systems to build the source. */
+function buildFromSource(files: z.infer<typeof pypiFile>[]): Release["buildFromSource"] {
+  const kinds = distributionKinds(files);
+  if (kinds === "unknown") return null;
+  if (kinds === "source_only") return "required";
+  return kinds === "wheel_only" || files.some(f => /-(?:py2\.)?py3-none-any\.whl$/.test(f.filename)) ? "not_needed" : "some_systems";
+}
+
 function pypiProjectOf(name: string, data: unknown, ctx: ScanContext): Project | null {
   const parsed = pypiIndex.safeParse(data);
   if (!parsed.success || normalize(parsed.data.name) !== normalize(name)) return null;
@@ -147,8 +155,17 @@ function pypiProjectOf(name: string, data: unknown, ctx: ScanContext): Project |
     dates, repoUrl: version => links.get(version) ?? null, maintainerCount: () => null,
     removed: version => releases.get(version)?.length === 0,
     distributions: version => distributionKinds(releases.get(version) ?? []),
-    // A new dependency's artifact and build behavior depend on the target interpreter and platform.
-    hasInstallHook: () => null,
+    hasInstallHook(range, before) {
+      const limit = time(before);
+      // An upper limit can select an older release, which this does not resolve.
+      if (limit === null || /[<~]|==/.test(range)) return null;
+      const newest = dates.flatMap(d => {
+        const parts = parseVersion(d.version);
+        const date = time(d.publishedAt);
+        return parts?.stable && date !== null && date <= limit ? [{ version: d.version, parts }] : [];
+      }).sort((a, b) => compareVersions(b.parts, a.parts))[0];
+      return newest && buildFromSource(releases.get(newest.version)!) === "not_needed" ? false : null;
+    },
     async read(version, outline = false) {
       const listed = dates.find(d => d.version === version);
       if (!listed) return null;
@@ -160,15 +177,16 @@ function pypiProjectOf(name: string, data: unknown, ctx: ScanContext): Project |
         const url = [...Object.values(objectOf(info.project_urls) ?? {}), info.home_page].map(githubUrl).find(Boolean);
         if (url) links.set(version, url);
       }
-      // A null requirement list can also mean missing metadata. Only [] explicitly reports none.
-      const requires = info?.requires_dist;
+      // PyPI copies requirements from the first file. A wheel always records them, so null then means none.
+      const fromWheel = files.every(f => f["upload-time"]) && files[0].filename.endsWith(".whl");
+      const requires = info?.requires_dist === null && fromWheel ? [] : info?.requires_dist;
       // An upload proof exists only for trusted publishing. A trusted upload that skipped the proof counts as having none.
       const proof = files.every(f => f.provenance) ? true : files.every(f => f.provenance === null) ? false : null;
       return {
         version, publishedAt: listed.publishedAt, publisher: null, trustedPublisher: proof, provenance: proof,
         gitHead: null, matchingSource: null, dependencies: requires ? requirementNames(requires) : null,
-        // File availability does not establish the artifact installed in any specific environment.
-        dependencyFirstPublishedAt: {}, installHooks: null, dependenciesWithInstallHooks: null,
+        // The files listed cannot show what build code does, only how far an install relies on it.
+        dependencyFirstPublishedAt: {}, installHooks: null, dependenciesWithInstallHooks: null, buildFromSource: buildFromSource(files),
       };
     },
   };
