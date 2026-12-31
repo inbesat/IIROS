@@ -1,26 +1,42 @@
 import Link from "next/link";
+import type { CSSProperties } from "react";
 import { loadSample } from "../../samples/index.ts";
 import { GlassHeader } from "../components/findings/glass-header.tsx";
 import { ModeBanner } from "../components/findings/mode-banner.tsx";
 import { ReportView } from "../components/findings/report-view.tsx";
+import { Scanner } from "../components/scan/scanner.tsx";
 
 const samples = [
+  { id: "mixed", label: "Mixed" },
   { id: "complete", label: "Complete" },
   { id: "incomplete", label: "Incomplete" },
+  { id: "empty", label: "Empty" },
   { id: "replay", label: "Replay" },
+  { id: "replay-suspicious", label: "Flagged" },
 ] as const;
 
 export default async function Home({ searchParams }: { searchParams: Promise<{ sample?: string | string[] }> }) {
   const requested = (await searchParams).sample;
-  const current = samples.find(s => s.id === requested)?.id ?? "complete";
-  const { report } = loadSample(current);
+  if (requested === undefined) return (
+    <Scanner>
+      <h1>See what changed before you upgrade</h1>
+      <p className="mt-4 mb-8 max-w-xl text-lg">
+        Compares each package release with earlier ones and shows the evidence, including what could not be checked.
+      </p>
+    </Scanner>
+  );
+  const index = Math.max(0, samples.findIndex(s => s.id === requested));
+  const current = samples[index].id;
+  const { report, events } = loadSample(current);
   return (
     <>
       <a href="#findings" className="skip-link">Skip to findings</a>
-      <ModeBanner sample report={report} />
+      <ModeBanner sample replay={report.isReplay} cutoff={report.replayCutoff} />
       <GlassHeader>
         <p className="text-lg font-semibold">PhantomSBOM</p>
-        <nav aria-label="Sample reports" className="switcher" data-current={current}>
+        <Link href="/" className="header-link">New scan</Link>
+        <nav aria-label="Sample reports" className="switcher"
+          style={{ "--index": index, "--column": index % 3, "--row": Math.floor(index / 3) } as CSSProperties}>
           {samples.map(s => (
             <Link key={s.id} href={`/?sample=${s.id}`} aria-current={s.id === current ? "page" : undefined}>
               {s.label}
@@ -29,9 +45,9 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ s
         </nav>
       </GlassHeader>
       <main className="page-width pb-16">
-        <ReportView key={current} sample report={report} />
+        <ReportView key={current} sample report={report} events={events} />
         <p className="mt-12 border-t border-line pt-4 text-muted">
-          This version shows sample reports only. Scanning, trace download and alerts are off.
+          Sample reports use invented data, so trace download is off.
         </p>
       </main>
     </>

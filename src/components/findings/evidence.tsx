@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import type { Investigation, PackageFinding } from "../../lib/schemas/scan.ts";
 import { Change, Diff, Plain, SourceLink } from "./parts.tsx";
-import { actionNames, coverageLabel, scoreLabel, signalsByWeight, utc, verdictLabel, versionLabel } from "./view.ts";
+import { actionNames, coverageLabel, scoreLabel, signalsByWeight, splitChecks, utc, verdictLabel, versionLabel } from "./view.ts";
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return <section className="mt-8"><h3 className="mb-3 text-lg font-semibold">{title}</h3>{children}</section>;
@@ -30,6 +30,7 @@ const yesNo = (value: boolean | null) => value === null ? "Unknown" : value ? "Y
 export function Evidence({ finding: p, titleId }: { finding: PackageFinding; titleId: string }) {
   const score = scoreLabel(p);
   const repo = p.repoMetadata;
+  const checks = splitChecks(p.checksRun);
   const context: [string, string][] = [
     ["Last release", repo.lastReleaseDate ? utc(repo.lastReleaseDate) : "Unknown"],
     ["Gap before release", repo.dormancyGapDays === null ? "Unknown" : `${repo.dormancyGapDays} days`],
@@ -79,10 +80,17 @@ export function Evidence({ finding: p, titleId }: { finding: PackageFinding; tit
       <Section title="Coverage">
         <p>{coverageLabel(p)}</p>
         {p.currentVersion === null && <p className="mt-2">No exact version. Release checks did not run.</p>}
+        {(checks.cutoff || checks.advisoriesOff) && (
+          <dl className="context-list mt-2">
+            {checks.cutoff && <div><dt>Case cutoff</dt><dd>{utc(checks.cutoff)}</dd></div>}
+            {checks.advisoriesOff && <div><dt>Advisory lookup</dt><dd>Disabled for this replay</dd></div>}
+          </dl>
+        )}
         <h4 className="mt-4 font-semibold">Could not check</h4>
         <TextList items={p.couldNotCheck} empty="No gaps recorded" />
         <h4 className="mt-4 font-semibold">Checks run</h4>
-        <TextList items={p.checksRun} empty="None recorded" />
+        <TextList items={checks.completed} empty="None recorded" />
+        {checks.sources.length > 0 && <EvidenceList title="Replay sources" items={checks.sources} />}
       </Section>
 
       {p.investigation && (

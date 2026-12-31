@@ -99,6 +99,21 @@ export function safeLink(value: string | null): { href: string; host: string } |
   return { href: url.href, host: url.host };
 }
 
+// Replay marks intentional skips and dated sources inside checksRun. The strings come from the scan API guide.
+export function splitChecks(checksRun: string[]) {
+  const result = { completed: [] as string[], cutoff: null as string | null, advisoriesOff: false,
+    sources: [] as { text: string; url: string }[] };
+  for (const check of checksRun) {
+    const cutoff = check.match(/^REPLAY cutoff (\S+)$/)?.[1];
+    const source = check.match(/^(.+) · (https?:\/\/\S+)$/);
+    if (check === "Advisory checks disabled") result.advisoriesOff = true;
+    else if (cutoff && !Number.isNaN(Date.parse(cutoff))) result.cutoff = cutoff;
+    else if (source) result.sources.push({ text: source[1], url: source[2] });
+    else result.completed.push(check);
+  }
+  return result;
+}
+
 // Package metadata can hide or reorder characters to imitate another name.
 export function visibleText(value: string): string {
   return value.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F\u00AD\u061C\u200B-\u200F\u202A-\u202E\u2060-\u2069\uFEFF]/g,

@@ -1,10 +1,13 @@
-import type { DependencyRiskReport } from "../../lib/schemas/scan.ts";
+import type { DependencyRiskReport, SSEStreamEvent } from "../../lib/schemas/scan.ts";
+import { Activity, ServicesUsed } from "../scan/activity.tsx";
 import { FindingsTable } from "./findings-table.tsx";
 import { PackageBlocks } from "./package-blocks.tsx";
 import { Diff, Plain } from "./parts.tsx";
 import { groups, headline, modeLabel, utc } from "./view.ts";
 
-export function ReportView({ report: r, sample }: { report: DependencyRiskReport; sample: boolean }) {
+export function ReportView({ report: r, sample, events }: {
+  report: DependencyRiskReport; sample: boolean; events: SSEStreamEvent[];
+}) {
   const total = r.target.totalDependenciesScanned;
   const counts: [string, number, string?][] = [
     ["Known advisory", r.summary.knownAdvisoryPackages, "RED_KNOWN_ADVISORY"],
@@ -61,6 +64,8 @@ export function ReportView({ report: r, sample }: { report: DependencyRiskReport
             </>
           )}
           <p className="mt-5 text-muted">Release metadata gives clues, not proof. A result without alerts does not establish that a package is trustworthy.</p>
+          <ServicesUsed telemetry={r.produckTelemetry} />
+          <Activity events={events} />
         </aside>
       </div>
     </article>

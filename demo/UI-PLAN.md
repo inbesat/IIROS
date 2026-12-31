@@ -1,6 +1,6 @@
 # PhantomSBOM UI plan
 
-P3 frontend, Phase 1. Based on main at `fff9dc5` and the 1.2 contracts. This is a plan only. Nothing here is built yet.
+P3 frontend, Phase 1. Based on main at `fff9dc5` and the 1.2 contracts. Phase 2 built the findings page. Phase 3 built the inputs, scan states, activity and trace download. The investigation and Discord sections are still plans.
 
 ## Finding card in five lines
 
@@ -68,13 +68,13 @@ From 700 to 1099px the report uses the full width and activity moves below it. B
 ## Phone reading order
 
 1. SAMPLE or REPLAY banner, which stays visible while scrolling
-2. Input, collapsed to a one-line target summary with an Edit button after a scan starts
+2. Input, replaced by a one-line target summary after a scan starts. New scan brings it back with the text kept
 3. Scan status and Stop
 4. Verdict counts, then the not deep-checked count
 5. Report brief and reasons the scan is incomplete
 6. Known advisories, then suspicious releases, incomplete, and below threshold
 7. Combined diff
-8. Agent activity, collapsed with a call count
+8. Agent activity, which can be collapsed, with a call count
 9. Trace download
 
 The evidence drawer fills the screen. There is no page-level sideways scroll at 320px. Diffs scroll inside their own box, long names wrap, and touch targets are at least 44px.
@@ -92,7 +92,7 @@ The evidence drawer fills the screen. There is no page-level sideways scroll at 
 - Presets keep the spec's wording: the replay is labelled offline, and the old stack says nobody should install it.
 - Replay is labelled from the moment it is selected, before any event arrives.
 - "View sample report" is a separate action, not a scan. It loads through `loadSample`. A failed live scan never falls back to a sample.
-- Advanced limits stay at the defaults (15 deep reviews, 5 investigations) unless opened.
+- The form uses the default limits (15 deep reviews, 5 investigations). It has no controls for them.
 
 ## Banners by mode
 
@@ -200,7 +200,7 @@ the packages are safe.
 
 - Events appear in arrival order under their stage. Produck and direct calls have separate text labels.
 - A search shows its goal, the services found and the one selected. With no selection it says "No suitable service selected".
-- "Recovered" appears only for a real `quirk_healed` event. `error_retried` alone reads "Failed, retried".
+- "Recovered" appears only for a real `quirk_healed` event. `error_retried` reads "Needed a second attempt", because the server uses it for a second attempt that worked.
 - "Investigation skipped" is shown as a normal outcome.
 
 ## Trace export
@@ -230,7 +230,7 @@ Tests use a fake transport only. No real message is ever sent.
 
 ## Sample states needed from P1
 
-The three current samples cover one clean package and two incomplete ones. All text below should be synthetic and marked SAMPLE. I checked draft versions of every state below against the shared schemas, and all validate without a contract change.
+This is the original request. All text below should be synthetic and marked SAMPLE. I checked draft versions of every state below against the shared schemas, and all validate without a contract change.
 
 ### One mixed report, needed for Phase 2
 
@@ -271,30 +271,26 @@ Please also include one very long package name and one text field containing HTM
 
 P3 will create split frames, stale events, network failures and a 500-row list inside its own tests.
 
-## Questions and proposals for P1
+## P1's answers
 
-None of these are assumed to be accepted.
+P1 delivered `mixed`, `empty` (R2) and `replay-suspicious` (R1) in PR #5. T1 and T2 are still to come. Details are in `samples/README.md` and `src/app/api/scan/README.md`.
 
-1. **Fatal sample.** `loadSample` always returns a report, so T2 needs a transcript-only loader.
-2. **UI tests.** `npm test` matches only `.test.ts`, and Node's type stripping does not support `.tsx`. Proposal: add `@playwright/test` and a `test:ui` script, which also covers keyboard checks and screenshots. Needed for Phase 2.
-3. **Package key.** `packageKey` requires a full `Dependency`, but findings lack `sourceFile` and `isDirect`. Proposed type-only change:
-
-   ```diff
-   -export function packageKey(d: Dependency): string {
-   +export function packageKey(d: Pick<Dependency, "ecosystem" | "name" | "version" | "declaredRange">): string {
-   ```
-
-   The UI would pass `version: finding.currentVersion`. Needed for Phase 2 row keys.
-4. **Skipped entries.** Parser counts for unsupported, invalid and truncated entries have no report field. Can P1 put them in `incompleteReasons`?
-5. **Replay traces.** `ProduckTraceExport` has no replay flag, so a renamed file loses that label. Can a phase label or detail carry it?
-6. **Replay advisory wording.** Which exact text marks a check disabled by design, so the UI does not treat it as a failure?
-7. **Review errors.** Which status codes mean unavailable and limit reached? Only 410 is defined.
-8. **Alert result.** `status` is free text. Which values mean sent, failed or unknown?
-9. **Alert destination.** The preview does not name one. Could the message or a safe label show the channel before approval?
+| Request | Answer |
+| --- | --- |
+| Fatal sample | Still open. T2 needs a transcript-only loader |
+| UI tests | `@playwright/test` and `npm run test:ui` added. Browser tests end in `.spec.ts` |
+| Package key | Accepted. Pass `version: finding.currentVersion` |
+| Skipped entries | Listed in `incompleteReasons`, for example "unsupported entries: 2" |
+| Replay traces | Stage 1 detail is "REPLAY · offline evidence only" |
+| Disabled advisory check | "Advisory checks disabled" appears in `checksRun`, never in `couldNotCheck` |
+| Replay cutoff | Each case has its own time in `checksRun`. The report shows the later one |
+| Review errors | 429 is a limit, 503 is unavailable or a failed attempt, 410 is expired, 409 is a conflict, 502 is unconfirmed delivery |
+| Alert result | `accepted` or `disabled`. The live value is always `disabled` |
+| Alert destination | Not named in the preview |
 
 ## Phase 2 entry and first tests
 
-Ready now: the three existing samples, the page shell, and pure display logic. Blocked until P1 responds: full verdict coverage (`mixed`) and component tests (item 2).
+Done with the six shared samples. `tests/ui/findings.spec.ts` runs the browser checks.
 
 First tests:
 

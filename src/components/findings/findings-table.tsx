@@ -2,6 +2,7 @@
 
 import { useId, useRef, useState } from "react";
 import { flushSync } from "react-dom";
+import { packageKey } from "../../lib/schemas/ports.ts";
 import type { PackageFinding } from "../../lib/schemas/scan.ts";
 import { Evidence } from "./evidence.tsx";
 import { Change, Plain } from "./parts.tsx";
@@ -56,8 +57,8 @@ export function FindingsTable({ packages, mode }: { packages: PackageFinding[]; 
             <tr role="row" className="group-row">
               <th role="rowheader" scope="rowgroup" colSpan={4}>{group.label} <span className="font-normal text-muted">{group.packages.length}</span></th>
             </tr>
-            {group.packages.map((p, i) => (
-              <tr key={i} role="row" className="finding-row">
+            {group.packages.map(p => (
+              <tr key={packageKey({ ...p, version: p.currentVersion })} role="row" className="finding-row">
                 <td role="cell">
                   <p className="verdict" data-verdict={p.verdict}>{verdictLabel(p)}</p>
                   {scoreLabel(p) && <p className="text-sm text-muted">{scoreLabel(p)}</p>}
