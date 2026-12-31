@@ -19,9 +19,9 @@ export function metadataKey(d: Pick<Dependency, "ecosystem" | "name" | "version"
   return JSON.stringify([d.ecosystem, d.name, d.version ?? d.declaredRange]);
 }
 
-/** Distinct Python declarations can share one exact release lookup. */
+/** Distinct Python declarations and npm aliases can share one exact release lookup. */
 export function packageKey(d: Parameters<typeof metadataKey>[0] & { declaration?: string }): string {
-  return d.ecosystem === "PyPI"
+  return d.ecosystem === "PyPI" || d.declaration
     ? JSON.stringify([d.ecosystem, d.name, d.version, d.declaration ?? d.declaredRange])
     : metadataKey(d);
 }

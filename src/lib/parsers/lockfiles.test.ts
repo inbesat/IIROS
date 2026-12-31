@@ -487,10 +487,11 @@ test("bad names, versions and conditions in a lockfile are counted and never sen
   assert.deepEqual(python.skipped, skipped(1, 3));
   assert.equal(({} as Record<string, unknown>).version, undefined);
 });
-test("a very long condition is shortened to a plain statement", async () => {
+test("overlong conditions are counted individually instead of merging into a placeholder", async () => {
   const long = "python_version < '3' or ".repeat(40) + "python_version < '3'";
   const result = await parse("poetry.lock", `[[package]]\nname = "a"\nversion = "1.0"\nmarkers = "${long}"\n`);
-  assert.deepEqual(brief(result), ["PyPI a@1.0 lock ; a condition too long to show direct"]);
+  assert.deepEqual(brief(result), []);
+  assert.deepEqual(result.skipped, skipped(0, 1));
 });
 test("lockfiles that cannot be read are rejected without quoting them", async () => {
   const conflict = "<<<<<<< secret\n";
@@ -516,7 +517,8 @@ test("a repository uses its Yarn or pnpm lockfile when there is no package-lock.
   const manifest = '{"dependencies":{"b":"^2.0.0"}}';
   const yarn = await scan({ "yarn.lock": yarn1, "package.json": manifest });
   assert.deepEqual(yarn.names, ["@scope/a@1.2.0", "real@4.0.0", "b@2.0.1"]);
-  assert.ok(!yarn.reads.includes("package.json"));
+  assert.equal(yarn.reads.filter(f => f === "package.json").length, 1);
+  assert.equal(yarn.result.dependencies.find(d => d.name === "b")?.isDirect, true);
   assert.ok((await scan({ "pnpm-lock.yaml": pnpm9, "package.json": manifest })).names.includes("cat@5.0.0"));
   const npm = await scan({ "package-lock.json": '{"packages":{"node_modules/n":{"version":"1.0.0"}}}', "yarn.lock": yarn1 });
   assert.deepEqual(npm.names, ["n@1.0.0"]);

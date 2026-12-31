@@ -1,7 +1,7 @@
 import "server-only";
 
 const TOP = ["name", "version", "time", "dist-tags"];
-const RELEASE = ["_npmUser", "dependencies", "optionalDependencies", "gitHead", "maintainers", "repository", "scripts"];
+const RELEASE = ["name", "version", "_npmUser", "dependencies", "optionalDependencies", "gitHead", "maintainers", "repository", "scripts"];
 
 function pick(value: unknown, keys: string[]) {
   const source = value as Record<string, unknown>;

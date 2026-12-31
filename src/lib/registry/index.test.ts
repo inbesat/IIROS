@@ -3,7 +3,7 @@ import test from "node:test";
 import { dependency, fail, fakeReads, npmPackage, ok } from "../../../fixtures/fake-reads.ts";
 import { scoreRelease } from "../agent/scoring.ts";
 import { RepoMetadata } from "../schemas/scan.ts";
-import { inspectRelease } from "./index.ts";
+import { inspectRelease, newestRelease } from "./index.ts";
 import { resolveRange } from "./versions.ts";
 
 const day = (n: number) => new Date(Date.UTC(2026, 0, n)).toISOString();
@@ -167,7 +167,7 @@ test("PyPI gives dates, upload proof and dependencies, and says what it cannot s
   const evidence = await inspectPyPI(pypi);
   const r = evidence.release!;
   assert.deepEqual([r.publishedAt, r.publisher, r.trustedPublisher, r.provenance, r.installHooks, r.dependenciesWithInstallHooks],
-    [day(9), null, true, true, [], []]);
+    [day(9), null, true, true, null, null]);
   assert.deepEqual(Object.keys(r.dependencies!), ["old", "fresh-dep"]);
   assert.deepEqual(r.dependencyFirstPublishedAt, { "fresh-dep": day(8) });
   assert.deepEqual(evidence.baseline.map(b => [b.version, b.publishedAt, b.provenance, b.dependencyFirstPublishedAt]),
@@ -175,7 +175,7 @@ test("PyPI gives dates, upload proof and dependencies, and says what it cannot s
   assert.equal(evidence.repoMetadata.repoUrl, "https://github.com/acme/demo");
   assert.ok(evidence.couldNotCheck.some(c => c.includes("PyPI does not show")));
   assert.deepEqual(ids(evidence), ["NEW_YOUNG_DEPENDENCY"]);
-  assert.deepEqual(missing(evidence), []);
+  assert.deepEqual(missing(evidence), ["NEW_INSTALL_SCRIPT: install scripts could not be compared"]);
 });
 test("a Python release that lost its upload proof is flagged, one that never had it is not", async () => {
   const same = { "PyPI:demo@1.2": pyDetail("1.2", ["old>=1"]) };
@@ -184,7 +184,7 @@ test("a Python release that lost its upload proof is flagged, one that never had
   assert.deepEqual(ids(lost), ["LOST_TRUSTED_PUBLISHING"]);
   const never = await inspectPyPI({ ...pypi, ...same, "PyPI:demo": pyIndex("demo",
     ["1.0", "1.1", "1.2"].flatMap((v, i) => files(v, day(1 + 4 * i), { proof: false }))) });
-  assert.deepEqual([ids(never), missing(never)], [[], []]);
+  assert.deepEqual([ids(never), missing(never)], [[], ["NEW_INSTALL_SCRIPT: install scripts could not be compared"]]);
 });
 test("upload proof on only some files, or absent from the index format, stays unknown", async () => {
   const mixed = files("1.2", day(9));
@@ -203,10 +203,13 @@ test("a source archive alone leaves install code and an empty requirement list u
   assert.ok(missing(evidence).some(m => m.startsWith("NEW_INSTALL_SCRIPT")));
   assert.ok(evidence.couldNotCheck.some(c => /source archive/.test(c)));
 });
-test("an empty requirement list means none when the first upload was a wheel", async () => {
+test("a null requirement list is unknown even when the first upload was a wheel", async () => {
   const evidence = await inspectPyPI({ ...pypi, "PyPI:demo@1.2": pyDetail("1.2", null), "PyPI:demo@1.1": pyDetail("1.1", null) });
-  assert.deepEqual(evidence.release!.dependencies, {});
-  assert.deepEqual(missing(evidence), []);
+  assert.equal(evidence.release!.dependencies, null);
+  assert.deepEqual(missing(evidence), ["NEW_YOUNG_DEPENDENCY: dependency lists could not be compared",
+    "NEW_INSTALL_SCRIPT: install scripts could not be compared"]);
+  const declared = await inspectPyPI({ ...pypi, "PyPI:demo@1.2": pyDetail("1.2", []) });
+  assert.deepEqual(declared.release!.dependencies, {});
 });
 test("a new Python dependency without a wheel, or behind an upper limit, keeps install code unknown", async () => {
   for (const change of [{ "PyPI:fresh-dep": pyIndex("fresh-dep", files("2.0", day(8), { wheel: false, name: "fresh_dep" }), ["2.0"]) },
@@ -230,4 +233,53 @@ test("simple ranges resolve, others are left unknown", () => {
   for (const [range, expected] of [["1.2.3", "1.2.3"], ["=1.2.3", "1.2.3"], ["^1.2.3", "1.9.0"], ["~1.2.3", "1.2.9"],
     ["^0.2.3", "0.2.9"], ["^0.0.3", null], ["^3.0.0", null], [">=1", undefined], ["1.x", undefined], ["*", undefined],
     ["latest", undefined]] as const) assert.equal(resolveRange(range, all), expected, range);
+});
+
+test("registry selection checks identity, scope, PyPI normalization and release syntax", () => {
+  const latest = { name: "@a.b/alpha", version: "1.0.0" };
+  assert.equal(newestRelease("npm", latest.name, latest), latest.version);
+  for (const payload of [{ ...latest, name: "@b/alpha" }, { version: latest.version },
+    { ...latest, version: "1.0" }, { ...latest, version: "1.0.0; other" }])
+    assert.equal(newestRelease("npm", latest.name, payload), null);
+  assert.equal(newestRelease("npm", "alpha", { name: "beta", version: "1.0.0" }), null);
+  const index = pyIndex("Demo.App", files("1.2", day(9), { name: "demo_app" }));
+  assert.equal(newestRelease("PyPI", "demo-app", index), "1.2");
+  for (const payload of [{ ...index, name: "another-app" }, { ...index, name: undefined },
+    { ...index, files: files("1.2", day(9), { name: "other" }) },
+    { ...index, files: files("1.2.1", day(9), { name: "demo_app" }) },
+    { ...index, files: index.files.map(f => ({ ...f, yanked: true })) }])
+    assert.equal(newestRelease("PyPI", "demo-app", payload), null);
+});
+
+test("detail records with a conflicting identity cannot contribute requirements or repository links", async () => {
+  const isolated = { ...pypi, "PyPI:demo@1.1": pyDetail("1.1", ["old"]) };
+  for (const name of [undefined, "other"]) {
+    const detail = { info: { ...pyDetail("1.2", ["other"]).info, name } };
+    const result = await inspectPyPI({ ...isolated, "PyPI:demo@1.2": detail });
+    assert.equal(result.release?.dependencies, null);
+    assert.equal(result.repoMetadata.repoUrl, null);
+  }
+  for (const changes of [{ name: "other" }, { version: "1.2.0" }]) {
+    const { evidence } = await inspect({ "npm registry:demo": demo(changes) });
+    assert.equal(evidence.release, null);
+    assert.equal(evidence.repoMetadata.repoUrl, null);
+  }
+});
+
+test("PyPI distribution availability never predicts the installed artifact or build hooks", async () => {
+  const [wheel, sourceFile] = files("1.2", day(9));
+  for (const [kind, list] of [
+    ["wheel_only", [wheel]], ["source_only", [sourceFile]], ["mixed", [wheel, sourceFile]],
+    ["unknown", [{ filename: "demo-1.2.egg" }]],
+  ] as const) {
+    const evidence = await inspectPyPI({ "PyPI:demo": { name: "demo", versions: ["1.2"], files: list } });
+    assert.equal(evidence.repoMetadata.distributions, kind);
+    assert.equal(evidence.release?.installHooks, null);
+    assert.equal(evidence.release?.dependencies, null);
+    assert.ok(missing(evidence).some(m => m.startsWith("NEW_INSTALL_SCRIPT:")));
+    if (kind === "unknown") {
+      assert.equal(evidence.release?.publishedAt, null);
+      assert.equal(evidence.release.provenance, null);
+    }
+  }
 });

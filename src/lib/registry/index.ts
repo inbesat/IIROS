@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { packageName, version as registryVersion } from "../mcp/io.ts";
+import { NPM_EXACT, pythonName as normalize } from "../parsers/collector.ts";
 import type { Dependency, Release, ReleaseEvidence, ScanContext } from "../schemas/ports.ts";
 import type { RepoMetadata } from "../schemas/scan.ts";
 import { compareVersions, parseVersion, resolveRange, selectBaseline, time } from "./versions.ts";
@@ -13,7 +15,7 @@ const record = z.record(z.string(), z.unknown());
 const npmDocument = z.object({ name: z.string(), time: z.record(z.string(), z.string()), versions: z.record(z.string(), record) });
 const pypiFile = z.object({ filename: z.string(), yanked: z.union([z.boolean(), z.string()]).optional(), "upload-time": z.string().optional(), provenance: z.string().nullish() });
 const pypiIndex = z.object({ name: z.string(), versions: z.array(z.string()), files: z.array(pypiFile) });
-const pypiVersion = z.object({ info: record.and(z.object({ version: z.string(), requires_dist: z.array(z.string()).nullish() })) });
+const pypiVersion = z.object({ info: record.and(z.object({ name: z.string(), version: z.string(), requires_dist: z.array(z.string()).nullish() })) });
 const tagList = z.array(z.object({ name: z.string() }));
 
 const objectOf = (value: unknown) => record.safeParse(value).data ?? null;
@@ -26,6 +28,7 @@ const earliest = (dates: (string | null | undefined)[]) => dates.map(isoDate).fi
 
 type Project = {
   /** Every version with a date, including removed ones. */
+  distributions?(version: string): NonNullable<RepoMetadata["distributions"]>;
   dates: { version: string; publishedAt: string | null }[];
   /** An outline skips anything that needs a request of its own. */
   read(version: string, outline?: boolean): Promise<Release | null>;
@@ -71,8 +74,13 @@ function npmProject(name: string, data: unknown): Project | null {
   const { time: times, versions } = parsed.data;
   const dates = Object.entries(times).filter(([version]) => parseVersion(version))
     .map(([version, date]) => ({ version, publishedAt: isoDate(date) }));
-  const release = (version: string) => Object.hasOwn(versions, version)
-    ? npmRelease(version, isoDate(Object.hasOwn(times, version) ? times[version] : null), versions[version]) : null;
+  const release = (version: string) => {
+    if (!Object.hasOwn(versions, version)) return null;
+    const entry = versions[version];
+    // The enclosing document and version key identify the release. Reject any conflicting nested identity.
+    if (("name" in entry && entry.name !== name) || ("version" in entry && entry.version !== version)) return null;
+    return npmRelease(version, isoDate(Object.hasOwn(times, version) ? times[version] : null), entry);
+  };
   return {
     dates, read: async version => release(version),
     repoUrl(version) {
@@ -99,7 +107,14 @@ function pypiFiles(name: string, { versions, files }: z.infer<typeof pypiIndex>)
   const releases = new Map(versions.map(v => [v, [] as z.infer<typeof pypiFile>[]]));
   const prefix = new RegExp("^" + normalize(name).split("-").join("[-_.]+") + "-", "i");
   for (const file of files) {
+    if (!prefix.test(file.filename)) continue;
     const rest = file.filename.replace(prefix, "");
+    // A different patch version cannot be credited to a shorter listed prefix.
+    const standard = /^(.+?)\.(?:tar\.gz|zip)$/.exec(rest) ?? /^([^-]+)-.+\.whl$/.exec(rest);
+    if (standard) {
+      releases.get(standard[1])?.push(file);
+      continue;
+    }
     for (let end = rest.length; end > 0; end = Math.max(rest.lastIndexOf("-", end - 1), rest.lastIndexOf(".", end - 1))) {
       const release = releases.get(rest.slice(0, end));
       if (!release) continue;
@@ -111,7 +126,15 @@ function pypiFiles(name: string, { versions, files }: z.infer<typeof pypiIndex>)
   return releases;
 }
 
-const isWheel = (file: z.infer<typeof pypiFile> | undefined) => !!file?.filename.endsWith(".whl");
+function distributionKinds(files: z.infer<typeof pypiFile>[]): NonNullable<RepoMetadata["distributions"]> {
+  if (!files.length) return "unknown";
+  let wheels = 0;
+  for (const { filename } of files) {
+    if (filename.endsWith(".whl")) wheels++;
+    else if (!/\.(?:tar\.gz|zip)$/.test(filename)) return "unknown";
+  }
+  return !wheels ? "source_only" : wheels === files.length ? "wheel_only" : "mixed";
+}
 
 function pypiProjectOf(name: string, data: unknown, ctx: ScanContext): Project | null {
   const parsed = pypiIndex.safeParse(data);
@@ -119,56 +142,55 @@ function pypiProjectOf(name: string, data: unknown, ctx: ScanContext): Project |
   const releases = pypiFiles(name, parsed.data);
   const dates = [...releases].filter(([, files]) => files.length)
     .map(([version, files]) => ({ version, publishedAt: earliest(files.map(f => f["upload-time"])) }));
-  let links: unknown[] = [];
+  const links = new Map<string, string>();
   return {
-    dates, repoUrl: () => links.map(githubUrl).find(Boolean) ?? null, maintainerCount: () => null,
+    dates, repoUrl: version => links.get(version) ?? null, maintainerCount: () => null,
     removed: version => releases.get(version)?.length === 0,
-    hasInstallHook(range, before) {
-      // Without an upper limit, pip takes the newest stable release.
-      const limit = time(before);
-      if (limit === null || /[<~]|==/.test(range)) return null;
-      const available = dates.filter(d => time(d.publishedAt) !== null && time(d.publishedAt)! <= limit)
-        .flatMap(d => { const parts = parseVersion(d.version); return parts?.stable ? [{ ...d, parts }] : []; })
-        .sort((a, b) => compareVersions(b.parts, a.parts));
-      return available.length && releases.get(available[0].version)!.some(isWheel) ? false : null;
-    },
+    distributions: version => distributionKinds(releases.get(version) ?? []),
+    // A new dependency's artifact and build behavior depend on the target interpreter and platform.
+    hasInstallHook: () => null,
     async read(version, outline = false) {
       const listed = dates.find(d => d.version === version);
       if (!listed) return null;
       const files = releases.get(version)!;
       const result = outline ? null : await ctx.readMetadata({ source: "PyPI", name, version });
       const parsedInfo = result?.ok ? pypiVersion.safeParse(result.data).data?.info : null;
-      const info = parsedInfo?.version === version ? parsedInfo : null;
-      if (info && !links.length) links = [...Object.values(objectOf(info.project_urls) ?? {}), info.home_page];
-      // PyPI sends null both for "none" and for "not recorded". A wheel always records its requirements,
-      // and the first upload is the one PyPI reads them from.
-      const requires = info ? info.requires_dist ?? (isWheel(files[0]) ? [] : null) : null;
+      const info = parsedInfo?.version === version && normalize(parsedInfo.name) === normalize(name) ? parsedInfo : null;
+      if (info) {
+        const url = [...Object.values(objectOf(info.project_urls) ?? {}), info.home_page].map(githubUrl).find(Boolean);
+        if (url) links.set(version, url);
+      }
+      // A null requirement list can also mean missing metadata. Only [] explicitly reports none.
+      const requires = info?.requires_dist;
       // An upload proof exists only for trusted publishing. A trusted upload that skipped the proof counts as having none.
       const proof = files.every(f => f.provenance) ? true : files.every(f => f.provenance === null) ? false : null;
       return {
         version, publishedAt: listed.publishedAt, publisher: null, trustedPublisher: proof, provenance: proof,
         gitHead: null, matchingSource: null, dependencies: requires ? requirementNames(requires) : null,
-        // Installing a wheel only copies files. A source archive runs its own build code.
-        dependencyFirstPublishedAt: {}, installHooks: files.some(isWheel) ? [] : null, dependenciesWithInstallHooks: null,
+        // File availability does not establish the artifact installed in any specific environment.
+        dependencyFirstPublishedAt: {}, installHooks: null, dependenciesWithInstallHooks: null,
       };
     },
   };
 }
 
-/** The version an install without a version would pick, or null when the record does not say. */
+/** Registry choice only. Environment constraints and installer resolution are unknown. */
 export function newestRelease(ecosystem: Dependency["ecosystem"], name: string, data: unknown): string | null {
+  if (!packageName.safeParse(name).success) return null;
   if (ecosystem === "npm") {
-    const latest = textOf(objectOf(data)?.version);
-    return latest && parseVersion(latest) ? latest : null;
+    const entry = objectOf(data);
+    if (entry?.name !== name) return null;
+    const latest = registryVersion.safeParse(entry.version).data;
+    return latest && NPM_EXACT.test(latest) ? latest : null;
   }
+  if (!/^[A-Za-z0-9](?:[\w.-]*[A-Za-z0-9])?$/.test(name)) return null;
   const parsed = pypiIndex.safeParse(data);
-  if (!parsed.success) return null;
+  if (!parsed.success || normalize(parsed.data.name) !== normalize(name)) return null;
   const releases = [...pypiFiles(name, parsed.data)].filter(([, files]) => files.some(f => f.yanked === undefined || f.yanked === false))
-    .flatMap(([text]) => { const parts = parseVersion(text); return parts?.stable ? [{ text, parts }] : []; });
+    .flatMap(([text]) => { const parts = parseVersion(text); return parts?.stable && registryVersion.safeParse(text).success ? [{ text, parts }] : []; });
   return releases.sort((a, b) => compareVersions(b.parts, a.parts))[0]?.text ?? null;
 }
 
-const normalize = (name: string) => name.toLowerCase().replace(/[-_.]+/g, "-");
 function requirementNames(list: string[]): Record<string, string> {
   return Object.fromEntries(list.filter(r => !/;.*\bextra\s*==/.test(r)).flatMap(r => {
     const match = /^([A-Za-z0-9][\w.-]*)\s*(?:\[[^\]]*\])?\s*\(?([^;)]*)/.exec(r);
@@ -205,9 +227,17 @@ export async function inspectRelease(dependency: Dependency, ctx: ScanContext): 
   // PyPI needs one request for each version's dependencies, and only the previous release is compared on those.
   const baseline = (await Promise.all(earlier.map((d, i) => project.read(d.version, i > 0)))).filter(r => r !== null);
   ctx.signal.throwIfAborted();
-  if (ecosystem === "PyPI") {
+  const distributions = project.distributions?.(wanted);
+  if (distributions) {
     gaps.push("PyPI does not show who uploaded a release or its source commit");
-    if (!release.installHooks) gaps.push("Only a source archive was published. It runs its own build code, which was not checked");
+    gaps.push({
+      wheel_only: "Only wheels are listed. Compatibility with the target Python environment is unknown.",
+      source_only: "Only a source archive is listed. Its build code was not checked.",
+      mixed: "Wheels and source archives are listed. The selected artifact and build behavior depend on the environment.",
+      unknown: "Distribution metadata is incomplete. The selected artifact and build behavior are unknown.",
+    }[distributions]);
+    if (release.dependencies === null) gaps.push("Requirements for this PyPI release could not be verified");
+    if (release.provenance === null) gaps.push("Upload proof is missing or inconsistent across distribution files");
   }
 
   await inspectNewDependencies(release, baseline[0], ecosystem, load, gaps);
@@ -220,7 +250,7 @@ export async function inspectRelease(dependency: Dependency, ctx: ScanContext): 
     ? Math.floor((time(release.publishedAt)! - time(lastReleaseDate)!) / DAY) : null;
   return {
     dependency, release, baseline, couldNotCheck: gaps,
-    repoMetadata: { repoUrl, lastReleaseDate, dormancyGapDays: gap,
+    repoMetadata: { ...(distributions && { distributions }), repoUrl, lastReleaseDate, dormancyGapDays: gap,
       latestAuthor: release.publisher?.split(" <")[0] ?? null,
       isArchived: null, // The scan fills this in at the end, if it has calls to spare.
       maintainerCount: project.maintainerCount(wanted) },
