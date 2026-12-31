@@ -19,6 +19,8 @@ export default defineConfig({
   reporter: "list",
   use: {
     baseURL: url,
+    // The IISOR intro curtain is a motion effect and skips itself under reduced motion, so tests see the page directly.
+    reducedMotion: "reduce",
     // Set PLAYWRIGHT_CHANNEL to msedge or chrome to use an installed browser instead of a download.
     channel: process.env.PLAYWRIGHT_CHANNEL,
   },

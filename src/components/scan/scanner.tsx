@@ -5,11 +5,14 @@ import { type ReactNode, useEffect, useRef, useState, useSyncExternalStore } fro
 import type { ProduckTraceExport, SSEStreamEvent } from "../../lib/schemas/scan.ts";
 import { GlassHeader } from "../findings/glass-header.tsx";
 import { ModeBanner } from "../findings/mode-banner.tsx";
-import { PackageBlocks } from "../findings/package-blocks.tsx";
+import { CrowdHero } from "../hero/crowd-hero.tsx";
 import { Plain } from "../findings/parts.tsx";
 import { ReportView } from "../findings/report-view.tsx";
 import { About } from "./about.tsx";
+import { ProgressiveFluxLoader } from "../ui/progressive-flux-loader.tsx";
+import { SandboxStatus } from "./sandbox-status.tsx";
 import { Activity } from "./activity.tsx";
+import { progressOf, scanPhases } from "./progress.ts";
 import { inputLabel, isReplay } from "./request.ts";
 import { ScanForm } from "./scan-form.tsx";
 import { createScanner, idle, isActive, type ScanState } from "./scanner-store.ts";
@@ -58,6 +61,7 @@ function ScanBar({ state: s, onStop, onRetry, onReset }: {
           {replay ? "Replay" : active ? "Scanning" : "Scan"}: <Plain>{inputLabel(s.input!)}</Plain>
         </div>
         <p role="status"><Plain>{statusText(s)}</Plain></p>
+        {s.input?.inputType === "github_url" && <SandboxStatus repo={inputLabel(s.input)} stage={active ? "scanning" : "done"} />}
       </div>
       <div className="flex flex-wrap gap-3">
         {active && <button type="button" className="button" onClick={onStop}>Stop</button>}
@@ -90,18 +94,21 @@ export function Scanner({ children }: { children: ReactNode }) {
   return (
     <>
       <ModeBanner sample={false} replay={started ? isReplay(state.input) : replayChosen} cutoff={state.report?.replayCutoff} />
-      <GlassHeader>
-        <p className="text-lg font-semibold">PhantomSBOM</p>
-        <Link href="/?sample=mixed" className="header-link">Sample reports</Link>
-      </GlassHeader>
+      {/* The landing is the hero alone; the bar returns once a scan starts. */}
+      {started && (
+        <GlassHeader>
+          <p className="text-lg font-semibold" title="Is It Really Opensource?">IISOR</p>
+          <Link href="/?sample=mixed" className="header-link">Sample reports</Link>
+        </GlassHeader>
+      )}
       <main ref={main} className="page-width pb-16">
         <div hidden={started} className="landing">
-          <div>
-            {children}
+          <CrowdHero paused={started} composer={
             <ScanForm rejection={state.status === "rejected" ? state.message || "The scanner refused this input." : ""}
               onScan={scanner.start} onReplay={setReplayChosen} />
-          </div>
-          <PackageBlocks verdicts={Array(8).fill("GREEN_NO_SIGNALS")} caption="In a report, each block is a package and its core color follows the verdict." />
+          }>
+            {children}
+          </CrowdHero>
         </div>
         {started && (
           <>
@@ -109,6 +116,10 @@ export function Scanner({ children }: { children: ReactNode }) {
             {state.input?.inputType === "github_url" && <About key={"about" + state.run} githubUrl={state.input.githubUrl} />}
             {state.report ? <ReportView key={state.run} sample={false} report={state.report} events={state.events} reviews={state.reviews} /> : (
               <div className="progress">
+                {isActive(state) && (
+                  <ProgressiveFluxLoader value={progressOf(state)} phases={scanPhases} ariaLabel="Scan progress"
+                    className="scan-loader" textClassName="text-xl sm:text-2xl" />
+                )}
                 <Provisional events={state.events} />
                 <Activity events={state.events} />
               </div>

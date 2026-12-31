@@ -7,12 +7,12 @@ import { blockGrid } from "./view.ts";
 
 type Verdict = PackageFinding["verdict"];
 
-// Linear-light versions of the verdict colors in globals.css.
+// Linear-light versions of the verdict colors in globals.css, in the intro film's crimson palette.
 const colors: Record<Verdict, [number, number, number]> = {
-  RED_KNOWN_ADVISORY: [0.89, 0.24, 0.2],
-  ORANGE_SUSPICIOUS_RELEASE: [0.85, 0.38, 0.1],
-  GREY_INCOMPLETE: [0.2, 0.23, 0.26],
-  GREEN_NO_SIGNALS: [0.72, 0.78, 0.8],
+  RED_KNOWN_ADVISORY: [0.95, 0.2, 0.26],
+  ORANGE_SUSPICIOUS_RELEASE: [0.9, 0.42, 0.15],
+  GREY_INCOMPLETE: [0.27, 0.17, 0.2],
+  GREEN_NO_SIGNALS: [0.84, 0.74, 0.76],
 };
 
 // Reading the link status waits for the compiler, so the caller checks it later.

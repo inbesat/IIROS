@@ -5,6 +5,7 @@ import { GlassHeader } from "../components/findings/glass-header.tsx";
 import { ModeBanner } from "../components/findings/mode-banner.tsx";
 import { ReportView } from "../components/findings/report-view.tsx";
 import { Scanner } from "../components/scan/scanner.tsx";
+import { HeroHeading } from "../components/hero/hero-heading.tsx";
 
 const samples = [
   { id: "mixed", label: "Mixed" },
@@ -19,10 +20,11 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ s
   const requested = (await searchParams).sample;
   if (requested === undefined) return (
     <Scanner>
-      <h1>See what changed before you upgrade</h1>
-      <p className="mt-4 mb-8 max-w-xl text-lg">
-        Compares each package release with earlier ones and shows the evidence, including what could not be checked.
+      <HeroHeading>See what ACTUALLY changed!</HeroHeading>
+      <p className="ch-lead">
+        Paste a GitHub repo. IISOR checks its packages for known security problems, compares releases with earlier ones and shows the evidence.
       </p>
+      <Link href="/?sample=mixed" className="header-link">Sample reports</Link>
     </Scanner>
   );
   const index = Math.max(0, samples.findIndex(s => s.id === requested));
@@ -33,7 +35,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ s
       <a href="#findings" className="skip-link">Skip to findings</a>
       <ModeBanner sample replay={report.isReplay} cutoff={report.replayCutoff} />
       <GlassHeader>
-        <p className="text-lg font-semibold">PhantomSBOM</p>
+        <p className="text-lg font-semibold" title="Is It Really Opensource?">IISOR</p>
         <Link href="/" className="header-link">New scan</Link>
         <nav aria-label="Sample reports" className="switcher"
           style={{ "--index": index, "--column": index % 3, "--row": Math.floor(index / 3) } as CSSProperties}>

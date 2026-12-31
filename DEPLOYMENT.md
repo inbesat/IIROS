@@ -20,7 +20,7 @@ On Render, leave the health check path empty, because the login answers 401. The
 | The original `Host` header | Reviews refuse a request whose `Origin` does not match it |
 | HTTPS | The session cookie is `Secure` when the page is served over HTTPS |
 | Outbound HTTPS | To agentic.tryproduck.com, registry.npmjs.org, pypi.org, raw.githubusercontent.com and the selected model host (api.groq.com or api.openai.com) |
-| 512 MB of memory | The largest npm records (next, vite, typescript and five more) in one scan peaked at about 270 MB on Windows, without the web server, with Node's heap capped at 160 to 256 MB. Without a cap it reached 367 MB, so set `NODE_OPTIONS=--max-old-space-size=256` on a 512 MB host |
+| 512 MB of memory | The largest npm records (next, vite, typescript and five more) in one scan peaked at about 270 MB on Windows, without the web server, with Node's heap capped at 160 to 256 MB. Without a cap it reached 367 MB, so set `NODE_OPTIONS=--max-old-space-size=256` on a 512 MB host. That value also applies to the build, which can then run out of memory. Give the build its own limit: `npm ci --include=dev && NODE_OPTIONS=--max-old-space-size=1536 npm run build` |
 
 Do not use serverless functions or more than one instance for the full app. If you must, leave `PHANTOM_SINGLE_PROCESS` unset. Scans and replays still work, reviews and alerts turn off, and each instance then has its own limits.
 
