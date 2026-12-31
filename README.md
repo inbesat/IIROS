@@ -8,7 +8,7 @@ It gives you a reason to look at a release. It does not decide whether a release
 - Output: a report with verdicts, signals, gaps, a suggested next step and a trace of every outside call.
 - It reads metadata only. It does not download package archives, install dependencies or run scanned code.
 
-More detail: [project write-up](demo/write-up.md), [evaluation](eval/README.md), [scan API](src/app/api/scan/README.md).
+More detail: [project write-up](demo/write-up.md), [evaluation](eval/README.md), [scan API](src/app/api/scan/README.md), [trace examples](traces/README.md).
 
 ## Setup
 
@@ -57,7 +57,7 @@ npm run test:ui
 <!-- P1-DEPLOYMENT-NOTES: start -->
 ## Deployment
 
-To be written by P1 in Phase 5 (Release).
+Nothing has been deployed yet. [DEPLOYMENT.md](DEPLOYMENT.md) covers what the host must provide, the settings, checks, spending limits and how to roll back.
 <!-- P1-DEPLOYMENT-NOTES: end -->
 
 ## How a scan works

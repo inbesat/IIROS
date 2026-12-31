@@ -1,6 +1,6 @@
 # Shot list: 120 seconds
 
-Draft, checked against `main` at `c374b1d`. Rehearse it on the final build before recording, because P1 is changing the Discord wording. Recheck shots 2 and 3 too, because P1 has removed real email addresses from the axios replay.
+Checked against `main` at `e77cbe9`. Rehearse it on the final build before recording.
 
 "Add caption" means text you add in the video editor. "On screen" means text the app shows.
 
@@ -19,7 +19,7 @@ Draft, checked against `main` at `c374b1d`. Rehearse it on the final build befor
    ```
 
    Then open http://localhost:3000. Keep the fake webhook address exactly as written and never use a real one. The preview only needs a value to be set, and nothing is posted. Press Ctrl+C to stop the server.
-3. Record only the browser window at 1440 x 900 or larger. Hide bookmarks, notifications and other tabs. Never show `.env.local`, a terminal with keys or a downloaded trace. Traces can contain publisher email addresses.
+3. Record only the browser window at 1440 x 900 or larger. Hide bookmarks, notifications and other tabs. Never show `.env.local`, a terminal with keys or the browser's developer tools. The raw scan response can contain publisher email addresses, which the page hides.
 4. Rehearse "Old npm stack" with the lodash 4.17.20 row, which shots 5 to 7 use. Check that:
    - the row says "Known advisory"
    - "Investigate further" shows an "Alternative explanation". P1 saw one from the model in a live run. If "Not found" mentions the model, a fixed rule picked the explanation instead, so check the model settings.
@@ -90,7 +90,7 @@ Draft, checked against `main` at `c374b1d`. Rehearse it on the final build befor
 ### 7. Discord preview (1:27 to 1:39)
 
 - **Clicks:** in the same panel, scroll to "Discord alert", then "Preview Discord message". Hold on the message. Do not click "Approve and send".
-- **On screen:** "Exact message" and the expiry time. Check the other wording after P1's change.
+- **On screen:** "Exact message", "PhantomSBOM review · npm lodash 4.17.20 · Known advisory" and the expiry time
 - **Add caption:** Preview only. No Discord sender exists.
 - **Voice-over:** "This is the exact Discord message a person would review. It's only a preview. Sending isn't built, so nothing is posted."
 

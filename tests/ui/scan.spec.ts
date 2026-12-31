@@ -2,7 +2,8 @@ import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 
 test.describe.configure({ mode: "parallel" });
-test.use({ actionTimeout: 5000 });
+// The 3D shader stalls the page on a busy computer. These tests do not need it, and findings.spec.ts runs with it.
+test.use({ actionTimeout: 5000, launchOptions: { args: ["--disable-3d-apis"] } });
 
 type Event = { type: string; payload: Record<string, unknown> };
 const sample = (name: string): Event[] => JSON.parse(readFileSync(`samples/${name}events.json`, "utf8"));
