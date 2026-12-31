@@ -8,6 +8,7 @@ import { markerOf } from "../parsers/marker.ts";
 import type { MergeNote } from "../parsers/reconcile.ts";
 import type { ParsedRepository } from "../parsers/index.ts";
 import { INVESTIGATION_CALLS, investigate } from "./prompts.ts";
+import { outcomeHeadline, outcomeNotes } from "../report/outcome.ts";
 
 type Scope = ReturnType<typeof createContext>;
 export type Detection = Omit<DetectionPorts, "parseInput"> & {
@@ -93,7 +94,7 @@ async function markArchived(packages: PackageFinding[], scope: Scope, maxInvesti
       if (!known.has(key)) {
         const result = await scope.ctx.callDiscovered({ goal: "repository", owner, repo });
         known.set(key, result.ok ? repositoryStatus(result.data, key) :
-          { archived: null, gap: githubGap("repository", result.reason) });
+          { archived: null, gap: githubGap("repository", result) });
       }
       const { archived, gap } = known.get(key)!;
       p.repoMetadata = { ...p.repoMetadata, isArchived: archived, ...(gap && { repositoryGap: gap }) };
@@ -105,6 +106,7 @@ export async function scan(input: ScanRequest, scope: Scope, ports: Detection): 
   const { ctx, phase } = scope;
   const packages: PackageFinding[] = [];
   const reasons: string[] = [];
+  const notes: string[] = [];
   const limit = input.options?.maxForensicPackages ?? 150;
   let deep = 0;
   let discovered = 0;
@@ -143,9 +145,9 @@ export async function scan(input: ScanRequest, scope: Scope, ports: Detection): 
   } else {
     if (input.inputType === "preset" && input.presetId === "preset-vulnerable-stack") {
       label = "Old npm stack";
-      reasons.push("Python manifest unavailable in this preset");
+      notes.push("Scope: npm dependencies.");
     }
-    const { dependencies, skipped, unreadable = [], merge } = await ports.parseInput(input, ctx).catch(() => {
+    const { dependencies, skipped, unreadable = [], merge, notes: inputNotes = [], warnings = [] } = await ports.parseInput(input, ctx).catch(() => {
       ctx.signal.throwIfAborted();
       throw new UnreadableInput(source.inputType === "github_url"
         ? "No supported manifest could be read from this repository." : "The manifest could not be read.");
@@ -154,10 +156,12 @@ export async function scan(input: ScanRequest, scope: Scope, ports: Detection): 
     discovered = dependencies.length + unsupported + invalid + truncated;
     for (const [kind, count] of Object.entries(skipped)) if (count) reasons.push(kind + " entries: " + count);
     for (const file of unreadable) reasons.push(file + " could not be read");
+    reasons.push(...warnings);
+    notes.push(...inputNotes);
     if (merge) for (const { gap } of merge.values()) if (gap) reasons.push(gap);
     const conditional = dependencies.filter(markerOf).length;
     if (conditional) reasons.push("Environment markers not evaluated: " + conditional);
-    phase(0, "completed", dependencies.length + " dependencies");
+    phase(0, "completed", dependencies.length + " dependency " + (dependencies.length === 1 ? "entry" : "entries"));
     const provider = scope.hasProvider();
     phase(1, provider ? "running" : "warning",
       provider ? "Discovering read routes on demand" : "Produck unavailable. Discovery skipped");
@@ -236,10 +240,10 @@ export async function scan(input: ScanRequest, scope: Scope, ports: Detection): 
   const incomplete = count("GREY_INCOMPLETE");
   if (incomplete) reasons.push("Missing essential checks: " + incomplete);
   const replay = cutoff !== null;
-  return {
+  const report: DependencyRiskReport = {
     scanId: crypto.randomUUID(), scannedAt: now(), isReplay: replay, replayCutoff: cutoff,
     target: { label, sourceType: input.inputType, ecosystems: [...new Set(packages.map(p => p.ecosystem))],
-      totalDependenciesScanned: packages.length, deepInspectedCount: deep, notChecked: packages.length - deep,
+      totalDependenciesScanned: packages.length, deepInspectedCount: deep, notChecked: packages.length - deep, ...(notes.length && { notes }),
       coverage: { discovered: replay ? packages.length : discovered, parsed: packages.length + truncated,
         exact: packages.filter(p => p.currentVersion !== null).length, advisoryCompleted: checked,
         partial: packages.filter(p => p.checkCoverage === "limited").length,
@@ -255,4 +259,7 @@ export async function scan(input: ScanRequest, scope: Scope, ports: Detection): 
     produckTelemetry: { mcpToolsLoaded: 0, totalSearchCalls: 0, totalExecuteCalls: 0, quirksSelfHealedCount: 0,
       servicesDynamicallyUsed: [], directServicesUsed: [], estimatedTokensSavedInSandbox: null },
   };
+  // The downloaded summary says the same thing as the page.
+  report.summary.brief = [outcomeHeadline(report) + ".", ...outcomeNotes(report), report.summary.brief].join(" ");
+  return report;
 }

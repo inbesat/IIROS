@@ -102,7 +102,7 @@ Tests for the evaluation itself (`npm test` does not include this folder):
 node --conditions=react-server --experimental-strip-types --test "eval/*.test.ts"
 ```
 
-Score the evidence of the latest run again, offline, and recount with any human reviews:
+Score the saved evidence of all five runs again, offline, and recount with any human reviews. It compares verdict, score, signals, gaps and advisory coverage, writes nothing and exits with 1 on any difference. Add `--run <name>` for one run:
 
 ```sh
 node --conditions=react-server --experimental-strip-types eval/run.ts --check

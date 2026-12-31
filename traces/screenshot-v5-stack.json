@@ -1,0 +1,327 @@
+{
+  "schemaVersion": "1.2",
+  "project": "PhantomSBOM",
+  "mcpServerUrl": "https://agentic.tryproduck.com/mcp",
+  "scanId": "5523d08e-2ac5-4a31-b576-b79a2ef92b84",
+  "timestamp": "2026-12-31T22:08:08.713Z",
+  "summaryMetrics": {
+    "activity": {
+      "selected": [
+        "osv",
+        "github"
+      ],
+      "attempted": [
+        "osv",
+        "github"
+      ],
+      "successful": [
+        "osv"
+      ],
+      "failed": 3,
+      "recovered": 0,
+      "direct": 4,
+      "mediated": 9
+    },
+    "toolsExposed": [
+      "search",
+      "execute"
+    ],
+    "servicesDiscovered": [
+      "osv",
+      "github"
+    ],
+    "searchCalls": 2,
+    "executeCalls": 7,
+    "quirksHealed": 0,
+    "tokensSavedEstimate": null,
+    "totalDurationMs": 9117
+  },
+  "events": [
+    {
+      "type": "phase_update",
+      "payload": {
+        "stage": 0,
+        "label": "Manifest",
+        "status": "running",
+        "detail": "Validating input",
+        "timestamp": "2026-12-31T22:07:59.597Z"
+      }
+    },
+    {
+      "type": "phase_update",
+      "payload": {
+        "stage": 0,
+        "label": "Manifest",
+        "status": "completed",
+        "detail": "4 dependency entries",
+        "timestamp": "2026-12-31T22:07:59.599Z"
+      }
+    },
+    {
+      "type": "phase_update",
+      "payload": {
+        "stage": 1,
+        "label": "Discovery",
+        "status": "running",
+        "detail": "Discovering read routes on demand",
+        "timestamp": "2026-12-31T22:07:59.599Z"
+      }
+    },
+    {
+      "type": "phase_update",
+      "payload": {
+        "stage": 2,
+        "label": "Advisories",
+        "status": "running",
+        "detail": "Checking exact versions",
+        "timestamp": "2026-12-31T22:07:59.600Z"
+      }
+    },
+    {
+      "type": "mcp_search",
+      "payload": {
+        "id": "7d8b82c2-072f-4bf9-b781-d80f3e46bd4c",
+        "durationMs": 1917,
+        "discoveredServices": [
+          "osv"
+        ],
+        "routesFound": 1,
+        "quirksSurfaced": [
+          "Approved read route available for known vulnerabilities for a package version"
+        ],
+        "goal": "known vulnerabilities for a package version",
+        "selectedService": "osv",
+        "status": "success"
+      }
+    },
+    {
+      "type": "mcp_execute",
+      "payload": {
+        "id": "c1792376-45c8-4f4d-9f47-246f1d79214c",
+        "durationMs": 993,
+        "statusCode": 200,
+        "purpose": "known vulnerabilities for a package version",
+        "servicesCalled": [
+          "osv"
+        ],
+        "rawPayloadBytes": null,
+        "compactPayloadBytes": null,
+        "estimatedTokensSaved": null,
+        "status": "success",
+        "via": "produck"
+      }
+    },
+    {
+      "type": "mcp_execute",
+      "payload": {
+        "id": "8cb03a77-d3d7-405f-8946-82918f27ed45",
+        "durationMs": 814,
+        "statusCode": 200,
+        "purpose": "known vulnerabilities for a package version",
+        "servicesCalled": [
+          "osv"
+        ],
+        "rawPayloadBytes": null,
+        "compactPayloadBytes": null,
+        "estimatedTokensSaved": null,
+        "status": "success",
+        "via": "produck"
+      }
+    },
+    {
+      "type": "mcp_execute",
+      "payload": {
+        "id": "216c4b8f-3a8d-4ceb-8d94-efc17618deb5",
+        "durationMs": 996,
+        "statusCode": 200,
+        "purpose": "known vulnerabilities for a package version",
+        "servicesCalled": [
+          "osv"
+        ],
+        "rawPayloadBytes": null,
+        "compactPayloadBytes": null,
+        "estimatedTokensSaved": null,
+        "status": "success",
+        "via": "produck"
+      }
+    },
+    {
+      "type": "mcp_execute",
+      "payload": {
+        "id": "2da4c071-7af8-473e-a9c7-6802f076b3f4",
+        "durationMs": 1007,
+        "statusCode": 200,
+        "purpose": "known vulnerabilities for a package version",
+        "servicesCalled": [
+          "osv"
+        ],
+        "rawPayloadBytes": null,
+        "compactPayloadBytes": null,
+        "estimatedTokensSaved": null,
+        "status": "success",
+        "via": "produck"
+      }
+    },
+    {
+      "type": "phase_update",
+      "payload": {
+        "stage": 2,
+        "label": "Advisories",
+        "status": "completed",
+        "detail": "Advisory checks completed for 4 of 4 entries",
+        "timestamp": "2026-12-31T22:08:03.532Z"
+      }
+    },
+    {
+      "type": "phase_update",
+      "payload": {
+        "stage": 3,
+        "label": "Release metadata",
+        "status": "running",
+        "detail": "Comparing release metadata",
+        "timestamp": "2026-12-31T22:08:03.532Z"
+      }
+    },
+    {
+      "type": "direct_call",
+      "payload": {
+        "id": "103cd7f3-c82a-42a5-bf1c-87b4e56dcf4e",
+        "durationMs": 78,
+        "service": "npm registry",
+        "purpose": "Read public metadata",
+        "status": "success",
+        "via": "direct"
+      }
+    },
+    {
+      "type": "direct_call",
+      "payload": {
+        "id": "7bfb0615-a5ba-4704-938c-9647951d761f",
+        "durationMs": 96,
+        "service": "npm registry",
+        "purpose": "Read public metadata",
+        "status": "success",
+        "via": "direct"
+      }
+    },
+    {
+      "type": "direct_call",
+      "payload": {
+        "id": "fb9a3a72-fa51-4818-b3ad-2ceb32a3e7c8",
+        "durationMs": 127,
+        "service": "npm registry",
+        "purpose": "Read public metadata",
+        "status": "success",
+        "via": "direct"
+      }
+    },
+    {
+      "type": "direct_call",
+      "payload": {
+        "id": "0295498f-fc8a-4126-a466-3f01b6a94ce2",
+        "durationMs": 158,
+        "service": "npm registry",
+        "purpose": "Read public metadata",
+        "status": "success",
+        "via": "direct"
+      }
+    },
+    {
+      "type": "phase_update",
+      "payload": {
+        "stage": 3,
+        "label": "Release metadata",
+        "status": "completed",
+        "detail": "Release reviews completed for 4 of 4 entries",
+        "timestamp": "2026-12-31T22:08:03.694Z"
+      }
+    },
+    {
+      "type": "mcp_search",
+      "payload": {
+        "id": "82054ba5-ffc8-4392-a303-04426263f8b5",
+        "durationMs": 1270,
+        "discoveredServices": [
+          "github"
+        ],
+        "routesFound": 4,
+        "quirksSurfaced": [
+          "Approved read route available for get public repository metadata"
+        ],
+        "goal": "get public repository metadata",
+        "selectedService": "github",
+        "status": "success"
+      }
+    },
+    {
+      "type": "mcp_execute",
+      "payload": {
+        "id": "ccd64a8b-91c5-493c-8480-d13d5f06185b",
+        "durationMs": 1505,
+        "statusCode": 502,
+        "purpose": "get public repository metadata",
+        "servicesCalled": [
+          "github"
+        ],
+        "rawPayloadBytes": null,
+        "compactPayloadBytes": null,
+        "estimatedTokensSaved": null,
+        "status": "failed",
+        "via": "produck"
+      }
+    },
+    {
+      "type": "mcp_execute",
+      "payload": {
+        "id": "ee05a1b2-0e4c-4db8-ae00-97334f1bdfae",
+        "durationMs": 1469,
+        "statusCode": 502,
+        "purpose": "get public repository metadata",
+        "servicesCalled": [
+          "github"
+        ],
+        "rawPayloadBytes": null,
+        "compactPayloadBytes": null,
+        "estimatedTokensSaved": null,
+        "status": "failed",
+        "via": "produck"
+      }
+    },
+    {
+      "type": "mcp_execute",
+      "payload": {
+        "id": "4a65f7b4-728c-4d54-bc40-04b72e91ff58",
+        "durationMs": 771,
+        "purpose": "get public repository metadata",
+        "servicesCalled": [
+          "github"
+        ],
+        "rawPayloadBytes": null,
+        "compactPayloadBytes": null,
+        "estimatedTokensSaved": null,
+        "status": "failed",
+        "via": "produck"
+      }
+    },
+    {
+      "type": "phase_update",
+      "payload": {
+        "stage": 4,
+        "label": "Investigation",
+        "status": "warning",
+        "detail": "Investigation skipped",
+        "timestamp": "2026-12-31T22:08:08.713Z"
+      }
+    },
+    {
+      "type": "phase_update",
+      "payload": {
+        "stage": 5,
+        "label": "Report",
+        "status": "completed",
+        "detail": "Report ready",
+        "timestamp": "2026-12-31T22:08:08.713Z"
+      }
+    }
+  ]
+}

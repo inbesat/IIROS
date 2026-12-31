@@ -1,7 +1,9 @@
 import type { Failure } from "../schemas/ports.ts";
 
-export const githubGap = (what: string, reason?: Failure["reason"]) =>
-  "GitHub " + what + " unavailable" + (reason && reason !== "unavailable" ? " (" + reason + ")." : ".");
+export const githubGap = (what: string, failure?: Failure) => {
+  const cause = failure?.detail ?? (failure?.reason === "unavailable" ? null : failure?.reason);
+  return "GitHub " + what + " unavailable" + (cause ? " (" + cause + ")." : ".");
+};
 
 /** Only a case difference preserves the identity of a GitHub repository. */
 export function repositoryIdentityGap(data: unknown, requested: string) {

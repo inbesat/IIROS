@@ -1,0 +1,108 @@
+{
+  "request": {
+    "name": "check_package",
+    "arguments": {
+      "ecosystem": "npm",
+      "name": "lodash",
+      "version": "4.17.20"
+    }
+  },
+  "structuredContent": {
+    "outcome": {
+      "state": "below_threshold",
+      "coverage": "partial",
+      "advisoryChecks": "none",
+      "headline": "Changes observed below the alert threshold",
+      "notes": [
+        "Partial results: some checks did not finish."
+      ]
+    },
+    "totals": {
+      "entries": 1,
+      "uniquePackages": 1,
+      "resolvedReleases": 1,
+      "unresolvedEntries": 0,
+      "unsupportedEntries": 0,
+      "checkedReleases": 0,
+      "comparedReleases": 1,
+      "affectedReleases": 0,
+      "affectedPackages": 0,
+      "incompletePackages": 1
+    },
+    "packages": [
+      {
+        "package": "lodash",
+        "ecosystem": "npm",
+        "version": "4.17.20",
+        "decision": "incomplete",
+        "triageScore": 25,
+        "entry": 1,
+        "conditional": false,
+        "versionSource": "exact",
+        "sourceFiles": [],
+        "coverage": "limited",
+        "advisoryCoverage": "failed",
+        "comparisonCoverage": "full",
+        "installationVerified": false,
+        "suggestedVersion": null,
+        "suggestedVersionVerified": false,
+        "humanReview": "resolve_missing_evidence",
+        "advisories": [],
+        "signals": [
+          {
+            "id": "PUBLISHER_CHANGED",
+            "weight": 25
+          }
+        ],
+        "evidenceUrls": [],
+        "evidence": {
+          "webStatus": "skipped",
+          "webReports": [],
+          "unverifiedIssueUrls": []
+        },
+        "notChecked": [
+          "ADVISORIES",
+          "REPOSITORY_IDENTITY_OR_STATUS"
+        ]
+      }
+    ],
+    "counts": {
+      "stop_and_review": 0,
+      "incomplete": 1,
+      "no_alert": 0
+    },
+    "unlisted": 0,
+    "coverage": {
+      "discovered": 1,
+      "parsed": 1,
+      "exact": 1,
+      "advisoryCompleted": 0,
+      "partial": 1,
+      "failed": 0,
+      "unsupported": 0,
+      "invalid": 0,
+      "truncated": 0
+    },
+    "telemetry": {
+      "scanId": "16278f02-7adf-43e2-b53b-e3e12d3f4228",
+      "registrySelectionRead": false,
+      "servicesDiscovered": [],
+      "searchCalls": 2,
+      "executeCalls": 0,
+      "activity": {
+        "selected": [],
+        "attempted": [],
+        "successful": [],
+        "failed": 2,
+        "recovered": 0,
+        "direct": 1,
+        "mediated": 2
+      }
+    },
+    "truncation": null,
+    "incompleteReasons": [
+      "Missing essential checks: 1"
+    ],
+    "note": "No alert is not proof that a package can be trusted. A person should review changes before installation. Registry selection does not predict what your environment will install."
+  }
+}

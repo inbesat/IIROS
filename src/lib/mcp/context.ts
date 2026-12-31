@@ -1,4 +1,5 @@
 import "server-only";
+import { z } from "zod";
 import type { Failure, ScanContext } from "../schemas/ports.ts";
 import { ProduckTraceExport, TraceEvent, type SSEStreamEvent } from "../schemas/scan.ts";
 import { createSession, endpoint, type Session } from "./client.ts";
@@ -27,8 +28,22 @@ function reserveTool() {
 export type Dependencies = { open?: () => Session; get?: typeof fetch; budget?: { remaining: number }; softMs?: number };
 export const now = () => new Date().toISOString();
 const duration = (start: number) => Math.round(performance.now() - start);
-const failure = (reason: Failure["reason"]): Failure =>
-  ({ ok: false, reason, message: "Metadata check unavailable (" + reason + ")" });
+const failure = (reason: Failure["reason"], detail?: string): Failure =>
+  ({ ok: false, reason, message: "Metadata check unavailable (" + reason + ")", ...(detail && { detail }) });
+class TimedOut extends Error {}
+const timedOut = (error: unknown) => error instanceof Error &&
+  // -32001 is the MCP client's own request timeout.
+  (error.name === "TimeoutError" || (error as Error & { code?: unknown }).code === -32001);
+
+/** The status is a number we read. Provider text never enters the message. */
+function statusFailure(status: number): Failure {
+  const cause = status === 401 || status === 403 ? "access refused" : status === 404 ? "not found" : status === 429 ? "rate limited"
+    : status >= 300 && status < 400 ? "moved" : status >= 400 && status < 500 ? "request rejected" : status >= 500 ? "provider error" : "unreadable answer";
+  return failure(status === 401 || status === 403 ? "denied" : "unavailable", status >= 300 ? cause + ", HTTP " + status : cause);
+}
+function routeFailure(d: ReturnType<typeof discovery.parse> | undefined): Failure {
+  return failure("denied", d?.auth === "connect_required" ? "account connection required" : d && !d.count ? "no matching route" : "route not approved");
+}
 
 export function createContext(signal: AbortSignal, send: (event: SSEStreamEvent) => void,
   offline: boolean, deps: Dependencies = {}) {
@@ -103,12 +118,12 @@ export function createContext(signal: AbortSignal, send: (event: SSEStreamEvent)
     const active = session ??= (deps.open ?? createSession)();
     try {
       return await active.call(name, code, deadline);
-    } catch {
+    } catch (error) {
       if (session === active) {
         session = undefined;
         retired.add(active);
       }
-      throw Error();
+      throw timedOut(error) || (deadline.aborted && !lifetime.aborted) ? new TimedOut() : Error();
     }
   }
 
@@ -154,7 +169,7 @@ export function createContext(signal: AbortSignal, send: (event: SSEStreamEvent)
       const result = execution.parse(await call("execute", executeTemplate(p, reducePage)));
       if (result.status >= 100 && result.status <= 599) statusCode = result.status;
       ok = result.status === 200 && !result.truncated && validBody(p, result.body);
-      return { ok, status: result.status, data: result.body };
+      return { ok, status: result.status, truncated: result.truncated, data: result.body };
     } finally {
       record({ type: "mcp_execute", payload: {
         id: crypto.randomUUID(), purpose: p.goal, statusCode, servicesCalled: [p.provider], via: "produck",
@@ -236,13 +251,13 @@ export function createContext(signal: AbortSignal, send: (event: SSEStreamEvent)
       if (!hasProvider()) return failure("unavailable");
       try {
         if (!found(plans[0]) && !permitTool()) return failure("budget");
-        if (!await discover(plans[0])) return failure("denied");
+        if (!await discover(plans[0])) return routeFailure(cache.get(plans[0].goal));
         lifetime.throwIfAborted();
         if (!permitTool()) return failure("budget");
         return { ok: true, data: await executeGroup(plans) };
-      } catch {
+      } catch (error) {
         lifetime.throwIfAborted();
-        return failure("unavailable");
+        return failure(error instanceof TimedOut ? "timeout" : "unavailable");
       }
     },
     async callDiscovered(input) {
@@ -256,7 +271,7 @@ export function createContext(signal: AbortSignal, send: (event: SSEStreamEvent)
       }
       try {
         if (!found(p) && !permitTool()) return failure("budget");
-        if (!await discover(p)) return failure("denied");
+        if (!await discover(p)) return routeFailure(cache.get(p.goal));
         lifetime.throwIfAborted();
         if (!permitExecution(p)) return failure("budget");
         let result = await execute(p, false);
@@ -273,11 +288,11 @@ export function createContext(signal: AbortSignal, send: (event: SSEStreamEvent)
             retrySucceeded: true, timestamp: now(),
           } });
         }
-        if (result.status === 401 || result.status === 403) return failure("denied");
-        return result.ok ? { ok: true, data: result.data } : failure("unavailable");
-      } catch {
+        if (result.ok) return { ok: true, data: result.data };
+        return result.truncated ? failure("unavailable", "incomplete answer") : statusFailure(result.status);
+      } catch (error) {
         lifetime.throwIfAborted();
-        return failure("unavailable");
+        return error instanceof TimedOut ? failure("timeout") : error instanceof z.ZodError ? failure("unavailable", "unreadable answer") : failure("unavailable");
       }
     },
   };

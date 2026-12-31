@@ -5,20 +5,35 @@ import type { Dependency, ParsedInput, ScanContext } from "../schemas/ports.ts";
 import type { ScanRequest } from "../schemas/scan.ts";
 import { Collector, entriesOf, isObject, NPM_EXACT, pythonName, readJson, REGISTRY, resolveAlias, text,
   type Collected, type Filename, type Json } from "./collector.ts";
+import { chooseLock, type LockCandidate } from "./lock-choice.ts";
 import { reconcile, type MergeNotes } from "./reconcile.ts";
 import { parsePipfileLock, parsePnpmLock, parsePoetryLock, parseUvLock, parseYarnLock } from "./lockfiles.ts";
 
 /** unreadable names repository files that exist or may exist but could not be used. */
-export type ParsedRepository = ParsedInput & { unreadable?: string[]; merge?: MergeNotes };
+export type ParsedRepository = ParsedInput & { unreadable?: string[]; merge?: MergeNotes;
+  /** How the input was read. Warnings make the result incomplete, and notes do not. */
+  notes?: string[]; warnings?: string[] };
 
 const ENTRY_LIMIT = 500;
+
+/** Corepack needs an exact version, for example "pnpm@9.1.0". Anything else is not used to choose a lockfile. */
+const packageManager = (value: unknown) =>
+  /^(npm|yarn|pnpm|bun)@\d+\.\d+\.\d+(?:[-+][\w.+-]+)?$/.exec(text(value) ?? "")?.[1] as Collected["packageManager"];
 
 function parsePackageJson(content: string): Collected {
   const manifest = readJson("package.json", content);
   const collector = new Collector("package.json");
+  const optional = isObject(manifest.optionalDependencies) ? manifest.optionalDependencies : {};
+  collector.result.packageManager = packageManager(manifest.packageManager);
+  collector.result.workspaces = entriesOf(manifest.workspaces).length > 0 || (Array.isArray(manifest.workspaces) && manifest.workspaces.length > 0);
   for (const group of ["dependencies", "devDependencies", "optionalDependencies", "peerDependencies"]) {
     for (const [key, value] of entriesOf(manifest[group])) {
       const raw = text(value);
+      // npm: "Entries in optionalDependencies will override entries of the same name in dependencies".
+      if (group === "dependencies" && Object.hasOwn(optional, key) && text(optional[key]) !== null) {
+        collector.result.overridden = (collector.result.overridden ?? 0) + 1;
+        continue;
+      }
       if (raw === null) { collector.result.invalid++; continue; }
       const [name, range] = resolveAlias(key, raw.trim());
       // Files, git, URLs, workspaces and GitHub shorthand do not come from the registry.
@@ -47,7 +62,8 @@ function readLockPackages(packages: Json, collector: Collector) {
   for (const [path, entry] of Object.entries(packages)) {
     if (path.includes(marker) || !isObject(entry)) continue;
     // The root and each workspace declare direct dependencies. npm looks for the nested copy first.
-    for (const group of ["dependencies", "devDependencies", "optionalDependencies", "peerDependencies"]) {
+    // The first group wins here, and optionalDependencies overrides dependencies.
+    for (const group of ["optionalDependencies", "dependencies", "devDependencies", "peerDependencies"]) {
       for (const [name, range] of entriesOf(entry[group])) {
         const nested = path + "/" + marker + name;
         const key = path && Object.hasOwn(packages, nested) ? nested : marker + name;
@@ -162,40 +178,62 @@ function finish(...parts: Pick<Collected, "dependencies" | "unsupported" | "inva
     invalid: total("invalid"), truncated: Math.max(0, all.length - ENTRY_LIMIT) } };
 }
 
+function manifestNotes(manifest: Collected | null | undefined): string[] {
+  const n = manifest?.overridden;
+  return n ? [`${n} ${n === 1 ? "package is" : "packages are"} in both dependencies and optionalDependencies. npm uses the optionalDependencies entry.`] : [];
+}
+
+function parseText(filename: Filename, content: string): ParsedRepository {
+  const part = parsers[filename](content);
+  return { ...finish(part), notes: manifestNotes(part) };
+}
+
 async function parseRepository(url: string, ctx: ScanContext): Promise<ParsedRepository> {
   const unreadable: string[] = [];
   const [, owner, name] = new URL(url).pathname.split("/");
-  const read = async (filename: Filename): Promise<Collected | null> => {
+  /** Undefined means that the file does not exist, and null that it could not be used. */
+  const read = async (filename: Filename): Promise<Collected | null | undefined> => {
     const result = await ctx.readMetadata({ source: "raw.githubusercontent.com", owner,
       repo: name.replace(/\.git$/, ""), ref: "HEAD", filename });
     ctx.signal.throwIfAborted();
-    if (!result.ok && result.message === NOT_FOUND) return null;
-    try { if (result.ok && typeof result.data === "string") return parsers[filename](result.data); } catch { /* Listed below. */ }
-    unreadable.push(filename);
+    if (!result.ok && result.message === NOT_FOUND) return undefined;
+    try { if (result.ok && typeof result.data === "string") return parsers[filename](result.data); } catch { /* Listed as unreadable. */ }
     return null;
   };
-  /** The first file in this order that could be used. */
-  const first = async (...files: Filename[]) => (await Promise.all(files.map(read))).find(part => part !== null) ?? null;
-  const npm = async () => await read("package-lock.json") ?? await first("yarn.lock", "pnpm-lock.yaml");
-  const [javascript, manifest, python, requirements] = await Promise.all([
-    npm(), read("package.json"), first("uv.lock", "poetry.lock", "Pipfile.lock"), read("requirements.txt"),
-  ]);
+  // Every lockfile is read, so that a competing one is never dropped silently.
+  const locks = async (...files: Filename[]): Promise<LockCandidate[]> =>
+    (await Promise.all(files.map(async file => ({ file, part: await read(file) })))).flatMap(({ file, part }) => part === undefined ? [] : [{ file, part }]);
+  const project = async (file: Filename, ...order: Filename[]) => {
+    const [candidates, manifest] = await Promise.all([locks(...order), read(file)]);
+    return { file, candidates, manifest };
+  };
+  const projects = await Promise.all([project("package.json", "package-lock.json", "yarn.lock", "pnpm-lock.yaml"),
+    project("requirements.txt", "uv.lock", "poetry.lock", "Pipfile.lock")]);
   const merge: MergeNotes = new Map();
-  if (javascript && manifest) reconcile(javascript, manifest, merge);
-  if (python && requirements) reconcile(python, requirements, merge);
-  const found = [javascript, manifest, python, requirements].filter(part => part !== null);
+  const notes: string[] = [];
+  const warnings: string[] = [];
+  const found: Collected[] = [];
+  for (const { file, candidates, manifest } of projects) {
+    const choice = chooseLock(candidates, manifest ?? null, file);
+    if (manifest === null) unreadable.push(file);
+    unreadable.push(...choice.unreadable);
+    notes.push(...choice.notes, ...manifestNotes(manifest));
+    warnings.push(...choice.warnings);
+    if (choice.lock && manifest) reconcile(choice.lock, manifest, merge);
+    found.push(...[choice.lock, manifest].filter(part => !!part));
+  }
   if (!found.length) throw new Error("No supported manifest could be read from the repository");
-  return { ...finish(...found), unreadable: unreadable.sort(), merge };
+  return { ...finish(...found), unreadable: unreadable.sort(), merge, notes, warnings };
 }
 
 export async function parseInput(request: ScanRequest, ctx: ScanContext): Promise<ParsedRepository> {
   ctx.signal.throwIfAborted();
   if (request.inputType === "manifest_text")
-    return finish(parsers[request.manifestFilename](request.manifestContent));
+    return parseText(request.manifestFilename, request.manifestContent);
   if (request.inputType === "github_url") return parseRepository(request.githubUrl, ctx);
   if (request.presetId === "preset-live-repo") return parseRepository(LIVE_REPO_URL, ctx);
   const preset = loadPreset(request.presetId);
-  if (preset.inputType === "manifest_text") return finish(parsers[preset.manifestFilename](preset.manifestContent));
+  if (preset.inputType === "manifest_text") return parseText(preset.manifestFilename, preset.manifestContent);
   if (preset.inputType === "replay")
     return finish({ dependencies: preset.cases.map(c => c.evidence.dependency), unsupported: 0, invalid: 0 });
   throw new Error("Unsupported preset");

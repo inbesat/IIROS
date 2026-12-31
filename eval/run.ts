@@ -11,7 +11,7 @@ import { containsSecret } from "../src/lib/mcp/io.ts";
 import type { AdvisoryCheck, ReleaseEvidence } from "../src/lib/schemas/ports.ts";
 import { DependencyRiskReport, type PackageFinding, type ScanRequest } from "../src/lib/schemas/scan.ts";
 import { createRecorder } from "./recorder.ts";
-import { maskEmails, outcomeOf, rescore, summarize, type CaseResult, type Review } from "./summary.ts";
+import { maskEmails, outcomeOf, recheck, summarize, type CaseResult, type Review } from "./summary.ts";
 import type { FrozenCase } from "./versions.ts";
 
 const TIMEOUT = 45000; // Keep the original comparison deadline. Interactive scans now allow 60 seconds.
@@ -99,19 +99,26 @@ async function comparison(frozen: FrozenCase) {
   };
 }
 
-/** Offline. Scores the latest saved evidence again and recounts with any human reviews. */
-function check() {
+/** Offline. Scores the saved evidence of every run again, or of one run, and recounts with any human reviews. Writes nothing. */
+function check(only?: string) {
   const results: Results = load("results.json");
-  const run = results.runs.at(-1)!;
-  const saved: Evidence[] = load("evidence.json")[run.label];
-  const different = run.cases.filter(c => {
-    const e = saved.find(s => s.name === c.name)!;
-    const { verdict, score, signals, couldNotCheck } = rescore(e.evidence, e.check, detection);
-    return !isDeepStrictEqual([verdict, score, signals, couldNotCheck], [c.verdict, c.score, c.behavioralSignals, c.couldNotCheck]);
-  }).map(c => c.name);
-  say(`${run.cases.length - different.length} of ${run.cases.length} saved cases score the same. Different: ${different.join(", ") || "none"}`);
-  say(JSON.stringify(summarize(run.cases, results.reviews), null, 2));
-  if (different.length) process.exitCode = 1;
+  const runs = results.runs.filter(run => !only || run.label === only);
+  if (!runs.length) throw Error("No saved run has that name");
+  const evidence: Record<string, Evidence[]> = load("evidence.json");
+  let total = 0;
+  let same = 0;
+  for (const run of runs) {
+    const different = recheck(run.cases, evidence[run.label] ?? [], detection);
+    const { completed, incomplete, flagged } = summarize(run.cases, results.reviews);
+    const recounted = completed === run.summary.completed && incomplete === run.summary.incomplete && flagged === run.summary.flagged;
+    total += run.cases.length;
+    same += run.cases.length - different.length;
+    say(`${run.label}: ${run.cases.length - different.length} of ${run.cases.length} the same. ${completed} completed, ${incomplete} incomplete, ${flagged} flagged.` +
+      (different.length ? " Different: " + different.join("; ") : "") + (recounted ? "" : " The saved totals do not add up."));
+    if (different.length || !recounted) process.exitCode = 1;
+  }
+  say(`${same} of ${total} saved observations give the same verdict, score, signals, gaps and advisory coverage.`);
+  if (runs.length === 1) say(JSON.stringify(summarize(runs[0].cases, results.reviews), null, 2));
 }
 
 async function main(label: string, reason: string | null) {
@@ -144,6 +151,6 @@ async function main(label: string, reason: string | null) {
   for (const c of replay.cases) say(`replay ${c.name}: ${c.outcome}, score ${c.score}`);
 }
 
-const { values } = parseArgs({ options: { check: { type: "boolean" }, label: { type: "string", default: "initial" }, reason: { type: "string" } } });
-if (values.check) check();
+const { values } = parseArgs({ options: { check: { type: "boolean" }, run: { type: "string" }, label: { type: "string", default: "initial" }, reason: { type: "string" } } });
+if (values.check) check(values.run);
 else await main(values.label, values.reason ?? null);

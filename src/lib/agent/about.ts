@@ -92,7 +92,7 @@ export async function describe(githubUrl: string, scope: Scope): Promise<Draft> 
   const about: Draft = { summary: null, writtenBy: null, url: `https://github.com/${owner}/${repo}`, facts: null, links: [], notFound: [] };
   const [file, record] = await Promise.all([readReadme(owner, repo, scope), scope.ctx.callDiscovered({ goal: "repository", owner, repo })]);
   const readme = file?.text;
-  const gap = record.ok ? repositoryIdentityGap(record.data, owner + "/" + repo) : githubGap("repository details", record.reason);
+  const gap = record.ok ? repositoryIdentityGap(record.data, owner + "/" + repo) : githubGap("repository details", record);
   const found = record.ok && !gap ? repository.safeParse(record.data).data : undefined;
   const line = (value: string | null | undefined, length: number) => oneLine(value ?? "", length) || null;
   if (found) about.facts = { language: line(found.language, 40), stars: found.stargazers_count ?? null, archived: found.archived ?? null,

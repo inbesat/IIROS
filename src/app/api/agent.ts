@@ -6,6 +6,7 @@ import { containsSecret, Oversized, packageName, readDirect, readText, version }
 import { newestRelease } from "../../lib/registry/index.ts";
 import { markerOf } from "../../lib/parsers/marker.ts";
 import { NPM_EXACT, pythonName } from "../../lib/parsers/collector.ts";
+import { countsOf, outcomeHeadline, outcomeNotes, outcomeOf } from "../../lib/report/outcome.ts";
 import { Coverage, DependencyRiskReport, Ecosystem, ManifestFilename, ProduckTraceExport, RepoMetadata,
   ScanTranscript, VersionSource, type PackageFinding, type ScanRequest } from "../../lib/schemas/scan.ts";
 
@@ -43,6 +44,10 @@ const Checked = z.object({
 const Output = { packages: z.array(Checked), counts: z.object({ stop_and_review: z.int(), incomplete: z.int(), no_alert: z.int() }),
   unlisted: z.int(), truncation: z.string().nullable(), incompleteReasons: z.array(z.string()), note: z.string(),
   coverage: DependencyRiskReport.shape.target.shape.coverage,
+  outcome: z.object({ state: z.string(), coverage: z.enum(["complete", "partial", "none"]),
+    advisoryChecks: z.enum(["complete", "partial", "none", "disabled"]), headline: z.string(), notes: z.array(z.string()) }).optional(),
+  totals: z.object({ entries: z.int(), uniquePackages: z.int(), resolvedReleases: z.int(), unresolvedEntries: z.int(), unsupportedEntries: z.int(),
+    checkedReleases: z.int(), comparedReleases: z.int(), affectedReleases: z.int(), affectedPackages: z.int(), incompletePackages: z.int() }).optional(),
   error: z.literal("registry_release_unavailable").optional(),
   telemetry: ProduckTraceExport.shape.summaryMetrics.pick({
     servicesDiscovered: true, searchCalls: true, executeCalls: true, activity: true,
@@ -91,13 +96,15 @@ function answer(report: DependencyRiskReport, source: Selection) {
   const packages = report.packages.map((p, index) => forAgent(p, index, source));
   const count = (decision: z.infer<typeof Decision>) => packages.filter(p => p.decision === decision).length;
   const counts = { stop_and_review: count("stop_and_review"), incomplete: count("incomplete"), no_alert: count("no_alert") };
-  const wanted = source === "manifest" ? packages.filter(p => p.decision !== "no_alert" || p.conditional || p.coverage !== "full")
+  const wanted = source === "manifest" ? packages.filter(p => p.decision !== "no_alert" || p.conditional || p.coverage !== "full" || p.signals.length)
     .sort((a, b) => Decision.options.indexOf(a.decision) - Decision.options.indexOf(b.decision)) : packages;
   const unlisted = Math.max(0, wanted.length - LISTED);
   const { discovered, totalSearchCalls, totalExecuteCalls, activity } = report.produckTelemetry;
   const telemetry = { scanId: report.scanId, registrySelectionRead: source === "registry_latest", servicesDiscovered: discovered ?? [],
     searchCalls: totalSearchCalls, executeCalls: totalExecuteCalls, activity };
-  const data = { packages: wanted.slice(0, LISTED), counts, unlisted, coverage: report.target.coverage, telemetry,
+  const { state, coverage, advisoryChecks } = outcomeOf(report);
+  const outcome = { state, coverage, advisoryChecks, headline: outcomeHeadline(report), notes: outcomeNotes(report) };
+  const data = { outcome, totals: countsOf(report), packages: wanted.slice(0, LISTED), counts, unlisted, coverage: report.target.coverage, telemetry,
     truncation: unlisted ? "Only the first " + LISTED + " review entries are listed. Open this file in the dashboard to inspect all retained entries." : null,
     incompleteReasons: report.incompleteReasons, note: NOTE };
   const text = JSON.stringify(data);
@@ -108,7 +115,7 @@ function answer(report: DependencyRiskReport, source: Selection) {
 async function scanned(input: ScanRequest, { scan }: Settings, signal: AbortSignal) {
   const response = await scan(new Request("http://localhost/api/scan", { method: "POST", signal,
     headers: { "Content-Type": "application/json" }, body: JSON.stringify(input) }));
-  if (response.status === 429) throw new Refused("PhantomSBOM is busy. Try again in a minute.");
+  if (response.status === 429) throw new Refused("IISOR is busy. Try again in a minute.");
   if (!response.ok) throw new Refused("The input was refused.");
   const events = ScanTranscript.safeParse((await response.text()).split("\n\n").filter(Boolean).map(frame => JSON.parse(frame.slice(6)))).data;
   const report = events?.find(e => e.type === "final_report");
@@ -144,7 +151,7 @@ async function guarded<T>(run: () => Promise<T>) {
 function server(settings: Settings, signal: AbortSignal) {
   const mcp = new McpServer({ name: "phantomsbom", version: "1.0.0" }, { instructions:
     "Call check_package before you add or upgrade an npm or PyPI dependency. On stop_and_review, do not install it. Show the person the advisories, signals and links, and let them decide. " +
-    "On incomplete, say what was not checked. " + NOTE });
+    "On incomplete, or when outcome.coverage is not complete, say what was not checked. A no_alert entry can still list signals below the threshold. " + NOTE });
   const annotations = { readOnlyHint: true, destructiveHint: false, openWorldHint: true };
   mcp.registerTool("check_package", { title: "Check a package before installing it", annotations, outputSchema: Output,
     description: "Checks one npm or PyPI release for known advisories and for signs that its publishing changed. When omitted, checks npm latest or the highest supported stable, non-yanked PyPI release. " + NOTE,
@@ -164,7 +171,7 @@ function server(settings: Settings, signal: AbortSignal) {
     return answer(report, exact ? "exact" : "registry_latest");
   }));
   mcp.registerTool("check_manifest", { title: "Check a dependency file", annotations, outputSchema: Output,
-    description: "Checks the text of a dependency file: " + ManifestFilename.options.join(", ") + ". Lists up to 50 review, incomplete or conditional entries. Counts all retained entries. " + NOTE,
+    description: "Checks the text of a dependency file: " + ManifestFilename.options.join(", ") + ". Lists up to 50 entries that need review, changed below the threshold, are incomplete or are conditional. Counts all retained entries. " + NOTE,
     inputSchema: { filename: ManifestFilename, content: z.string().min(1).max(1000000) },
   }, ({ filename, content }) => guarded(async () =>
     answer(await scanned({ inputType: "manifest_text", manifestFilename: filename, manifestContent: content }, settings, signal), "manifest")));

@@ -131,14 +131,14 @@ test("an investigation also reads the public repository record", async () => {
   assert.deepEqual([active.investigation.evidenceFor, active.investigation.evidenceAgainst], [[], []]);
   assert.deepEqual(active.investigation.repositoryContext,
     [{ text: "The source repository is not archived.", url: page }]);
-  assert.ok(active.investigation.notFound.includes("GitHub releases unavailable (denied)."));
+  assert.ok(active.investigation.notFound.includes("GitHub releases unavailable (account connection required)."));
   assert.ok(active.sent.length <= 8);
   const archived = await review(repository({ full_name: "acme/demo", archived: true }));
   assert.deepEqual([archived.investigation.evidenceFor, archived.investigation.evidenceAgainst], [[], []]);
   assert.deepEqual(archived.investigation.repositoryContext, [{ text: "The source repository is archived.", url: page }]);
 });
 test("an unknown or renamed repository is a gap, never evidence", async () => {
-  for (const [reply, gap] of [[{ status: 500 }, "GitHub repository unavailable."],
+  for (const [reply, gap] of [[{ status: 500 }, "GitHub repository unavailable (provider error, HTTP 500)."],
     [{ status: 200, body: { full_name: "acme/demo" } }, "GitHub did not say whether the repository is archived."],
     [{ status: 200, body: { full_name: "other/name", archived: false } }, "GitHub now lists this repository under another name."]] as const) {
     const { investigation } = await review({ [githubRoute()]: reply });

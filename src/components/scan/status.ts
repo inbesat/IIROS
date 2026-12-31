@@ -21,5 +21,5 @@ export function statusText(s: ScanState): string {
 }
 
 export function traceFilename(trace: ProduckTraceExport, replay: boolean): string {
-  return `phantomsbom-${replay ? "replay-" : ""}trace-${trace.scanId}.json`;
+  return `iisor-${replay ? "replay-" : ""}trace-${trace.scanId}.json`;
 }

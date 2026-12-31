@@ -27,16 +27,16 @@ test("the headline says what a reader should know first", () => {
   assert.equal(simpleHeadline(report([f.advisory, f.clean])), "1 package has a known security problem");
   assert.equal(simpleHeadline(report([f.advisory, f.advisoryLimited, f.suspicious])), "2 packages have known security problems, and 1 more needs a closer look");
   assert.equal(simpleHeadline(report([f.suspicious, f.threshold])), "2 packages need a closer look");
-  assert.equal(simpleHeadline(report([f.clean, f.failed])), "Nothing found so far, but some checks did not finish");
-  assert.equal(simpleHeadline(report([f.pypi])), "Nothing found so far, but some checks did not finish");
-  assert.equal(simpleHeadline(report([f.clean], 5)), "Nothing found so far, but some checks did not finish");
-  assert.equal(simpleHeadline(report([f.clean])), "Nothing found in the checks we ran");
+  assert.equal(simpleHeadline(report([f.clean, f.failed])), "Partial results: some packages could not be checked");
+  assert.equal(simpleHeadline(report([f.pypi])), "Partial results: some checks did not finish");
+  assert.equal(simpleHeadline(report([f.clean], 5)), "Partial results: some packages could not be checked");
+  assert.equal(simpleHeadline(report([f.clean])), "No warning signs in the checks we finished");
   assert.equal(simpleHeadline(report([])), "No packages found to check");
   assert.equal(simpleHeadline({ ...report([]), incompleteReasons: ["unsupported entries: 2"] }), "We could not check this project");
 });
 test("each verdict has a plain label", () => {
-  assert.deepEqual([f.advisory, f.suspicious, f.failed, f.clean].map(simpleLabel),
-    ["Known security problem", "Needs a closer look", "Not fully checked", "Nothing found"]);
+  assert.deepEqual([f.advisory, f.suspicious, f.failed, f.below, f.clean].map(simpleLabel),
+    ["Known security problem", "Needs a closer look", "Not fully checked", "Small change noticed", "No warning signs in finished checks"]);
 });
 test("a card says what was found, why it matters and what to do", () => {
   const known = simpleCard(f.advisory);
@@ -66,14 +66,15 @@ test("every change has its own sentence, without internal names or raw values", 
   assert.equal(seen.size, Signal.shape.signalId.options.length);
 });
 test("only packages with something to say get a card, and the rest are counted", () => {
-  const { cards, unfinished, quiet } = simpleGroups(all);
+  const { cards, unfinished, small, quiet } = simpleGroups(all);
   assert.deepEqual(new Set(cards), new Set([f.advisory, f.advisoryLimited, f.suspicious, f.threshold, f.partial]));
   assert.deepEqual(new Set(unfinished), new Set([f.failed, f.range]));
-  assert.deepEqual(new Set(quiet), new Set([f.below, f.clean, f.pypi]));
+  assert.deepEqual(new Set(small), new Set([f.below]));
+  assert.deepEqual(new Set(quiet), new Set([f.clean, f.pypi]));
   const page = text(simple(report(all, 42, 34)));
   assert.match(page, /We could not fully check 3 packages/);
-  assert.match(page, /Nothing found in 3 packages\. This is not a guarantee/);
-  assert.match(page, /1 of them had a small change that did not reach our alert level/);
+  assert.match(page, /No warning signs in the checks we finished for 2 packages\. This is not a guarantee/);
+  assert.match(page, /We noticed small changes in 1 package.*did not reach our alert level/);
   assert.match(page, /1 of them had gaps in smaller checks/);
   assert.match(page, /32 more packages are not listed/);
   for (const p of all) assert.ok(page.includes(p.name), p.name);

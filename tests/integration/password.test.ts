@@ -47,7 +47,7 @@ test("the refusal asks for a login, is not stored and repeats nothing", async t 
   process.env.DEMO_PASSWORD = password;
   const logs = (["log", "info", "warn", "error", "debug"] as const).map(name => t.mock.method(console, name, () => {}));
   const response = visit(basic("demo:guess-" + password))!;
-  assert.equal(response.headers.get("www-authenticate"), 'Basic realm="PhantomSBOM", charset="UTF-8"');
+  assert.equal(response.headers.get("www-authenticate"), 'Basic realm="IISOR", charset="UTF-8"');
   assert.equal(response.headers.get("cache-control"), "no-store");
   const text = JSON.stringify([...response.headers]) + await response.text();
   assert.ok(!text.includes(password) && !text.includes("guess"));

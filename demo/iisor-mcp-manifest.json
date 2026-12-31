@@ -1,0 +1,115 @@
+{
+  "request": {
+    "name": "check_manifest",
+    "arguments": {
+      "filename": "requirements.txt",
+      "content": "requests>=2; os_name==\"posix\""
+    }
+  },
+  "structuredContent": {
+    "outcome": {
+      "state": "insufficient",
+      "coverage": "none",
+      "advisoryChecks": "none",
+      "headline": "Insufficient evidence to assess this project",
+      "notes": [
+        "Partial results: some dependencies could not be checked."
+      ]
+    },
+    "totals": {
+      "entries": 1,
+      "uniquePackages": 1,
+      "resolvedReleases": 0,
+      "unresolvedEntries": 1,
+      "unsupportedEntries": 0,
+      "checkedReleases": 0,
+      "comparedReleases": 0,
+      "affectedReleases": 0,
+      "affectedPackages": 0,
+      "incompletePackages": 1
+    },
+    "packages": [
+      {
+        "package": "requests",
+        "ecosystem": "PyPI",
+        "version": null,
+        "decision": "incomplete",
+        "triageScore": 0,
+        "entry": 1,
+        "conditional": true,
+        "versionSource": "range",
+        "sourceFiles": [
+          "requirements.txt"
+        ],
+        "coverage": "failed",
+        "advisoryCoverage": "failed",
+        "comparisonCoverage": "failed",
+        "installationVerified": false,
+        "suggestedVersion": null,
+        "suggestedVersionVerified": false,
+        "humanReview": "resolve_missing_evidence",
+        "advisories": [],
+        "signals": [],
+        "evidenceUrls": [],
+        "evidence": {
+          "webStatus": "skipped",
+          "webReports": [],
+          "unverifiedIssueUrls": []
+        },
+        "notChecked": [
+          "LOST_TRUSTED_PUBLISHING",
+          "NEW_YOUNG_DEPENDENCY",
+          "PUBLISHER_CHANGED",
+          "NEW_INSTALL_SCRIPT",
+          "NO_MATCHING_SOURCE",
+          "DORMANT_AWAKENING",
+          "PATCH_BURST",
+          "EXACT_VERSION",
+          "ENVIRONMENT_MARKER",
+          "ADVISORIES",
+          "RELEASE_COMPARISON"
+        ]
+      }
+    ],
+    "counts": {
+      "stop_and_review": 0,
+      "incomplete": 1,
+      "no_alert": 0
+    },
+    "unlisted": 0,
+    "coverage": {
+      "discovered": 1,
+      "parsed": 1,
+      "exact": 0,
+      "advisoryCompleted": 0,
+      "partial": 0,
+      "failed": 1,
+      "unsupported": 0,
+      "invalid": 0,
+      "truncated": 0
+    },
+    "telemetry": {
+      "scanId": "288c9f36-a096-46bb-96c8-3e7b67a88bee",
+      "registrySelectionRead": false,
+      "servicesDiscovered": [],
+      "searchCalls": 0,
+      "executeCalls": 0,
+      "activity": {
+        "selected": [],
+        "attempted": [],
+        "successful": [],
+        "failed": 0,
+        "recovered": 0,
+        "direct": 0,
+        "mediated": 0
+      }
+    },
+    "truncation": null,
+    "incompleteReasons": [
+      "Environment markers not evaluated: 1",
+      "Entries without deep review: 1",
+      "Missing essential checks: 1"
+    ],
+    "note": "No alert is not proof that a package can be trusted. A person should review changes before installation. Registry selection does not predict what your environment will install."
+  }
+}

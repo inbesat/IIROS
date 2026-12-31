@@ -1,83 +1,59 @@
 # Final audit
 
-Third audit pass, 31 December 2026, on `fix/final-audit-v3`. It starts from `df3a46b`, the merged `main`. A short follow-up on the same day changed how Python releases are compared and which project links are accepted. An earlier pass is in this file's Git history.
+Final pass, 1 January 2027 in India, on `fix/iisor-final`. It starts from `e70c301`, the merged `main`. Earlier passes are in this file's Git history.
 
-**VERIFIED** means a test, a check or a live run confirmed it in this pass. **IMPLEMENTED BUT UNVERIFIED** means the code is there and we could not confirm it. **BLOCKED** means something outside this repository prevents it. **DEFERRED** means it was left for later on purpose.
+**VERIFIED** means a test, a check or a live run confirmed it in this pass. **BLOCKED** means something outside this repository prevents it. **DEFERRED** means it was left for later on purpose.
 
 ## Checks
 
-| Check | At `df3a46b` | Current code |
+| Check | At `e70c301` | Now |
 | --- | --- | --- |
 | Type check and lint | Pass | Pass |
-| Main tests | 446 of 446 | 490 of 490 |
-| Evaluation tests | 16 of 16 | 16 of 16 |
-| Browser tests, Chromium | 36 of 36 | 37 of 37 |
+| Main tests, `npm test` | 507 of 507 | 537 of 537 |
+| Evaluation tests | 16 of 16 | 17 of 17 |
+| Browser tests, Chromium | Not run at this commit | 50 of 50 |
 | Production build | Pass | Pass |
-| Rescore of saved evaluation cases, offline | 20 of 20, latest run | 100 of 100, all five runs |
+| Rescore of saved evaluation cases, offline | 20 of 20, latest run only | 100 of 100, all five runs |
 
-No test was deleted or skipped. Six existing test files changed some expected values, because the old values described the defects below. For example, a search result with a reassuring title is no longer listed as a concern.
+No test was deleted or skipped. Some expected values changed, because the old ones described the defects below, such as "Nothing found" next to a changed publisher.
 
 ## Audit findings
 
 | Finding | Status | What changed | Proof |
 | --- | --- | --- | --- |
-| P0. A project summary could show another repository's facts | VERIFIED | The GitHub owner and name must match before any detail is used or sent to the model | `about.test.ts`, "a different or missing owner/repo never enters facts or the prompt" |
-| P0. A reassuring headline counted as a concern | VERIFIED | Web results are unverified leads with a scope and tone, outside the evidence lists | `web-evidence.test.ts`, "reassuring, package-only and different version reports remain leads outside the assessment" |
-| P0. Python requirements disappeared when two files existed | VERIFIED | Different conditions and conflicting versions stay as separate entries with a reason | `reconcile.test.ts`, "a lock marker and a different requirement marker survive as separate declarations" |
-| P0. An empty or old lockfile hid dependencies | VERIFIED | The root manifest is always read next to the lockfile, and missing entries are shown | `reconcile.test.ts`, "an empty lockfile leaves all direct declarations visible with a gap" |
-| P1. The latest version lookup accepted another package | VERIFIED | The returned name must match, and a mismatch returns an error, never a decision | `agent-tools.test.ts`, "the SDK returns structured unavailability…" |
-| P1. MCP answers lost context | VERIFIED | They now have conditions, version source, separate coverage values, web lead scope and unverified upgrade flags | `agent-tools.test.ts` and the [saved reply](demo/latest-mcp-example.json) |
-| P1. MCP answers stop at 50 entries | VERIFIED | `unlisted` and `truncation` say how many are left and point to the dashboard. There is no paging through MCP | `agent-tools.test.ts` |
-| P1. A wheel counted as "no install script" | VERIFIED | Install behavior stays unknown. A release is compared with the previous one on whether it relies more on a source build | `registry/index.test.ts`, "a Python release is compared with the previous one on how much it relies on a source build" |
-| P1. The evaluation was older than the code | VERIFIED | Fourth run on `f36a0d8` and a fifth on `f50eec0`, saved next to the other three | [eval/README.md](eval/README.md) |
-| P1. No recent live evidence | VERIFIED | New scan, investigation, summary, repository and MCP captures | [traces/README.md](traces/README.md) |
-| P1. The write-up described an openclaw scan with no saved trace | VERIFIED | Claim removed. The saved `webaudiofont` scan replaces it | [demo/write-up.md](demo/write-up.md) |
-| P1. Outdated documents, and no MCP in the demo | VERIFIED | Documents updated, and the demo opens with a coding agent. All local links resolve | [demo/shot-list.md](demo/shot-list.md) |
-| P2. Each kind of data has an expected provider | DEFERRED | We kept the fixed list on purpose, because it stops arbitrary calls. The documents say so | [README](README.md#where-produck-runs) |
+| P0. A report could say nothing was found next to a change below the threshold, or next to gaps | VERIFIED | One set of rules writes every headline, stamp, note and summary: [outcome.ts](src/lib/report/outcome.ts) | `tests/ui/outcome.test.ts`, `tests/integration/outcome.test.ts`, `tests/ui/outcome.spec.ts` |
+| P0. The first lockfile won without a reason | VERIFIED | `packageManager` decides, then coverage of the declared packages, then a fixed order. The report names the choice | `lock-choice.test.ts` |
+| P1. `dependencies` won over `optionalDependencies` | VERIFIED | An optional entry replaces the other one, as in npm | `lock-choice.test.ts`, `src/lib/parsers/index.test.ts` |
+| P1. Packages, releases and entries were counted as one thing | VERIFIED | Each has its own count and label | `tests/ui/outcome.test.ts` |
+| P1. The Old npm stack preset looked as if it covered every language | VERIFIED | The report says "Scope: npm dependencies." | `tests/integration/outcome.test.ts` |
+| P1. The old product name was still visible in places | VERIFIED | Login prompt, alert text, messages and trace file names say IISOR. Internal identifiers and saved evidence keep the old name | `password.test.ts`, `phase4.test.ts` |
+| P1. A failed GitHub read did not say why | VERIFIED | The gap names the cause and the HTTP status | `tests/integration/failures.test.ts` |
+| P2. The evaluation check covered one run | VERIFIED | It covers all five, and new runs are included by themselves | `eval/evaluation.test.ts` |
+| P2. The label "Notes" broke in the middle in the activity list | VERIFIED | It stays on one line | Checked on screen |
 
-## Also fixed
-
-| Defect | Commit |
-| --- | --- |
-| A retried web search was not counted against the daily limit of 50 | `cef30a5` |
-| A search result with a missing or odd body could break the reading template | `dab5779` |
-| Conflicting names or versions inside a registry record were accepted | `ff54a8b` |
-| Two long Python conditions could merge into one | `ff54a8b` |
-| Extra Pipfile groups were ignored | `ff54a8b` |
-| A cached project summary repeated old calls as if they were new | `dab5779` |
-| Every Python release without a known advisory was incomplete | `9ebdb0c` |
-| A project's own website was left out of its links | `f50eec0` |
+Scores, weights and thresholds did not change. In the axios replay, 1.14.1 still scores 100, and 0.30.4 still scores 55 and is incomplete.
 
 ## Live results
 
-From a local production build at `f36a0d8`. One request is one scan, so none of these share an ID.
-
 | What | Result |
 | --- | --- |
-| `check_package`, lodash 4.17.20 | `stop_and_review`. OSV answered, GitHub failed twice |
-| `check_manifest`, a range with a condition | `incomplete`, with no outside call |
-| Old npm stack | Four packages with known advisories, 8.6 seconds |
-| Repository `surikov/webaudiofont` | 20 packages: four with known advisories, one suspicious, five incomplete |
-| Project summary and investigation | Exa and the model answered |
-| Six window sizes from 375 to 1920 px | No sideways scrolling in the scanner, findings, investigation, preview or repository view |
-
-## Evidence and privacy
-
-- **VERIFIED:** every trace matches the schema, and its totals match its own events. Both MCP replies match the published output schema.
-- **VERIFIED:** no real email address in the published data, and the two secrets configured locally are in no tracked file and not in the Git history.
-- **VERIFIED:** all ten screenshots were viewed. The replay image is offline.
-- **VERIFIED:** earlier traces and evaluation runs are unchanged.
+| [Old npm stack](traces/iisor-final-stack.json) | Four packages with known advisories, 9.5 seconds |
+| [Repository `surikov/webaudiofont`](traces/iisor-final-repository.json) | 18 packages in 20 releases: 3 need review, 5 incomplete, 17.9 seconds |
+| [Investigation of lodash 4.17.20](traces/iisor-final-investigation.jsonl) | GitHub issues, Exa and the model answered |
+| [`check_package`](demo/iisor-mcp-example.json) and [`check_manifest`](demo/iisor-mcp-manifest.json) | `stop_and_review` and `incomplete` |
+| [`check_package` while Produck was down](demo/iisor-mcp-outage.json) | `incomplete`, with the advisory check listed as not done |
+| Five widths from 360 to 1440 px, real server | No sideways scrolling and no console error in the landing page, replay, stack and repository reports |
 
 ## Still open
 
 | Item | Status |
 | --- | --- |
-| Public repository records from GitHub failed through Produck in every new capture, mostly with HTTP 502. Issues sometimes work | BLOCKED |
+| The GitHub repository record fails with HTTP 502 for every repository, [inside Produck](produck-check.md) | BLOCKED |
 | GitHub releases, tags and global advisories need an account connection in Produck | BLOCKED |
 | Two of 20 evaluated releases stay incomplete, because they have too few earlier versions | DEFERRED |
-| A change inside a Python package's existing build code is not seen, because we never read package contents | DEFERRED |
-| Declarations with complex version ranges next to a lockfile are listed as uncertain, even if the lockfile satisfies them | DEFERRED |
+| Workspace files are not read without a root lockfile. The report says so | DEFERRED |
+| Package contents are never read, so a change inside existing build code is not seen | DEFERRED |
 | No live scan has recorded a recovery. Tests cover the behavior | DEFERRED |
-| Two real email addresses are in old commits of `fixtures/axios-replay.ts`. Someone must decide before the repository goes public | DEFERRED |
-| The deployed site was not checked in this pass, and it does not have this branch | IMPLEMENTED BUT UNVERIFIED |
-| Push, merge, deployment check, video and submission. See the [submission checklist](SUBMISSION-CHECKLIST.md) | DEFERRED |
+| Two Discord pictures show the previous name. Retaking them means turning previews on | DEFERRED |
+| Two real email addresses are in old commits of `fixtures/axios-replay.ts`. Decide before the repository goes public | DEFERRED |
+| Merge, deployment check, video and submission. See the [submission checklist](SUBMISSION-CHECKLIST.md) | DEFERRED |

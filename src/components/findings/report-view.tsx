@@ -6,10 +6,11 @@ import { Activity, ServicesUsed } from "../scan/activity.tsx";
 import type { Reviews } from "../scan/review-store.ts";
 import { FindingsTable } from "./findings-table.tsx";
 import { PackageBlocks } from "./package-blocks.tsx";
-import { Diff, Plain } from "./parts.tsx";
+import { Diff, Plain, ReportNotes } from "./parts.tsx";
 import { Receipt } from "./receipt.tsx";
 import { SimpleReport } from "./simple-report.tsx";
-import { groups, headline, modeLabel, reasonText, summaryText, utc } from "./view.ts";
+import { outcomeNotes } from "../../lib/report/outcome.ts";
+import { countsText, groups, headline, modeLabel, reasonText, summaryText, utc } from "./view.ts";
 
 type View = "simple" | "developer";
 type ReportProps = { report: DependencyRiskReport; sample: boolean; events: SSEStreamEvent[]; reviews?: Reviews | string; about?: ReactNode };
@@ -59,6 +60,7 @@ export function DeveloperReport({ report: r, sample, events, reviews = "Off for 
         <header className="report-header">
           <p className="text-muted"><Plain>{r.target.label}</Plain>, {utc(r.scannedAt)}</p>
           <h1 id="report-title">{headline(r)}</h1>
+          <ReportNotes notes={outcomeNotes(r)} />
           <p className="mt-5 max-w-xl text-lg"><Plain>{summaryText(r)}</Plain></p>
         </header>
         <div className="hero-side">
@@ -70,7 +72,7 @@ export function DeveloperReport({ report: r, sample, events, reviews = "Off for 
 
       <div className="report-grid">
         <div className="min-w-0">
-          <dl className="counts" aria-label="Packages by verdict">
+          <dl className="counts" aria-label="Dependency entries by verdict">
             {counts.map(([label, count, verdict]) => (
               <div key={label}>
                 <dt>{label}</dt>
@@ -80,7 +82,10 @@ export function DeveloperReport({ report: r, sample, events, reviews = "Off for 
           </dl>
           <section id="findings" tabIndex={-1} aria-labelledby="findings-title" className="mt-8">
             <h2 id="findings-title" className="text-xl font-semibold">Findings</h2>
-            <p className="mb-3 text-muted">Showing {r.packages.length} of {total} {total === 1 ? "dependency" : "dependencies"}</p>
+            <p className="mb-3 text-muted">
+              Showing {r.packages.length} of {total} dependency {total === 1 ? "entry" : "entries"}
+              {r.packages.length > 0 && <>. {countsText(r)}</>}
+            </p>
             {r.packages.length > 0 ? <FindingsTable packages={r.packages} mode={modeLabel(sample, r.isReplay)} reviews={reviews} />
               : <p>{total ? "The report lists no package details." : "The manifest has no entries to review."}</p>}
           </section>
@@ -95,7 +100,7 @@ export function DeveloperReport({ report: r, sample, events, reviews = "Off for 
         <aside className="coverage" aria-labelledby="coverage-title">
           <h2 id="coverage-title" className="text-xl font-semibold">What was covered</h2>
           <dl className="context-list mt-3">
-            <div><dt>Dependencies scanned</dt><dd>{total}</dd></div>
+            <div><dt>Dependency entries</dt><dd>{total}</dd></div>
             {r.target.coverage && Object.entries({
               Discovered: r.target.coverage.discovered, Parsed: r.target.coverage.parsed,
               "Exact versions": r.target.coverage.exact, "Checked for advisories": r.target.coverage.advisoryCompleted,
@@ -106,6 +111,7 @@ export function DeveloperReport({ report: r, sample, events, reviews = "Off for 
             <div><dt>Release history compared</dt><dd>{r.target.deepInspectedCount}</dd></div>
             <div><dt>Release history not compared</dt><dd>{r.target.notChecked}</dd></div>
           </dl>
+          {r.target.notes?.map(note => <p key={note} className="mt-3 text-muted"><Plain>{note}</Plain></p>)}
           {r.incompleteReasons.length > 0 && (
             <>
               <h3 className="mt-5 font-semibold">Why this is incomplete</h3>

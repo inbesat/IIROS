@@ -4,11 +4,15 @@ Real output from production builds on 2026-12-31. Only a final line break was ad
 
 | File | Scan | Result |
 | --- | --- | --- |
+| `iisor-final-stack.json` | Old npm stack preset, live, on `fix/iisor-final` | Four packages with known advisories. OSV answered. 2 searches, 7 calls, 4 direct npm reads, 3 failed GitHub calls, 0 recoveries, 9,491 ms |
+| `iisor-final-investigation.jsonl` | A follow-up on lodash 4.17.20 from the same scan | GitHub issues, Exa and the model answered. GitHub releases need an account connection. The repository record failed twice with HTTP 502 |
+| `iisor-final-repository.json` | github.com/surikov/webaudiofont, live, on `fix/iisor-final` | 18 packages in 20 releases: four releases with known advisories, one suspicious, five incomplete, ten below threshold. OSV and Exa answered. 6 searches, 6 calls, 28 direct calls, 10 failed calls, 0 recoveries, 17,916 ms |
+| `screenshot-v5-stack.json`, `screenshot-v5-repository.json` | The same two inputs, scanned again for the current pictures | The same counts, in 9,117 ms and 18,556 ms |
 | `latest-live-scan.json` | Old npm stack preset, live, at `f36a0d8` | Four packages with known advisories. Only OSV answered through Produck. 2 searches, 7 calls, 4 direct npm reads, 3 failed GitHub calls, 0 recoveries, 8,609 ms |
 | `latest-investigation.jsonl` | A follow-up on lodash 4.17.20 from the same scan, one event per line | GitHub issues, Exa and the model answered. GitHub releases need an account connection. The repository record failed twice with HTTP 502 |
 | `latest-repository.json` | github.com/surikov/webaudiofont, live, at `f36a0d8` | 20 packages: four packages with known advisories, one suspicious release, five incomplete, ten below threshold. OSV and Exa answered. 6 searches, 6 calls, 26 direct calls, 8 failed calls, 0 recoveries, 20,757 ms |
 | `latest-project-summary.jsonl` | "About this project" for the same repository, a separate request | README, Exa and the model answered. GitHub failed twice with HTTP 502 |
-| `screenshot-v4-stack.json` | Old npm stack preset, live, at `be4c148`, behind the current findings, progress, investigation and Discord pictures | Four packages with known advisories. 2 searches, 7 calls, 4 direct npm reads, 3 failed GitHub calls, 0 recoveries, 10,473 ms |
+| `screenshot-v4-stack.json` | Old npm stack preset, live, at `be4c148`, behind the two Discord pictures and an earlier set of the others | Four packages with known advisories. 2 searches, 7 calls, 4 direct npm reads, 3 failed GitHub calls, 0 recoveries, 10,473 ms |
 | `screenshot-v3-stack.json` | A second run of the Old npm stack preset, at `f36a0d8`, behind an earlier set of screenshots | Four packages with known advisories. 2 searches, 7 calls, 4 direct npm reads, 3 failed GitHub calls, 0 recoveries, 8,854 ms |
 | `final-stack.json` | Old npm stack preset, live | Four known advisories. OSV and GitHub answered through Produck. 2 searches, 8 calls, 4 direct npm reads, 3 failed calls, 0 recoveries, 8,885 ms |
 | `final-investigation.jsonl` | A follow-up on lodash 4.17.20 from the same scan, one event per line | Public issues and repository record read through GitHub. Releases need an account connection. One model call |
@@ -18,11 +22,11 @@ Real output from production builds on 2026-12-31. Only a final line break was ad
 | `missing-produck-key.json` | Old npm stack preset on a server without a Produck key, at `389d346` | Four incomplete. No Produck call was made or counted |
 | `replay-axios.json` | Axios replay, offline, at `389d346` | One suspicious release, one incomplete. No network call |
 
-The [screenshots](../demo/screenshots) were retaken at `be4c148`, after the redesign. `repository.png` comes from a separate live scan of the same repository as `latest-repository.json`, with the same counts, and that scan's trace was not saved. The replay image is offline.
+The [screenshots](../demo/screenshots) were retaken on `fix/iisor-final`. The two Discord preview pictures are older, from `be4c148`, because alerts stayed off this time. Their message begins with the old name, and it now begins with IISOR. The replay image is offline.
 
-Replies from the MCP server are separate scans with their own IDs. They are saved as [package](../demo/latest-mcp-example.json) and [manifest](../demo/latest-mcp-manifest.json) examples, not as traces.
+Replies from the MCP server are separate scans with their own IDs. They are saved as [package](../demo/iisor-mcp-example.json) and [manifest](../demo/iisor-mcp-manifest.json) examples, not as traces. [One more](../demo/iisor-mcp-outage.json) was made while Produck was down. The two `latest-mcp-` files are older and have no `outcome` or `totals`.
 
-In `latest-repository.json`, four of the eight failures are GitHub calls and four are optional dependency files that could not be read, which is normal when a repository does not have them.
+In `iisor-final-repository.json`, four of the ten failures are GitHub calls and six are optional dependency files. In the older `latest-repository.json`, four of the eight failures are GitHub calls and four are optional dependency files that could not be read, which is normal when a repository does not have them.
 
 The two `final-` files were saved just before commit `24fd418`, from the code that became it.
 

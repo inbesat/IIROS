@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { detection } from "../src/lib/agent/detection.ts";
 import { axiosReplay } from "../fixtures/axios-replay.ts";
 import { npmCandidates, pypiCandidates, selectVersion } from "./versions.ts";
-import { maskEmails, outcomeOf, rescore, summarize, type CaseResult } from "./summary.ts";
+import { maskEmails, outcomeOf, recheck, rescore, summarize, type CaseResult } from "./summary.ts";
 
 const CUTOFF = "2026-12-30T00:00:00Z";
 const entry = (version: string, publishedAt: string | null, skip: string | null = null) => ({ version, publishedAt, skip });
@@ -99,6 +100,15 @@ test("masking leaves package names and versions alone", () => {
   assert.equal(maskEmails()("@types/node@22.1.0 lodash@4.17.21"), "@types/node@22.1.0 lodash@4.17.21");
 });
 
+test("every saved run still scores the same, and a changed result is reported", () => {
+  const { runs } = JSON.parse(readFileSync(new URL("results.json", import.meta.url), "utf8"));
+  const evidence = JSON.parse(readFileSync(new URL("evidence.json", import.meta.url), "utf8"));
+  assert.ok(runs.length >= 5);
+  for (const run of runs) assert.deepEqual(recheck(run.cases, evidence[run.label], detection), [], run.label);
+  const [first] = runs[0].cases;
+  assert.deepEqual(recheck([{ ...first, score: first.score + 1 }], evidence[runs[0].label], detection), [first.name + ": score"]);
+  assert.deepEqual(recheck([first], [], detection), [first.name + ": no saved evidence"]);
+});
 test("E1: repeated scoring over fixed metadata is identical", () => {
   for (const { evidence } of axiosReplay)
     assert.deepEqual(rescore(evidence, null, detection), rescore(structuredClone(evidence), null, detection));

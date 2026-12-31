@@ -161,7 +161,7 @@
   .activity-entry:last-child { border-bottom: 0; }
   .via { color: var(--color-ink); font-weight: 600; }
   .activity-facts > div { display: flex; gap: 0.5rem; }
-  .activity-facts dt { color: var(--color-muted); }
+  .activity-facts dt { flex-shrink: 0; color: var(--color-muted); }
 
   .hero { display: grid; align-items: start; padding-top: 2.5rem; }
   .hero .report-header { padding-top: clamp(0rem, 4vw, 3rem); }
@@ -364,6 +364,9 @@
 
   .report-grid { display: grid; gap: 2.5rem; margin-top: 2rem; }
   .coverage { min-width: 0; padding-top: 1.25rem; border-top: 1px solid var(--color-line); }
+
+  .report-notes { max-width: 36rem; margin-top: 1.25rem; padding-left: 0.875rem; border-left: 2px solid var(--color-accent); }
+  .report-notes li + li { margin-top: 0.25rem; }
 
   .counts { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem 1.5rem; }
   .counts dd { font-size: 2.75rem; line-height: 1.15; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }

@@ -522,7 +522,7 @@ test("a repository uses its Yarn or pnpm lockfile when there is no package-lock.
   assert.ok((await scan({ "pnpm-lock.yaml": pnpm9, "package.json": manifest })).names.includes("cat@5.0.0"));
   const npm = await scan({ "package-lock.json": '{"packages":{"node_modules/n":{"version":"1.0.0"}}}', "yarn.lock": yarn1 });
   assert.deepEqual(npm.names, ["n@1.0.0"]);
-  assert.ok(!npm.reads.includes("yarn.lock") && !npm.reads.includes("pnpm-lock.yaml"));
+  assert.match(npm.result.warnings!.join(), /used package-lock\.json.*Not used: yarn\.lock/);
   const none = await scan({ "yarn.lock": "broken", "package.json": manifest });
   assert.deepEqual([none.names, none.result.unreadable], [["b@^2.0.0"], ["yarn.lock"]]);
 });

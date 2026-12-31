@@ -7,7 +7,7 @@ export const presets: { id: PresetId; label: string; description: string }[] = [
   { id: "preset-axios-replay", label: "Axios replay, 31 March 2026",
     description: "Reconstructed metadata, read offline. The advisory check is off, to show what a scan could have seen that night. The bad versions were removed from npm, so this cannot be live." },
   { id: "preset-vulnerable-stack", label: "Old npm stack",
-    description: "Old versions with published advisories, checked live. For reading only. Never install them." },
+    description: "Old npm versions with published advisories, checked live. For reading only. Never install them." },
   { id: "preset-live-repo", label: "Public repository",
     description: "A real project on GitHub, checked live. Results change as its packages publish new releases." },
 ];

@@ -52,3 +52,9 @@ export function Diff({ label, children }: { label: string; children: string }) {
     </pre>
   );
 }
+
+/** What the headline leaves out: missing coverage, disabled checks and smaller changes. */
+export function ReportNotes({ notes }: { notes: string[] }) {
+  if (!notes.length) return null;
+  return <ul className="report-notes">{notes.map(note => <li key={note}>{note}</li>)}</ul>;
+}
