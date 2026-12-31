@@ -44,6 +44,8 @@ flowchart TD
 
 In the browser, choose **Repository** and enter a public GitHub URL, or choose **Upload a file** to select, drop or paste a supported file. Choose **Preset** for the offline replay or an authorized live example. Start the scan, inspect activity, then open a finding with **View evidence**. Review the gaps before following any suggestion. **Download trace** saves the scan events. Project summaries and manual reviews have their own activity lists.
 
+A report opens on **Simple**, which says in plain words what was found, why it matters and what to do. Choose **Developer** for the full table, coverage, sources and service calls. Both show the same results, and switching makes no new calls. The Simple sentences are fixed text, not written by AI.
+
 ## Setup
 
 You need Node.js 22.15 or newer.

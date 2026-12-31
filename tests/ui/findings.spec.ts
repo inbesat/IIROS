@@ -1,9 +1,14 @@
 import { expect, test, type Page } from "@playwright/test";
+import { showDeveloper } from "./view.ts";
 
 test.describe.configure({ mode: "parallel" });
 
 const samples = ["mixed", "complete", "incomplete", "empty", "replay", "replay-suspicious"];
 const evidence = (page: Page) => page.getByRole("button", { name: /^View evidence for / });
+async function open(page: Page, sample: string) {
+  await page.goto("/?sample=" + sample);
+  await showDeveloper(page);
+}
 const insideDialog = (page: Page) => page.evaluate(() =>
   !!document.activeElement?.closest("dialog") || document.activeElement === document.body);
 
@@ -30,13 +35,13 @@ test("the skip link moves focus to the findings", async ({ page }) => {
   await page.keyboard.press("Enter");
   await expect(page.locator("#findings")).toBeFocused();
   await page.keyboard.press("Tab");
-  await expect(evidence(page).first()).toBeFocused();
+  await expect(page.getByRole("button", { name: /^See technical details/ }).first()).toBeFocused();
 });
 
 for (const width of [375, 1440]) {
   test(`every finding opens, traps focus and returns it at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });
-    await page.goto("/?sample=mixed");
+    await open(page, "mixed");
     const buttons = evidence(page);
     await expect(buttons).toHaveCount(10);
     for (const button of await buttons.all()) {
@@ -57,7 +62,7 @@ for (const width of [375, 1440]) {
 test("focused controls stay clear of the sticky header", async ({ page }) => {
   for (const width of [375, 800, 1440]) {
     await page.setViewportSize({ width, height: 800 });
-    await page.goto("/?sample=mixed");
+    await open(page, "mixed");
     const count = await page.locator("main a, main button").count();
     await page.locator("main a, main button").last().focus();
     for (let i = 1; i < count; i++) {
@@ -77,7 +82,7 @@ test("no width causes sideways scroll or small touch targets", async ({ page }) 
   for (const width of [320, 375, 600, 704, 895, 896, 1104, 1920]) {
     await page.setViewportSize({ width, height: 800 });
     for (const sample of samples) {
-      await page.goto("/?sample=" + sample);
+      await open(page, sample);
       expect(await page.evaluate(() => ({
         overflow: Math.max(0, document.documentElement.scrollWidth - document.documentElement.clientWidth),
         clipped: [...document.querySelectorAll(".switcher a")].filter(a => a.scrollWidth > a.clientWidth).length,
@@ -85,7 +90,7 @@ test("no width causes sideways scroll or small touch targets", async ({ page }) 
           .filter(e => e.getBoundingClientRect().height < 43.9).map(e => e.textContent),
       })), sample + " at " + width).toEqual({ overflow: 0, clipped: 0, small: [] });
     }
-    await page.goto("/?sample=mixed");
+    await open(page, "mixed");
     for (const button of await evidence(page).all()) {
       await button.click();
       expect(await page.getByRole("dialog").evaluate(d => d.scrollWidth - d.clientWidth)).toBe(0);
@@ -97,7 +102,7 @@ test("no width causes sideways scroll or small touch targets", async ({ page }) 
 test("untrusted report text never becomes markup", async ({ page }) => {
   let dialogs = 0;
   page.on("dialog", dialog => { dialogs++; void dialog.dismiss(); });
-  await page.goto("/?sample=mixed");
+  await open(page, "mixed");
   let markup = 0;
   for (const button of await evidence(page).all()) {
     await button.click();
@@ -116,7 +121,7 @@ test("untrusted report text never becomes markup", async ({ page }) => {
 
 test("reduced motion removes every animation", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto("/?sample=mixed");
+  await open(page, "mixed");
   await evidence(page).first().click();
   await expect(page.getByRole("dialog")).toBeVisible();
   expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
@@ -124,18 +129,18 @@ test("reduced motion removes every animation", async ({ page }) => {
 
 test("the report is complete without WebGL or JavaScript", async ({ page, browser }) => {
   await page.addInitScript(() => { HTMLCanvasElement.prototype.getContext = () => null; });
-  await page.goto("/?sample=mixed");
+  await open(page, "mixed");
   await expect(page.locator(".blocks")).toBeHidden();
   await expect(evidence(page)).toHaveCount(10);
   const plain = await browser.newPage({ javaScriptEnabled: false });
   await plain.goto(new URL("/?sample=replay-suspicious", page.url()).href);
   await expect(plain.getByRole("note")).toContainText("REPLAY");
-  await expect(plain.getByRole("heading", { level: 1 })).toHaveText("1 package needs review");
+  await expect(plain.getByRole("heading", { level: 1 })).toHaveText("1 package needs a closer look");
   await plain.close();
 });
 
 test("closing the drawer never pulls focus back from where the user went next", async ({ page }) => {
-  await page.goto("/?sample=mixed");
+  await open(page, "mixed");
   await evidence(page).first().press("Enter");
   await expect(page.getByRole("dialog")).toBeVisible();
   // The close event arrives after focus has already moved on.

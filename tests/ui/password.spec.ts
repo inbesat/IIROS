@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { locked } from "../../playwright.config.ts";
+import { showDeveloper } from "./view.ts";
 
 test.use({ baseURL: locked.url, launchOptions: { args: ["--disable-3d-apis"] } });
 const login = { username: "demo", password: locked.password };
@@ -24,6 +25,7 @@ test.describe("with the password", () => {
     await page.getByRole("radio", { name: /^Axios replay/ }).check();
     await page.getByRole("button", { name: "Start replay" }).click();
     await expect(page.getByRole("status").first()).toHaveText(/^Finished/);
+    await showDeveloper(page);
     await expect(page.getByRole("button", { name: /^View evidence for axios 1\.14\.1/ })).toBeVisible();
     expect(refused).toEqual([]);
   });

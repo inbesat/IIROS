@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
+import { showDeveloper } from "./view.ts";
 
 test.describe.configure({ mode: "parallel" });
 // Browsers starting together all compile the 3D shader, which stalls the page. These tests do not need it.
@@ -36,6 +37,7 @@ async function finishedScan(page: Page, sample: string, respond: (path: string, 
   await page.getByLabel("File contents").fill("{}");
   await page.getByRole("button", { name: "Start scan" }).click();
   await expect(page.getByRole("status")).toHaveText(/^Finished/);
+  await showDeveloper(page);
   return calls;
 }
 const open = (page: Page, name: RegExp) => page.getByRole("button", { name }).first().click();
@@ -163,6 +165,7 @@ test("follow-up is off for samples, for replays and when the server disables it"
   const requests: string[] = [];
   page.on("request", r => { if (/\/api\/(investigate|alert)/.test(r.url())) requests.push(r.url()); });
   await page.goto("/?sample=mixed");
+  await showDeveloper(page);
   await open(page, /^View evidence for sample-threshold/);
   await expect(drawer(page).getByText("Off for sample reports.")).toHaveCount(2);
   await expect(buttons).toHaveCount(0);
@@ -170,6 +173,7 @@ test("follow-up is off for samples, for replays and when the server disables it"
   await page.goto("/");
   await page.getByRole("radio", { name: "Preset", exact: true }).check();
   await page.getByRole("button", { name: "Start replay" }).click();
+  await showDeveloper(page);
   await open(page, /^View evidence for axios 1\.14\.1/);
   await expect(drawer(page)).toContainText("REPLAY");
   await expect(drawer(page).getByText("Off for replays, which make no network calls.")).toHaveCount(2);
