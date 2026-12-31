@@ -4,7 +4,8 @@ const text = z.string().trim().min(1);
 const strings = z.array(text);
 const count = z.int().nonnegative();
 const instant = z.iso.datetime();
-const link = z.url({ protocol: /^https?$/ }).refine(value => {
+// abort: later checks call new URL, which throws on text that already failed.
+const link = z.url({ protocol: /^https?$/, abort: true }).refine(value => {
   const u = new URL(value);
   return !u.username && !u.password;
 });

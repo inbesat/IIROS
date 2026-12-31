@@ -24,7 +24,8 @@ export default defineConfig({
     // Empty values also stop Next from loading them from .env.local.
     env: {
       PHANTOM_SINGLE_PROCESS: "1", ALERTS_ENABLED: "false",
-      PRODUCK_API_KEY: "", OPENAI_API_KEY: "", ANTHROPIC_API_KEY: "", MODEL_ID: "", DISCORD_WEBHOOK_URL: "",
+      PRODUCK_API_KEY: "", GROQ_API_KEY: "", OPENAI_API_KEY: "", ANTHROPIC_API_KEY: "", MODEL_ID: "",
+      DISCORD_WEBHOOK_URL: "",
     },
   },
 });
