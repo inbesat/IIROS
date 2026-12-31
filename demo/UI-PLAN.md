@@ -92,7 +92,7 @@ The evidence drawer fills the screen. There is no page-level sideways scroll at 
 - Presets keep the spec's wording: the replay is labelled offline, and the old stack says nobody should install it.
 - Replay is labelled from the moment it is selected, before any event arrives.
 - "View sample report" is a separate action, not a scan. It loads through `loadSample`. A failed live scan never falls back to a sample.
-- The form uses the default limits (15 deep reviews, 5 investigations). It has no controls for them.
+- The form uses the default limits (40 release comparisons, 5 investigations). It has no controls for them.
 
 ## Banners by mode
 
@@ -169,7 +169,7 @@ Order: verdict and package, advisories, signals, gaps, investigation, repository
 | --- | --- |
 | Version is only a range | "No exact version. Release checks did not run." |
 | Check failed or was missing | The `couldNotCheck` text, never "none found" |
-| PyPI limits | "Limited checks" on the row, details in the drawer |
+| PyPI limits | "Partly checked" on the row, details in the drawer |
 | Fixed version is null | "No fixed version listed" |
 | Bytes or tokens are null | "Not measured", never 0 |
 | Tokens are present | "Estimated" beside the number |

@@ -25,9 +25,9 @@ test("scores are never shown as zero or as a probability", () => {
 
 test("coverage gaps stay visible for every verdict", () => {
   assert.equal(coverageLabel(f.clean), "Checks completed");
-  assert.equal(coverageLabel(f.pypi), "Limited checks, 2 gaps");
-  assert.equal(coverageLabel(f.advisoryLimited), "Limited checks, 2 gaps");
-  assert.equal(coverageLabel(f.failed), "Checks failed, 2 gaps");
+  assert.equal(coverageLabel(f.pypi), "Partly checked, 2 gaps");
+  assert.equal(coverageLabel(f.advisoryLimited), "Partly checked, 2 gaps");
+  assert.equal(coverageLabel(f.failed), "Not checked, 2 gaps");
 });
 
 test("an unresolved range never looks like an installed version", () => {
