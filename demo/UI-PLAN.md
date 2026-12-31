@@ -84,7 +84,7 @@ The evidence drawer fills the screen. There is no page-level sideways scroll at 
 | Mode | Fields | Checked before sending |
 | --- | --- | --- |
 | Repository URL | One URL | `https://github.com/owner/repo` only, with no query or fragment |
-| Manifest | Filename choice and pasted text | One of the three supported names, not blank, whole request within 1 MiB |
+| Manifest | Uploaded file, with the type read from its name, or filename choice and pasted text | One of the three supported names, not blank, whole request within 1 MiB |
 | Preset | Three options with their descriptions | A known preset ID |
 
 - Help text says to submit only projects the user is authorized to review.

@@ -28,7 +28,8 @@ async function finishedScan(page: Page, sample: string, respond: (path: string, 
     return route.fulfill({ status, json });
   });
   await page.goto("/");
-  await page.getByRole("radio", { name: "Paste a file" }).check();
+  await page.getByRole("radio", { name: "Upload a file" }).check();
+  await page.getByRole("button", { name: "Paste text instead" }).click();
   await page.getByLabel("File contents").fill("{}");
   await page.getByRole("button", { name: "Start scan" }).click();
   await expect(page.getByRole("status")).toHaveText(/^Finished/);
