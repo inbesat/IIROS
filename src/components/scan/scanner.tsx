@@ -105,7 +105,7 @@ export function Scanner({ children }: { children: ReactNode }) {
         {started && (
           <>
             <ScanBar state={state} onStop={scanner.stop} onReset={reset} onRetry={() => scanner.start(state.input!)} />
-            {state.report ? <ReportView key={state.run} sample={false} report={state.report} events={state.events} /> : (
+            {state.report ? <ReportView key={state.run} sample={false} report={state.report} events={state.events} reviews={state.reviews} /> : (
               <div className="progress">
                 <Provisional events={state.events} />
                 <Activity events={state.events} />

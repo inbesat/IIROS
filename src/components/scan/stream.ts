@@ -35,7 +35,7 @@ export async function* readEvents(body: ReadableStream<Uint8Array>): AsyncGenera
 }
 
 export async function runScan(input: ScanRequest, signal: AbortSignal, fetcher: typeof fetch,
-  onEvent: (event: SSEStreamEvent) => void): Promise<void> {
+  onEvent: (event: SSEStreamEvent) => void): Promise<{ reviews: boolean }> {
   let response: Response;
   try {
     response = await fetcher("/api/scan", {
@@ -51,10 +51,11 @@ export async function runScan(input: ScanRequest, signal: AbortSignal, fetcher: 
     if (!response.body || !response.headers.get("content-type")?.startsWith("text/event-stream")) throw Error();
     const events: SSEStreamEvent[] = [];
     for await (const event of readEvents(response.body)) {
-      if (signal.aborted) return;
+      signal.throwIfAborted();
       events.push(event);
       onEvent(event);
     }
     ScanTranscript.parse(events);
+    return { reviews: response.headers.get("X-PhantomSBOM-Review") === "session" };
   } catch { throw new ScanFailure("broken"); }
 }

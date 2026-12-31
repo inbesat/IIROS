@@ -3,7 +3,7 @@ import type { Investigation, PackageFinding } from "../../lib/schemas/scan.ts";
 import { Change, Diff, Plain, SourceLink } from "./parts.tsx";
 import { actionNames, coverageLabel, publisherNames, scoreLabel, signalsByWeight, splitChecks, utc, verdictLabel, versionLabel } from "./view.ts";
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
+export function Section({ title, children }: { title: string; children: ReactNode }) {
   return <section className="mt-8"><h3 className="mb-3 text-lg font-semibold">{title}</h3>{children}</section>;
 }
 
@@ -25,9 +25,25 @@ function EvidenceList({ title, items }: { title: string; items: Investigation["e
   );
 }
 
+export function InvestigationDetails({ investigation: i }: { investigation: Investigation }) {
+  return (
+    <>
+      <p>This does not change the verdict or score.</p>
+      <EvidenceList title="Supports the concern" items={i.evidenceFor} />
+      <EvidenceList title="Against the concern" items={i.evidenceAgainst} />
+      <h4 className="mt-4 font-semibold">Alternative explanation</h4>
+      <p>{i.innocentExplanation ? <Plain>{i.innocentExplanation}</Plain> : "None recorded"}</p>
+      <h4 className="mt-4 font-semibold">Not found</h4>
+      <TextList items={i.notFound} empty="None recorded" />
+    </>
+  );
+}
+
 const yesNo = (value: boolean | null) => value === null ? "Unknown" : value ? "Yes" : "No";
 
-export function Evidence({ finding: p, titleId }: { finding: PackageFinding; titleId: string }) {
+export function Evidence({ finding: p, titleId, investigation, alert }: {
+  finding: PackageFinding; titleId: string; investigation?: ReactNode; alert?: ReactNode;
+}) {
   const score = scoreLabel(p);
   const repo = p.repoMetadata;
   const checks = splitChecks(p.checksRun);
@@ -93,17 +109,7 @@ export function Evidence({ finding: p, titleId }: { finding: PackageFinding; tit
         {checks.sources.length > 0 && <EvidenceList title="Replay sources" items={checks.sources} />}
       </Section>
 
-      {p.investigation && (
-        <Section title="Investigation">
-          <p>This does not change the verdict or score.</p>
-          <h4 className="mt-4 font-semibold">Alternative explanation</h4>
-          <p>{p.investigation.innocentExplanation ? <Plain>{p.investigation.innocentExplanation}</Plain> : "None recorded"}</p>
-          <EvidenceList title="Evidence for" items={p.investigation.evidenceFor} />
-          <EvidenceList title="Evidence against" items={p.investigation.evidenceAgainst} />
-          <h4 className="mt-4 font-semibold">Not found</h4>
-          <TextList items={p.investigation.notFound} empty="None recorded" />
-        </Section>
-      )}
+      {investigation}
 
       <Section title="Suggested step">
         <p className="font-semibold">{actionNames[p.remediation.action]}</p>
@@ -113,6 +119,8 @@ export function Evidence({ finding: p, titleId }: { finding: PackageFinding; tit
         <p><Plain>{p.remediation.rationale}</Plain></p>
         {p.remediation.patchDiff && <div className="mt-3"><Diff label="Suggested diff, not applied">{p.remediation.patchDiff}</Diff></div>}
       </Section>
+
+      {alert}
 
       <Section title="Context, not scored">
         <dl className="context-list">

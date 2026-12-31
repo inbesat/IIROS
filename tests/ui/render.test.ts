@@ -10,6 +10,7 @@ const { renderToStaticMarkup } = await import("react-dom/server");
 const { ModeBanner } = await import("../../src/components/findings/mode-banner.tsx");
 const { ReportView } = await import("../../src/components/findings/report-view.tsx");
 const { Evidence } = await import("../../src/components/findings/evidence.tsx");
+const { AlertSection, InvestigationSection } = await import("../../src/components/findings/follow-up.tsx");
 
 const html = (element: ReactElement) => renderToStaticMarkup(element);
 const text = (element: ReactElement) => html(element).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
@@ -85,10 +86,12 @@ test("a link that bypassed validation is not rendered as a link", () => {
 });
 
 test("advisory, investigation and context gaps are explicit", () => {
-  const advisory = text(createElement(Evidence, { finding: f.advisoryLimited, titleId: "t" }));
+  const advisory = text(createElement(Evidence, { finding: f.advisoryLimited, titleId: "t",
+    investigation: createElement(InvestigationSection, { finding: f.suspicious, reviews: "" }) }));
   for (const part of ["No fixed version listed", "TEST gap one", "TEST gap two"])
     assert.ok(advisory.includes(part), part);
-  const suspicious = text(createElement(Evidence, { finding: f.suspicious, titleId: "t" }));
+  const suspicious = text(createElement(Evidence, { finding: f.suspicious, titleId: "t",
+    investigation: createElement(InvestigationSection, { finding: f.suspicious, reviews: "off" }) }));
   for (const part of ["TEST explanation", "TEST for", "None recorded", "TEST not found", "Context, not scored",
     "does not change the verdict or score", "for review"]) assert.ok(suspicious.includes(part), part);
   const range = text(createElement(Evidence, { finding: f.range, titleId: "t" }));
@@ -148,4 +151,17 @@ test("the latest author never shows an email address", () => {
   const page = text(createElement(Evidence, { finding, titleId: "t" }));
   assert.match(page, /Latest author Email address hidden/);
   assert.ok(!page.includes("test.invalid"));
+});
+
+test("follow-up says why it is off, and a scan's own investigation always shows", () => {
+  const off = "TEST reason";
+  const investigation = (finding: typeof f.clean) => createElement(InvestigationSection, { finding, reviews: off });
+  const alert = (finding: typeof f.clean) => createElement(AlertSection, { finding, reviews: off });
+  assert.match(text(investigation(f.clean)), /TEST reason/);
+  assert.match(text(investigation(f.suspicious)), /Done during the scan.*TEST explanation/);
+  assert.match(text(alert(f.advisory)), /TEST reason/);
+  assert.match(text(alert(f.threshold)), /TEST reason/);
+  for (const finding of [f.clean, f.below, f.partial, f.range]) assert.equal(html(alert(finding)), "");
+  for (const finding of [f.clean, f.suspicious, f.advisory])
+    assert.ok(!/<button/.test(html(investigation(finding)) + html(alert(finding))));
 });

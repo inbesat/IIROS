@@ -136,6 +136,10 @@ export function visibleText(value: string): string {
     c => `[U+${c.charCodeAt(0).toString(16).toUpperCase().padStart(4, "0")}]`);
 }
 
+export function utcSeconds(instant: string): string {
+  return new Date(instant).toISOString().slice(0, 19).replace("T", " ") + " UTC";
+}
+
 export function utc(instant: string): string {
   return new Date(instant).toISOString().slice(0, 16).replace("T", " ") + " UTC";
 }

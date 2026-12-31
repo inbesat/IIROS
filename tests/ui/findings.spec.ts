@@ -133,3 +133,16 @@ test("the report is complete without WebGL or JavaScript", async ({ page, browse
   await expect(plain.getByRole("heading", { level: 1 })).toHaveText("1 package needs review");
   await plain.close();
 });
+
+test("closing the drawer never pulls focus back from where the user went next", async ({ page }) => {
+  await page.goto("/?sample=mixed");
+  await evidence(page).first().press("Enter");
+  await expect(page.getByRole("dialog")).toBeVisible();
+  // The close event arrives after focus has already moved on.
+  await page.evaluate(() => {
+    document.querySelector("dialog")!.close();
+    document.querySelectorAll<HTMLElement>(".finding-row button")[2].focus();
+  });
+  await page.waitForTimeout(300);
+  await expect(evidence(page).nth(2)).toBeFocused();
+});
