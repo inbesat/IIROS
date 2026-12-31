@@ -6,6 +6,19 @@ import type { Investigation, PackageFinding } from "../schemas/scan.ts";
 let day = "";
 let calls = 0;
 
+// Fixed server-side choice. Each entry holds only its own key, so a key never reaches the other provider.
+function modelProvider() {
+  const model = process.env.MODEL_ID?.trim();
+  if (!model) return null;
+  const groq = process.env.GROQ_API_KEY?.trim();
+  if (groq) return { url: "https://api.groq.com/openai/v1/chat/completions", key: groq,
+    // gpt-oss spends tokens on reasoning before it answers. Groq does not support "store" here.
+    fields: { model, max_completion_tokens: 512, reasoning_effort: "low", include_reasoning: false } };
+  const openai = process.env.OPENAI_API_KEY?.trim();
+  return openai ? { url: "https://api.openai.com/v1/chat/completions", key: openai,
+    fields: { model, store: false, max_completion_tokens: 96 } } : null;
+}
+
 // The model only ranks applicable hypotheses. No upload, URL, package name,
 // provider prose or secret enters the prompt. No generated text reaches the UI.
 export async function explain(p: PackageFinding, result: Investigation,
@@ -22,9 +35,8 @@ export async function explain(p: PackageFinding, result: Investigation,
     choices.set("source", "Source tags can lag behind publication. Verify the build against a source commit.");
   if (!choices.size) return;
   result.innocentExplanation = choices.values().next().value ?? null;
-  const key = process.env.OPENAI_API_KEY?.trim();
-  const model = process.env.MODEL_ID?.trim();
-  if (!key || !model) {
+  const provider = modelProvider();
+  if (!provider) {
     result.notFound.push("Model unavailable. Explanation uses signal rules.");
     return;
   }
@@ -39,10 +51,10 @@ export async function explain(p: PackageFinding, result: Investigation,
   const started = performance.now();
   let answered = false;
   try {
-    const response = await fetch("https://api.openai.com/v1/chat/completions", {
+    const response = await fetch(provider.url, {
       method: "POST", redirect: "error", cache: "no-store", signal,
-      headers: { "Content-Type": "application/json", Authorization: "Bearer " + key },
-      body: JSON.stringify({ model, store: false, max_completion_tokens: 96, messages: [
+      headers: { "Content-Type": "application/json", Authorization: "Bearer " + provider.key },
+      body: JSON.stringify({ ...provider.fields, messages: [
         { role: "system", content: "Choose one plausible benign hypothesis for review. Return only its exact key." },
         { role: "user", content: JSON.stringify({ signals, options: Object.fromEntries(choices),
           matchingRelease: result.evidenceAgainst.length > 0, reportedConcern: result.evidenceFor.length > 0 }) },

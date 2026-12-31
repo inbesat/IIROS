@@ -29,7 +29,7 @@ export function metadataURL(input: MetadataRequest) {
 
 // A last check on outgoing data, in case an adapter accidentally returns a configured secret.
 export function containsSecret(data: string) {
-  return ["PRODUCK_API_KEY", "OPENAI_API_KEY", "ANTHROPIC_API_KEY", "DISCORD_WEBHOOK_URL"].some(name => {
+  return ["PRODUCK_API_KEY", "GROQ_API_KEY", "OPENAI_API_KEY", "ANTHROPIC_API_KEY", "DISCORD_WEBHOOK_URL"].some(name => {
     const secret = process.env[name]?.trim();
     return secret && secret.length >= 8 && data.includes(JSON.stringify(secret).slice(1, -1));
   });
