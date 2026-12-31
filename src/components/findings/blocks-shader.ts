@@ -1,5 +1,22 @@
 export const maxBlocks = 27;
 
+/**
+ * How far to zoom out so every corner of the tower stays inside the canvas. 1 when it already fits.
+ * Repeats the camera in main() below, so the two must change together.
+ */
+export function blockZoom(dims: [number, number, number], turn: { x: number; y: number }, open: number, width: number, height: number): number {
+  const away = Math.max(...dims) * 2.75 + 2.1, lens = 5.5 / (1 + open * 0.55), short = Math.min(width, height);
+  const [x, y, z] = dims.map((n, axis) => (n - 1) / 2 * (1 + open * 0.55) + 0.43 + (axis === 1 ? open * 0.26 : 0));
+  const cy = Math.cos(turn.x), sy = Math.sin(turn.x), cx = Math.cos(turn.y), sx = Math.sin(turn.y);
+  let needed = 0;
+  for (const px of [-x, x]) for (const py of [-y, y]) for (const pz of [-z, z]) {
+    const across = cy * px - sy * pz, back = sy * px + cy * pz;
+    const scale = lens / (away + sx * py - cx * back);
+    needed = Math.max(needed, Math.abs(across * scale) * short / width, Math.abs((cx * py + sx * back) * scale) * short / height);
+  }
+  return Math.max(1, needed / 0.95);
+}
+
 export const vertex = `#version 300 es
 in vec2 corner;
 void main() { gl_Position = vec4(corner, 0.0, 1.0); }`;
@@ -10,6 +27,7 @@ precision highp float;
 uniform vec2 size;
 uniform vec2 turn;
 uniform float open;
+uniform float zoom;
 uniform vec3 dims;
 uniform int count;
 uniform vec3 colors[${maxBlocks}];
@@ -87,7 +105,7 @@ mat3 rotation(vec2 a) {
 }
 
 void main() {
-  vec2 uv = (gl_FragCoord.xy * 2.0 - size) / min(size.x, size.y);
+  vec2 uv = (gl_FragCoord.xy * 2.0 - size) / min(size.x, size.y) * zoom;
   float extent = max(dims.x, max(dims.y, dims.z));
   mat3 r = rotation(turn);
   float away = extent * 2.75 + 2.1;
@@ -109,7 +127,7 @@ void main() {
     t += m * 0.92;
     if (t > far) break;
   }
-  float pixel = 1.0 / (min(size.x, size.y) * 2.7);
+  float pixel = zoom / (min(size.x, size.y) * 2.7);
   if (!hit) {
     float rim = 1.0 - smoothstep(0.0, pixel * 1.5, nearest);
     result = vec4(vec3(0.38, 0.25, 0.28) * rim, rim);

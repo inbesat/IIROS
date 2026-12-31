@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import type { PackageFinding } from "../../lib/schemas/scan.ts";
-import { fragment, maxBlocks, vertex } from "./blocks-shader.ts";
+import { blockZoom, fragment, maxBlocks, vertex } from "./blocks-shader.ts";
 import { blockGrid } from "./view.ts";
 
 type Verdict = PackageFinding["verdict"];
@@ -39,10 +39,11 @@ function start(canvas: HTMLCanvasElement, gl: WebGL2RenderingContext, program: W
   const corner = gl.getAttribLocation(program, "corner");
   gl.enableVertexAttribArray(corner);
   gl.vertexAttribPointer(corner, 2, gl.FLOAT, false, 0, 0);
-  gl.uniform3fv(at("dims"), blockGrid(list.length));
+  const dims = blockGrid(list.length);
+  gl.uniform3fv(at("dims"), dims);
   gl.uniform1i(at("count"), list.length);
   gl.uniform3fv(at("colors"), list.flatMap(v => colors[v]));
-  const size = at("size"), turn = at("turn"), open = at("open");
+  const size = at("size"), turn = at("turn"), open = at("open"), zoom = at("zoom");
 
   const still = matchMedia("(prefers-reduced-motion: reduce)");
   // Blocks arrive open, then close. Scrolling opens them again.
@@ -70,6 +71,7 @@ function start(canvas: HTMLCanvasElement, gl: WebGL2RenderingContext, program: W
     }
     gl.uniform2f(turn, now.x, now.y);
     gl.uniform1f(open, now.open);
+    gl.uniform1f(zoom, blockZoom(dims, now, now.open, canvas.width, canvas.height));
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     canvas.dataset.ready = "true";
     // Stop drawing once settled, so an idle page uses no GPU time.
