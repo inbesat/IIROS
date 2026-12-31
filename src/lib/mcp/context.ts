@@ -2,20 +2,24 @@ import "server-only";
 import type { Failure, ScanContext } from "../schemas/ports.ts";
 import { ProduckTraceExport, TraceEvent, type SSEStreamEvent } from "../schemas/scan.ts";
 import { createSession, endpoint, type Session } from "./client.ts";
-import { metadataURL, Missing, NOT_FOUND, readDirect, Oversized } from "./io.ts";
+import { LIMITS, metadataURL, Missing, NOT_FOUND, readDirect, Oversized } from "./io.ts";
 import { approved, discovery, execution, executeTemplate, groupExecution, groupTemplate, plan, searchTemplate, validBody,
   type Plan } from "./routes.ts";
 
-// Count attempts, including rejected calls and retries. No paid search or LLM
-// path is enabled. This guard is local to one process, not durable accounting.
-export const SCAN_CALLS = 160;
+// Count attempts, including rejected calls and retries.
+// These guards are local to one process, not durable accounting.
+export const SCAN_CALLS = 400;
+/** Web searches per UTC day. They are the only Produck calls here that can use paid credits. */
+export const WEB_SEARCHES = 50;
 let day = "";
 let attempts = 0;
+let searches = 0;
 function reserveTool() {
   const today = now().slice(0, 10);
   if (today !== day) {
     day = today;
     attempts = 0;
+    searches = 0;
   }
   return ++attempts <= 1000;
 }
@@ -36,8 +40,10 @@ export function createContext(signal: AbortSignal, send: (event: SSEStreamEvent)
   // Sessions with a rejected call. New calls avoid them, but reads already waiting on one may still finish.
   const retired = new Set<Session>();
   const budget = deps.budget ?? { remaining: SCAN_CALLS };
-  let allowance = { remaining: Infinity };
-  const outOfTime = () => performance.now() - start >= (deps.softMs ?? Infinity);
+  /** share: the part of the scan's time after which this stage starts nothing new. */
+  type Allowance = { remaining: number; share?: number };
+  let allowance: Allowance = { remaining: Infinity };
+  const outOfTime = () => performance.now() - start >= (deps.softMs ?? Infinity) * (allowance.share ?? 1);
   const gaps = new Set<string>();
   // Set while optional work runs. What it leaves out is not a gap in the report.
   let cutoff: AbortSignal | undefined;
@@ -74,7 +80,7 @@ export function createContext(signal: AbortSignal, send: (event: SSEStreamEvent)
 
   function record(event: TraceEvent) {
     lifetime.throwIfAborted();
-    if (events.length >= 256) throw Error();
+    if (events.length >= 600) throw Error();
     const safe = TraceEvent.parse(event);
     events.push(safe);
     send(safe);
@@ -100,9 +106,19 @@ export function createContext(signal: AbortSignal, send: (event: SSEStreamEvent)
     }
   }
 
+  // Parallel reads for one goal share a single search.
+  const searching = new Map<string, Promise<unknown>>();
+  const found = (p: Plan) => cache.has(p.goal) || searching.has(p.goal);
   async function discover(p: Plan) {
-    const cached = cache.get(p.goal);
-    if (cached) return approved(p, cached);
+    if (!cache.has(p.goal)) {
+      const running = searching.get(p.goal) ?? search(p).finally(() => searching.delete(p.goal));
+      searching.set(p.goal, running);
+      await running;
+    }
+    return approved(p, cache.get(p.goal)!);
+  }
+
+  async function search(p: Plan) {
     const started = performance.now();
     let count = 0;
     let selected = false;
@@ -115,7 +131,6 @@ export function createContext(signal: AbortSignal, send: (event: SSEStreamEvent)
         d.auth === "connect_required" ? "Account connection required for " + p.provider :
         !d.count ? "No matching provider" : "Route, access or input schema outside the allowlist";
       cache.set(p.goal, d);
-      return selected;
     } finally {
       record({ type: "mcp_search", payload: {
         id: crypto.randomUUID(), goal: p.goal, routesFound: count,
@@ -193,8 +208,8 @@ export function createContext(signal: AbortSignal, send: (event: SSEStreamEvent)
       } catch (error) {
         if (error instanceof Missing) return { ...failure("unavailable"), message: NOT_FOUND };
         if (error instanceof Oversized) {
-          const message = input.source === "raw.githubusercontent.com" ?
-            "Manifest exceeds 1 MiB" : "Metadata exceeds 4 MiB";
+          const message = (input.source === "raw.githubusercontent.com" ? "Manifest" : "Metadata") +
+            " exceeds " + LIMITS[input.source] + " MiB";
           gaps.add(message);
           return { ...failure("unavailable"), message };
         }
@@ -214,7 +229,7 @@ export function createContext(signal: AbortSignal, send: (event: SSEStreamEvent)
       if (!plans.length) return failure("invalid");
       if (!hasProvider()) return failure("unavailable");
       try {
-        if (!cache.has(plans[0].goal) && !permitTool()) return failure("budget");
+        if (!found(plans[0]) && !permitTool()) return failure("budget");
         if (!await discover(plans[0])) return failure("denied");
         lifetime.throwIfAborted();
         if (!permitTool()) return failure("budget");
@@ -234,10 +249,10 @@ export function createContext(signal: AbortSignal, send: (event: SSEStreamEvent)
         return failure("unavailable");
       }
       try {
-        if (!cache.has(p.goal) && !permitTool()) return failure("budget");
+        if (!found(p) && !permitTool()) return failure("budget");
         if (!await discover(p)) return failure("denied");
         lifetime.throwIfAborted();
-        if (!permitTool()) return failure("budget");
+        if (!permitTool() || (p.provider === "exa" && ++searches > WEB_SEARCHES)) return failure("budget");
         let result = await execute(p, false);
         const reducePage = result.status === 422 && p.args.query?.per_page === 10;
         const transient = [502, 503, 504].includes(result.status);
@@ -293,7 +308,7 @@ export function createContext(signal: AbortSignal, send: (event: SSEStreamEvent)
         purpose: "Model explanation", durationMs: duration(started), via: "direct", status: ok ? "success" : "failed" } });
     },
     // The caller may keep the allowance object to share it between retries.
-    async bounded<T>(limit: { remaining: number }, run: () => Promise<T>) {
+    async bounded<T>(limit: Allowance, run: () => Promise<T>) {
       if (allowance.remaining !== Infinity) throw Error();
       allowance = limit;
       try { return await run(); } finally { allowance = { remaining: Infinity }; }

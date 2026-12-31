@@ -11,6 +11,7 @@ PhantomSBOM reviews npm and Python releases for changes like these. It looks up 
 It gives you a reason to look at a release. It does not decide whether a release can be trusted.
 
 - **Input:** a public GitHub repository, an uploaded or pasted dependency file, or a preset. For npm packages: `package.json`, `package-lock.json`, `yarn.lock` or `pnpm-lock.yaml`. For Python: `requirements.txt`, `uv.lock`, `poetry.lock` or `Pipfile.lock`.
+- **For coding agents:** an [MCP server](#use-it-from-a-coding-agent), so an agent can ask about a package before it installs it.
 - **Output:** a report with verdicts, signals, gaps, a suggested next step and a trace of every outside call.
 - **Metadata only.** It does not download package archives, install dependencies or run scanned code.
 
@@ -44,7 +45,7 @@ All of these are read on the server only.
 | Name | Needed for | Without it |
 | --- | --- | --- |
 | `PRODUCK_API_KEY` | Advisory lookups and every other Produck call | Registry reads still run, but every entry is incomplete |
-| `MODEL_ID` | Model explanations, together with one key below | Explanations follow fixed rules |
+| `MODEL_ID` | Model explanations and project summaries, together with one key below | Explanations follow fixed rules, and "About this project" shows the GitHub description |
 | `GROQ_API_KEY` | Groq as the model provider. Needs a gpt-oss model such as `openai/gpt-oss-20b` | OpenAI is used if its key is set |
 | `OPENAI_API_KEY` | OpenAI as the model provider. Ignored when a Groq key is set | Explanations follow fixed rules |
 | `PHANTOM_SINGLE_PROCESS` | Set to `1` in production to allow follow-up investigations and alert previews. Use it only when one long-lived process serves every request | Both features are off in production |
@@ -80,13 +81,40 @@ npm run test:ui
 The team has deployed the app on Render. It redeploys when `main` changes, and its address is not published here. [DEPLOYMENT.md](DEPLOYMENT.md) covers what the host must provide, the settings, checks, spending limits and how to roll back.
 <!-- P1-DEPLOYMENT-NOTES: end -->
 
+## Use it from a coding agent
+
+The app is also an MCP server, at `/api/mcp`. For Claude Code, against a local server:
+
+```sh
+claude mcp add --transport http phantomsbom http://localhost:3000/api/mcp
+```
+
+With `DEMO_PASSWORD` set, add `--header "Authorization: Basic <base64 of demo:password>"`.
+
+| Tool | Input | Answer |
+| --- | --- | --- |
+| `check_package` | npm or PyPI, a name and optionally an exact version. Without one it checks the latest | One decision for that release |
+| `check_manifest` | The text of a supported dependency file | Packages that need review or are incomplete, and counts |
+
+The decision is `stop_and_review`, `incomplete` or `no_alert`. The answer holds IDs, numbers and links, but no text from registries, advisories or web pages, because an agent might follow instructions hidden in it. Each call runs the same scan as the page and counts toward the same limits. In our tests one package took about 4 seconds.
+
 ## How a scan works
 
 1. **Manifest.** Read the entries and their exact versions. A repository is read at its default branch, in the root folder only. A lockfile is used before the file it was made from, in this order: `package-lock.json`, `yarn.lock`, `pnpm-lock.yaml`, then `package.json`. For Python the first of `uv.lock`, `poetry.lock` and `Pipfile.lock` is read, and `requirements.txt` adds only what that lockfile does not cover.
 2. **Advisories.** Ask Produck about each exact version. Above 10 versions, one Produck call looks up 20 of them inside its sandbox and returns only the fields we use, so 500 entries need about 25 calls.
-3. **Release metadata.** Compare up to 40 releases with up to 10 earlier stable versions on the same major line. For Python, this includes PyPI's upload proofs.
-4. **Investigation.** Look for GitHub releases and issues about suspicious releases. You can also ask for this from the evidence panel.
+3. **Release metadata.** Compare up to 150 releases, six at a time, with up to 10 earlier stable versions on the same major line. For Python, this includes PyPI's upload proofs.
+4. **Investigation.** For suspicious releases, look for GitHub releases, GitHub issues and reports on the web. You can also ask for this from the evidence panel.
 5. **Report.** Show verdicts, signals, gaps and the calls made.
+
+In a test on 31 December 2026, all 146 readable npm entries of [openclaw](https://github.com/openclaw/openclaw) got both checks in 31 seconds.
+
+### About this project
+
+For a repository, the page also says what the project is. The server reads its README and GitHub details, searches the web for it, and asks the model for a summary of at most 80 words. This is labelled as AI text and never reaches a verdict or the trace. Without a model, the page shows the GitHub description.
+
+### Web evidence
+
+The web search runs through Produck with Exa. It keeps up to three results from a [fixed list of security publishers](src/lib/agent/web.ts), and only if the title names the package and a security concern. They are links to read. They never change a score or a verdict. A package is searched only if a public registry record confirms its name.
 
 ### Where Produck runs
 
@@ -99,6 +127,7 @@ When a scan needs a kind of data for the first time, the server searches Produck
 | OSV | Published advisories | Works with `PRODUCK_API_KEY` |
 | GitHub, public repository | Archived status, as context only | Has worked, but often fails or is refused |
 | GitHub, public issues | Public discussion, in investigations | Has worked. We found no related issue |
+| Exa web search | Security reports in investigations, and project pages | Works. May use paid credits |
 | GitHub releases, tags, global advisories | Matching releases and source tags, second advisory source | Refused. Need a GitHub account connected in Produck |
 
 The [saved live scan](traces/final-stack.json) found four known advisories in 8.9 seconds. It used 2 Produck searches, 8 Produck calls and 4 direct npm reads. OSV and GitHub both answered. Three GitHub calls failed, and none was recovered by a retry. GitHub later refused every public read with HTTP 403, so a scan today may show OSV only. The [probe notes](produck-check.md) list every service we tried.
@@ -115,12 +144,14 @@ These calls do not go through Produck. The report labels them "Direct call".
 | --- | --- |
 | `registry.npmjs.org` | npm release metadata |
 | `pypi.org` | PyPI release metadata |
-| `raw.githubusercontent.com` | The three supported manifest files from a public repository |
-| `api.groq.com` or `api.openai.com` | One choice from a fixed list of explanations |
+| `raw.githubusercontent.com` | The supported dependency files and the README of a public repository |
+| `api.groq.com` or `api.openai.com` | One choice from a fixed list of explanations, and the project summary |
 
 ### What the model does
 
-The model picks one alternative explanation from a short fixed list of those that fit the signals. It never changes a score or a verdict, and it cannot add text or links. It receives signal names, the list and four yes or no facts about the evidence, not package names or your manifest. If the model is unavailable, fixed rules pick instead and the report says so.
+The model has two jobs. It writes the summary in "About this project", from the README, GitHub details and web page titles.
+
+In an investigation, it picks one alternative explanation from a short fixed list of those that fit the signals. It never changes a score or a verdict, and here it cannot add text or links. For this it receives signal names, the list and four yes or no facts about the evidence, not package names or your manifest. If the model is unavailable, fixed rules pick instead and the report says so.
 
 ## Scoring
 
@@ -167,11 +198,11 @@ The middle run lost its first 12 advisory lookups to a temporary problem reachin
 | axios 1.14.1 | 100 | Suspicious release, five signals |
 | axios 0.30.4 | 55 | Incomplete. Essential evidence is missing |
 
-Our live scans found known advisories, but no suspicious release.
+Our live scans found known advisories. The openclaw scan also flagged two releases, jszip 3.10.2 and music-metadata 12.8.5, because their publishing changed. The investigations found no report about either, so these may be ordinary changes.
 
 ## Privacy and coverage
 
-Use authorized public inputs. Registry and advisory queries can reveal names and versions to providers. Repository reads disclose the requested path. Avoid confidential manifests. Publisher email comparison stays on the server. Results show names and change descriptions. The trace contains call metadata and timing. Review state expires in memory.
+Use authorized public inputs. Registry and advisory queries can reveal names and versions to providers. Repository reads disclose the requested path. The name of a scanned repository, and of a package under investigation, goes to a web search provider. A README excerpt goes to the model provider. Avoid confidential manifests. Publisher email comparison stays on the server. Results show names and change descriptions. The trace contains call metadata and timing. Review state expires in memory.
 
 Distinct Python conditions stay separate. We count declarations after deduplication, without evaluating markers or assuming every branch is installed. Identical releases can share outside calls. Counts separate unsupported, invalid, truncated, exact, advisory and deep checks. Suggested changes are illustrative. Verify replacement versions and regenerate any hashes yourself.
 
@@ -180,8 +211,8 @@ Distinct Python conditions stay separate. We count declarations after deduplicat
 - **GitHub is not connected in Produck.** Tags, releases and global advisories are unavailable. A release without a recorded source commit gets a gap instead of a source check.
 - **Archived status is often unknown.** The scan looks it up last, for 5 seconds at most, and only with calls it can spare. Missing or renamed repository identities leave status unknown. Check the evidence gaps.
 - **Python checks rest on less data.** PyPI shows whether a release has an upload proof from trusted publishing, but not who uploaded it or its source commit. A trusted upload that skipped the proof counts as having none. A release with a wheel counts as having no install code, because installing a wheel only copies files. We do not open the wheel, so code that runs later, on import or when Python starts, is not covered. A release with only a source archive stays incomplete.
-- **Large npm records are not read.** The limit is 4 MiB per record, which excludes packages such as react and typescript.
-- **Large projects get fewer release comparisons.** A scan stops at 45 seconds, 160 outside calls, 500 entries and 40 release comparisons. Every exact version can still get its advisory lookup. The report lists what was left out.
+- **Large projects get fewer release comparisons.** A scan stops at 60 seconds, 400 outside calls, 500 entries and 150 release comparisons. Every exact version can still get its advisory lookup. The report lists what was left out.
+- **A web search can miss a report.** Finding nothing is not evidence that a release is fine.
 - **Version ranges are not resolved.** An entry without an exact version is incomplete, so a lockfile gives better results than `package.json`.
 - **Private sources are skipped.** This covers Git, URL and file dependencies, other registries and private repositories.
 - **State lives in the memory of one process.** Follow-up investigations work for 15 minutes after a scan, and a restart ends them.

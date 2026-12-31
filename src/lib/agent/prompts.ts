@@ -1,36 +1,37 @@
 import "server-only";
 import { githubGap, repositoryStatus } from "./repository.ts";
+import { securityReports } from "./web.ts";
 import { readText } from "../mcp/io.ts";
 import type { createContext } from "../mcp/context.ts";
 import type { Investigation, PackageFinding } from "../schemas/scan.ts";
 
 /** The most calls one investigation may make, including searches and retries. */
-export const INVESTIGATION_CALLS = 8;
+export const INVESTIGATION_CALLS = 10;
 
 let day = "";
 let calls = 0;
 
 // Fixed server-side choice. Each entry holds only its own key, so a key never reaches the other provider.
-function modelProvider(options: string[]) {
+export function modelProvider(field: string, schema: object, tokens = { groq: 512, openai: 96 }) {
   const model = process.env.MODEL_ID?.trim();
   if (!model) return null;
   const groq = process.env.GROQ_API_KEY?.trim();
   if (groq) return { url: "https://api.groq.com/openai/v1/chat/completions", key: groq,
     // gpt-oss spends tokens on reasoning before it answers. Groq does not support "store" here.
     // Without a strict schema it often answers with a signal name instead of one of our options.
-    fields: { model, max_completion_tokens: 512, reasoning_effort: "low", include_reasoning: false,
-      response_format: { type: "json_schema", json_schema: { name: "choice", strict: true, schema: {
-        type: "object", properties: { choice: { type: "string", enum: options } },
-        required: ["choice"], additionalProperties: false } } } },
-    read: (content: string): unknown => JSON.parse(content).choice };
+    fields: { model, max_completion_tokens: tokens.groq, reasoning_effort: "low", include_reasoning: false,
+      response_format: { type: "json_schema", json_schema: { name: field, strict: true, schema: {
+        type: "object", properties: { [field]: schema },
+        required: [field], additionalProperties: false } } } },
+    read: (content: string): unknown => JSON.parse(content)[field] };
   const openai = process.env.OPENAI_API_KEY?.trim();
   return openai ? { url: "https://api.openai.com/v1/chat/completions", key: openai,
-    fields: { model, store: false, max_completion_tokens: 96 },
+    fields: { model, store: false, max_completion_tokens: tokens.openai },
     read: (content: string): unknown => content.trim() } : null;
 }
 
 // The model only ranks applicable hypotheses. No upload, URL, package name,
-// provider prose or secret enters the prompt. No generated text reaches the UI.
+// provider prose or secret enters the prompt. No generated text enters a finding.
 export async function explain(p: PackageFinding, result: Investigation,
   scope: ReturnType<typeof createContext>) {
   const signals = p.behavioralSignals.map(s => s.signalId);
@@ -45,7 +46,7 @@ export async function explain(p: PackageFinding, result: Investigation,
     choices.set("source", "Source tags can lag behind publication. Verify the build against a source commit.");
   if (!choices.size) return;
   result.innocentExplanation = choices.values().next().value ?? null;
-  const provider = modelProvider([...choices.keys()]);
+  const provider = modelProvider("choice", { type: "string", enum: [...choices.keys()] });
   if (!provider) {
     result.notFound.push("Model unavailable. Explanation uses signal rules.");
     return;
@@ -97,6 +98,21 @@ function link(value: unknown, base: string, type: "issues" | "releases") {
   return new URL(value).href === value ? value : null;
 }
 
+async function searchWeb(p: PackageFinding, result: Investigation, scope: ReturnType<typeof createContext>) {
+  // A private name must not reach a search engine. A release record shows that the registry already publishes it.
+  if (!p.checksRun.includes("Release comparison")) {
+    result.notFound.push("Web search skipped. No public release record confirms this package name.");
+    return;
+  }
+  const { name, ecosystem, currentVersion: version, versionSource } = p;
+  const response = await scope.ctx.callDiscovered({ goal: "web", dependency: { name, ecosystem, version, versionSource,
+    declaredRange: null, sourceFile: "", isDirect: false } });
+  const reports = response.ok ? securityReports(response.data, name) : [];
+  result.evidenceFor.push(...reports);
+  if (!response.ok) result.notFound.push("Web search unavailable" + (response.reason === "unavailable" ? "." : ` (${response.reason}).`));
+  else if (!reports.length) result.notFound.push("No matching report from a known security publisher in the first web results.");
+}
+
 /** requested: a person asked for this review. A scan reads repository records itself, so its own reviews skip that step. */
 export async function investigate(p: PackageFinding, scope: ReturnType<typeof createContext>,
   allowance = { remaining: INVESTIGATION_CALLS }, requested = false): Promise<Investigation> {
@@ -107,14 +123,22 @@ export async function investigate(p: PackageFinding, scope: ReturnType<typeof cr
     result.notFound.push("No verified repository and exact version for this review.");
     result.stopReason = "Release and issue queries need a linked repository and an exact version.";
     result.nextStep = "Confirm the project URL and installed version before checking releases and issues.";
-    await scope.bounded(allowance, () => explain(p, result, scope));
+    await scope.bounded(allowance, async () => {
+      if (p.currentVersion) await searchWeb(p, result, scope);
+      if (result.evidenceFor.length) result.nextStep = "Read the linked reports and check whether they cover this version.";
+      await explain(p, result, scope);
+    });
     return result;
   }
   const [, owner, repo] = match;
   const version = p.currentVersion;
   return scope.bounded(allowance, async () => {
-    for (const goal of ["releases", "issues"] as const) {
-      const response = await scope.ctx.callDiscovered({ goal, owner, repo });
+    const goals = ["releases", "issues"] as const;
+    const web: Investigation = { innocentExplanation: null, evidenceFor: [], evidenceAgainst: [], notFound: [] };
+    const [answers] = await Promise.all([
+      Promise.all(goals.map(goal => scope.ctx.callDiscovered({ goal, owner, repo }))), searchWeb(p, web, scope)]);
+    for (const [i, goal] of goals.entries()) {
+      const response = answers[i];
       if (!response.ok || !Array.isArray(response.data)) {
         result.notFound.push(githubGap(goal, response.ok ? undefined : response.reason));
         continue;
@@ -137,12 +161,17 @@ export async function investigate(p: PackageFinding, scope: ReturnType<typeof cr
       }
       if (!found) result.notFound.push("No matching evidence in the returned " + goal + " page.");
     }
-    result.nextStep = result.evidenceFor.length
+    const issues = result.evidenceFor.length;
+    result.evidenceFor.push(...web.evidenceFor);
+    result.notFound.push(...web.notFound);
+    result.nextStep = result.evidenceFor.length > issues
+      ? "Read the linked reports and check whether they cover this version."
+      : issues
       ? "Verify the issue with maintainers and compare the published version with its source."
       : result.evidenceAgainst.length
         ? "Compare the matching release with the registry provenance and install hooks."
         : "Verify the exact tag and publishing workflow with maintainers. The returned evidence is insufficient.";
-    result.stopReason = allowance.remaining ? "Completed the bounded release and issue review." : "Investigation allowance exhausted.";
+    result.stopReason = allowance.remaining ? "Completed the bounded release, issue and web review." : "Investigation allowance exhausted.";
     if (result.notFound.some(item => item.includes("(budget)"))) result.stopReason = "Scan or investigation budget exhausted.";
     await explain(p, result, scope);
     if (!requested) return result;

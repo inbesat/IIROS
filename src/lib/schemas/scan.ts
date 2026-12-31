@@ -15,7 +15,7 @@ const github = link.refine(value => {
     /^\/[\w-]+\/[\w.-]+\/?$/.test(u.pathname);
 });
 const options = z.strictObject({
-  maxForensicPackages: z.int().min(1).max(40).default(40),
+  maxForensicPackages: z.int().min(1).max(150).default(150),
   maxInvestigations: count.max(5).default(5),
 }).optional();
 
@@ -212,6 +212,14 @@ export const ScanTranscript = z.array(SSEStreamEvent).min(2).refine(events => {
 const selection = { scanId: z.uuid(), packageKey: text };
 export const InvestigationRequest = z.strictObject(selection);
 export type InvestigationRequest = z.infer<typeof InvestigationRequest>;
+export const AboutRequest = z.strictObject({ githubUrl: github });
+/** What a repository is for. Shown next to a scan and never used by one. */
+export const AboutResponse = z.strictObject({
+  summary: text.max(700).nullable(), writtenBy: z.enum(["model", "maintainers"]).nullable(), url: github,
+  facts: z.strictObject({ language: text.nullable(), stars: count.nullable(), archived: z.boolean().nullable(), topics: strings }).nullable(),
+  links: evidence, notFound: strings, events: z.array(TraceEvent),
+}).refine(a => (a.summary === null) === (a.writtenBy === null), "A summary needs an author");
+export type AboutResponse = z.infer<typeof AboutResponse>;
 export const InvestigationResponse = z.strictObject({ investigation: Investigation, events: z.array(TraceEvent) });
 export type InvestigationResponse = z.infer<typeof InvestigationResponse>;
 export const AlertRequest = z.discriminatedUnion("action", [

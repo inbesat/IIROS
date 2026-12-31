@@ -64,7 +64,7 @@ A recoverable error leaves the stream open. Successful and partial scans termina
 - A repository scan reads up to 8 files, which count towards the call limit. `yarn.lock` and `pnpm-lock.yaml` are read only if `package-lock.json` could not be used, and `package.json` only if none of the three could.
 - The scan does not know the reader's Python version or system, so it cannot evaluate environment markers. A pinned requirement with a marker keeps its version and its advisory and release checks. Its `declaredRange` includes the marker, its coverage is `limited`, and `couldNotCheck` says that this version may not be installed. The report adds "Environment markers not evaluated: N".
 - `servicesDynamicallyUsed` and `directServicesUsed` name only services with at least one successful call. Failed calls stay in the trace and in the call totals.
-- `repoMetadata.isArchived` is context only and never affects a verdict, score or coverage. The scan looks it up last, for 5 seconds at most, once per repository. It uses only calls that later investigations could not need, 8 for each package that can still be reviewed. `null` means unknown, which is common in large scans. `repositoryGap` gives the reason when a lookup ran and failed. It is not listed in `couldNotCheck`, because it does not affect coverage.
+- `repoMetadata.isArchived` is context only and never affects a verdict, score or coverage. The scan looks it up last, for 5 seconds at most, once per repository. It uses only calls that later investigations could not need, 10 for each package that can still be reviewed. `null` means unknown, which is common in large scans. `repositoryGap` gives the reason when a lookup ran and failed. It is not listed in `couldNotCheck`, because it does not affect coverage.
 - A failed Produck call keeps its HTTP status in the trace when the service returned one. A 502, 503 or 504 is retried once, and a 422 on a list is retried with a smaller page. 401 and 403 count as denied. `quirk_healed` appears only after a retry succeeded. A failed call does not end other lookups that are still running.
 - Without PRODUCK_API_KEY no search or execute call is made or counted. Stage 1 ends as a warning, advisory coverage is failed and every entry is incomplete. Registry reads still run.
 - Publisher identity comparisons run server-side. The public signal describes what changed and uses display names only. Suggested snippets in `patchDiff` are illustrative.
@@ -111,16 +111,24 @@ Read the `X-PhantomSBOM-Review` header of the scan response. `session` means rev
 | 502 | | Delivery unconfirmed. Never retry automatically |
 | 503 | Unavailable on this host, or this attempt failed | Unavailable on this host, or alerts not configured |
 
-- The limit is five packages per scan, including those reviewed during the scan, or fewer if `maxInvestigations` was lower. Repeating a package returns the stored result. After a failed attempt it uses the same slot and what is left of its eight attempts.
-- A review that a person asks for reads releases, then issues, then asks the model, and reads the public repository record last. That record adds up to two of the eight attempts. If both lists need a retry and the model is used, no attempt is left for the record itself. An old address that has moved counts as unavailable. Reviews during a scan skip this step, because the scan looks up archived status itself.
+- The limit is five packages per scan, including those reviewed during the scan, or fewer if `maxInvestigations` was lower. Repeating a package returns the stored result. After a failed attempt it uses the same slot and what is left of its ten attempts.
+- A review that a person asks for reads releases, issues and web results together, then asks the model, and reads the public repository record last. That record adds up to two of the ten attempts, and is left out when none remain. An old address that has moved counts as unavailable. Reviews during a scan skip this step, because the scan looks up archived status itself.
 - A package reviewed during the scan returns an empty `events` list, because those events are in the scan trace.
 - Production previews return `previewOnly: true`. Do not offer approval. Approval `status` is `disabled` (nothing sent) or `accepted` (taken by the sender). Only tests have a sender, so the live value is always `disabled`. `via` is `discord` or `fake`.
 - The preview message holds the ecosystem, package, version and the verdict in words, such as "Suspicious release".
 - A preview lasts two minutes and does not name its destination.
 
+## Project summary
+
+POST `{"githubUrl":"https://github.com/owner/repo"}` to /api/about from the page's own origin. The answer is `AboutResponse` in src/lib/schemas/scan.ts. Its `summary` is outside or generated text, so show it as plain text with its `writtenBy` label. 503 means no summary, and the scan is not affected.
+
+## MCP
+
+/api/mcp speaks MCP over streamable HTTP, without sessions, with the tools `check_package` and `check_manifest`. Both run the scan above, but keep no review session. A scan that fails is a tool error, never a decision.
+
 ## Limits
 
-1 MiB per input and 5 seconds to read it. 45 seconds per scan. New calls stop at 34 seconds so that a partial report can finish. 8 seconds per direct request, 10 per MCP operation, 4 MiB per metadata record. 160 combined attempts per scan including retries, discovery, model calls and later investigations. Up to 100 of them are kept for release reviews, 40 releases by default. Above 10 exact versions, advisory lookups run in groups of 20 per call, two calls at a time. A group item that fails or is cut short is looked up again alone, and is never reported as clear. 3 simultaneous scans and 12 requests per minute per process. 1,000 MCP attempts and 25 model calls per UTC day, reset on restart.
+1 MiB per input and 5 seconds to read it. 60 seconds per scan. Comparisons stop at 34 seconds and all new calls at 45, so that investigations and a partial report can finish. 8 seconds per direct request, 10 per MCP operation. 48 MiB per npm record, which is trimmed while it arrives, and 4 MiB per PyPI record. 400 combined attempts per scan including retries, discovery, model calls and later investigations. Up to 300 of them are kept for release reviews, 150 releases by default, six at a time. Above 10 exact versions, advisory lookups run in groups of 20 per call, two calls at a time. A group item that fails or is cut short is looked up again alone, and is never reported as clear. 3 simultaneous scans and 12 requests per minute per process. 1,000 MCP attempts, 50 web searches and 25 model explanations per UTC day, reset on restart.
 
 These counters and all review state live in one process. Production enables reviews only with PHANTOM_SINGLE_PROCESS=1. Leave it unset on serverless or multi-instance hosting. A proxy must preserve the Host header.
 

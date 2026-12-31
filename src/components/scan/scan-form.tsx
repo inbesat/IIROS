@@ -132,7 +132,7 @@ export function ScanForm({ rejection, onScan, onReplay }: {
       <p id={id + "error"} role="alert" className="field-error">{error}</p>
       <button type="submit" className="primary">{mode === "preset" && fields.preset === "preset-axios-replay" ? "Start replay" : "Start scan"}</button>
       <p className="mt-4 text-sm text-muted">
-        Only scan projects you are allowed to review. Live scans look up package names in public registries. Nothing is installed or changed.
+        Only scan projects you are allowed to review. Live scans send package names to public registries and advisory databases. A flagged package or a repository name is also searched on the web. Nothing is installed or changed.
       </p>
     </form>
   );

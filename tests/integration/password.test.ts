@@ -22,7 +22,7 @@ test("without DEMO_PASSWORD every request passes, with or without credentials", 
 });
 test("with DEMO_PASSWORD the right credentials pass on pages, files and API routes", () => {
   process.env.DEMO_PASSWORD = password;
-  for (const path of ["/", "/?sample=mixed", "/_next/static/a.js", "/api/scan", "/api/investigate", "/api/alert/discord"]) {
+  for (const path of ["/", "/?sample=mixed", "/_next/static/a.js", "/api/scan", "/api/investigate", "/api/alert/discord", "/api/about", "/api/mcp"]) {
     assert.equal(visit(basic("demo:" + password), path), undefined, path);
     assert.equal(visit(undefined, path)?.status, 401, path);
   }

@@ -8,6 +8,7 @@ import { ModeBanner } from "../findings/mode-banner.tsx";
 import { PackageBlocks } from "../findings/package-blocks.tsx";
 import { Plain } from "../findings/parts.tsx";
 import { ReportView } from "../findings/report-view.tsx";
+import { About } from "./about.tsx";
 import { Activity } from "./activity.tsx";
 import { inputLabel, isReplay } from "./request.ts";
 import { ScanForm } from "./scan-form.tsx";
@@ -105,6 +106,7 @@ export function Scanner({ children }: { children: ReactNode }) {
         {started && (
           <>
             <ScanBar state={state} onStop={scanner.stop} onReset={reset} onRetry={() => scanner.start(state.input!)} />
+            {state.input?.inputType === "github_url" && <About key={"about" + state.run} githubUrl={state.input.githubUrl} />}
             {state.report ? <ReportView key={state.run} sample={false} report={state.report} events={state.events} reviews={state.reviews} /> : (
               <div className="progress">
                 <Provisional events={state.events} />

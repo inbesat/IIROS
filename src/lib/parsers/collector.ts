@@ -1,7 +1,8 @@
 import { packageName, version as versionText } from "../mcp/io.ts";
-import type { Dependency, MetadataRequest } from "../schemas/ports.ts";
+import type { Dependency } from "../schemas/ports.ts";
+import type { ScanRequest } from "../schemas/scan.ts";
 
-export type Filename = Extract<MetadataRequest, { source: "raw.githubusercontent.com" }>["filename"];
+export type Filename = Extract<ScanRequest, { inputType: "manifest_text" }>["manifestFilename"];
 export type Collected = { dependencies: Dependency[]; unsupported: number; invalid: number };
 type Entry = Pick<Dependency, "ecosystem" | "name" | "version" | "declaredRange" | "isDirect" | "versionSource" | "declaration">;
 export type Json = Record<string, unknown>;

@@ -112,19 +112,19 @@ test("Python filter uses pip on GitHub and PyPI on OSV and rejects incompatible 
 test("oversized records, budget exhaustion and unexamined releases remain explicit", async () => {
   const post = createScanHandler({ detection,
     open:()=>({async call(){return {count:0};},async close(){}}),
-    get:async()=>new Response("{}",{headers:{"Content-Type":"application/json","Content-Length":"4194305"}}),
+    get:async()=>new Response("{}",{headers:{"Content-Type":"application/json","Content-Length":String(48*1048576+1)}}),
   });
   const {report}=await transcript(await post(request(manifest)));
-  assert.ok(report.incompleteReasons.includes("Metadata exceeds 4 MiB"));
+  assert.ok(report.incompleteReasons.includes("Metadata exceeds 48 MiB"));
   assert.equal(report.packages[0].verdict,"GREY_INCOMPLETE");
-  const bulk = createScanHandler({detection, get: async () => new Response("", { status: 404 }), open:()=>({async call(name) {
+  const bulk = createScanHandler({detection, budget:{remaining:300}, get: async () => new Response("", { status: 404 }), open:()=>({async call(name) {
     return name==="search" ? {count:1,provider:"osv",method:"POST",path:"/v1/query",auth:"public",
       route:"osv:post:/v1/query",body:["package","version"],params:[]} : {status:200,body:{},truncated:false};
   },async close(){}})});
   const dependencies=Object.fromEntries(Array.from({length:90},(_,i)=>["d"+i,"1.0.0"]));
   const large=await transcript(await bulk(request({...manifest,manifestContent:JSON.stringify({dependencies})})));
-  // Grouped answers are unusable here, so one discovery and 59 other calls run. 100 attempts stay reserved for release reviews.
-  assert.equal(large.trace.summaryMetrics.executeCalls,59);
+  // Grouped answers are unusable here, so only 30 calls run, one of them a discovery. 270 of 300 attempts stay reserved for release reviews.
+  assert.equal(large.trace.summaryMetrics.executeCalls,29);
   assert.equal(large.report.target.notChecked,90);
   assert.ok(large.report.incompleteReasons.some(r=>r.includes("budget")));
 });
@@ -323,13 +323,35 @@ const npmReads = async (url: unknown) => Response.json(npmPackage(decodeURICompo
 test("a large manifest gets every advisory lookup and leaves attempts for release reviews", async () => {
   const post = createScanHandler({ detection, open: () => osvSession(), get: npmReads as typeof fetch });
   const { report, trace } = await transcript(await post(request(many(90))));
-  assert.equal(report.target.deepInspectedCount, 40);
-  assert.equal(report.target.notChecked, 50);
+  assert.equal(report.target.deepInspectedCount, 90);
+  assert.equal(report.target.notChecked, 0);
   assert.equal(report.target.coverage!.advisoryCompleted, 90);
-  assert.equal(report.packages.filter(p => p.verdict === "GREEN_NO_SIGNALS").length, 40);
+  assert.equal(report.packages.filter(p => p.verdict === "GREEN_NO_SIGNALS").length, 90);
   assert.deepEqual(report.packages.at(-1)!.couldNotCheck.filter(c => c.startsWith("Advisory")), []);
   assert.equal(trace.summaryMetrics.executeCalls, 5);
-  assert.ok(trace.events.filter(e => e.type !== "phase_update").length <= 160);
+  assert.ok(trace.events.filter(e => e.type !== "phase_update").length <= 400);
+});
+
+test("releases are compared six at a time, direct dependencies first", async () => {
+  let open = 0, most = 0;
+  const order: string[] = [];
+  const get = (async (url: unknown) => {
+    order.push(decodeURIComponent(String(url).split("/")[3]));
+    most = Math.max(most, ++open);
+    await delay(5);
+    open--;
+    return npmReads(url);
+  }) as typeof fetch;
+  const names = Array.from({ length: 12 }, (_, i) => "d" + i);
+  const packages = { "": { dependencies: { d11: "1.0.2" } }, ...Object.fromEntries(names.map(n => ["node_modules/" + n, { version: "1.0.2" }])) };
+  const post = createScanHandler({ detection, open: () => osvSession(), get });
+  const { report } = await transcript(await post(request({ inputType: "manifest_text", manifestFilename: "package-lock.json",
+    manifestContent: JSON.stringify({ lockfileVersion: 3, packages }), options: { maxForensicPackages: 6 } })));
+  assert.equal(most, 6);
+  assert.equal(order[0], "d11");
+  assert.equal(order.length, 6);
+  assert.deepEqual(report.packages.map(p => p.name), ["d11", ...names.slice(0, 11)]);
+  assert.equal(report.packages[0].checksRun.includes("Release comparison"), true);
 });
 
 test("a slow provider ends in a partial report before the scan deadline", async () => {
@@ -416,7 +438,7 @@ test("an interrupted investigation can be repeated without a new slot or a new a
   assert.equal((await first).status, 503);
   const again = await store.review(request(selection(), cookie));
   assert.equal(again.status, 200);
-  assert.ok(calls.length <= 8);
+  assert.ok(calls.length <= 10);
   for (let i = 1; i < 5; i++) assert.equal((await store.review(request(selection(i), cookie))).status, 200);
   assert.equal((await store.review(request(selection(5), cookie))).status, 429);
 });
@@ -486,10 +508,10 @@ test("synthetic manifests reconcile coverage, bounded calls and partial outcomes
     assert.equal(coverage.discovered, size);
     assert.equal(coverage.truncated, Math.max(0, size - 500));
     assert.equal(report.packages.length, Math.min(500, size));
-    assert.equal(report.target.deepInspectedCount, Math.min(size, 40));
+    assert.equal(report.target.deepInspectedCount, Math.min(size, 150));
     assert.equal(coverage.advisoryCompleted, Math.min(size, 500));
     const activity = trace.summaryMetrics.activity!;
-    assert.ok(activity.direct + activity.mediated <= 160);
+    assert.ok(activity.direct + activity.mediated <= 400);
     console.log("Synthetic", size, coverage.advisoryCompleted, report.target.deepInspectedCount,
       report.summary.incompletePackages, Math.round(performance.now() - start));
   }

@@ -11,7 +11,7 @@ const HOOKS = ["preinstall", "install", "postinstall"];
 
 const record = z.record(z.string(), z.unknown());
 const npmDocument = z.object({ name: z.string(), time: z.record(z.string(), z.string()), versions: z.record(z.string(), record) });
-const pypiFile = z.object({ filename: z.string(), "upload-time": z.string().optional(), provenance: z.string().nullish() });
+const pypiFile = z.object({ filename: z.string(), yanked: z.union([z.boolean(), z.string()]).optional(), "upload-time": z.string().optional(), provenance: z.string().nullish() });
 const pypiIndex = z.object({ name: z.string(), versions: z.array(z.string()), files: z.array(pypiFile) });
 const pypiVersion = z.object({ info: record.and(z.object({ version: z.string(), requires_dist: z.array(z.string()).nullish() })) });
 const tagList = z.array(z.object({ name: z.string() }));
@@ -153,6 +153,19 @@ function pypiProjectOf(name: string, data: unknown, ctx: ScanContext): Project |
       };
     },
   };
+}
+
+/** The version an install without a version would pick, or null when the record does not say. */
+export function newestRelease(ecosystem: Dependency["ecosystem"], name: string, data: unknown): string | null {
+  if (ecosystem === "npm") {
+    const latest = textOf(objectOf(data)?.version);
+    return latest && parseVersion(latest) ? latest : null;
+  }
+  const parsed = pypiIndex.safeParse(data);
+  if (!parsed.success) return null;
+  const releases = [...pypiFiles(name, parsed.data)].filter(([, files]) => files.some(f => f.yanked === undefined || f.yanked === false))
+    .flatMap(([text]) => { const parts = parseVersion(text); return parts?.stable ? [{ text, parts }] : []; });
+  return releases.sort((a, b) => compareVersions(b.parts, a.parts))[0]?.text ?? null;
 }
 
 const normalize = (name: string) => name.toLowerCase().replace(/[-_.]+/g, "-");
