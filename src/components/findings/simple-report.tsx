@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { packageKey } from "../../lib/schemas/ports.ts";
 import type { DependencyRiskReport, PackageFinding } from "../../lib/schemas/scan.ts";
 import type { Reviews } from "../scan/review-store.ts";
@@ -53,8 +54,8 @@ function PackageList({ label, packages, note }: { label: string; packages: Packa
 // The report counts these packages itself, in plainer words.
 const counted = /^(?:Entries without deep review|Missing essential checks): \d+$/;
 
-export function SimpleReport({ report: r, sample, reviews = "Off for sample reports." }: {
-  report: DependencyRiskReport; sample: boolean; reviews?: Reviews | string;
+export function SimpleReport({ report: r, sample, reviews = "Off for sample reports.", about }: {
+  report: DependencyRiskReport; sample: boolean; reviews?: Reviews | string; about?: ReactNode;
 }) {
   const { open, drawer } = useEvidenceDrawer(modeLabel(sample, r.isReplay), reviews);
   const { cards, unfinished, quiet } = simpleGroups(r.packages);
@@ -80,6 +81,7 @@ export function SimpleReport({ report: r, sample, reviews = "Off for sample repo
           <PackageBlocks verdicts={groups(r.packages).flatMap(g => g.packages).map(p => p.verdict)} />
         </div>
       </div>
+      {about}
       <section id="findings" tabIndex={-1} aria-label="Findings" className="mt-8 max-w-6xl">
         {cards.length > 0 && (
           <>

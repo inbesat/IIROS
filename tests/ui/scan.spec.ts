@@ -61,6 +61,30 @@ test("a repository scan also says what the project is, and a pasted file does no
   await expect(about).toHaveCount(0);
   expect(asked).toBe(1);
 });
+test("the result comes first, then the project summary, then the findings", async ({ page }) => {
+  let asked = 0;
+  await page.route("**/api/about", route => {
+    asked++;
+    return route.fulfill({ json: { summary: "TEST summary", writtenBy: "model", url: "https://github.com/a/b", facts: null, links: [], notFound: [], events: [] } });
+  });
+  await fakeScans(page);
+  await page.getByLabel("Repository address").fill("https://github.com/a/b");
+  await page.getByRole("button", { name: "Start scan" }).click();
+  const about = page.getByRole("region", { name: "About this project" });
+  await expect(about).toContainText("TEST summary");
+  await push(page, sample("mixed-"), true);
+  const top = async (selector: string) => (await page.locator(selector).boundingBox())!.y;
+  for (const view of ["Simple", "Developer"]) {
+    await page.getByRole("radio", { name: view }).check();
+    await expect(about).toContainText("TEST summary");
+    const order = [await top("#report-title"), await top(".receipt"), await top("#about-title"), await top("#findings")];
+    expect(order[0]).toBeLessThan(order[2]);
+    expect(order[1]).toBeLessThan(order[2]);
+    expect(order[2]).toBeLessThan(order[3]);
+  }
+  await expect(page.getByRole("region", { name: "Scan status" })).toContainText("The repository was not uploaded, cloned or run.");
+  expect(asked).toBe(1);
+});
 test("a failed project summary leaves the scan running", async ({ page }) => {
   await page.route("**/api/about", route => route.fulfill({ status: 503, json: { message: "x" } }));
   await fakeScans(page);

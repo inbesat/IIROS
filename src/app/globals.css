@@ -146,6 +146,8 @@
   .primary:hover { background: var(--color-ink); }
 
   .scan-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem 2rem; margin-top: 2rem; padding-bottom: 1.25rem; border-bottom: 1px solid var(--color-line); }
+  .about { margin-top: 2rem; padding-block: 1.5rem; border-block: 1px solid var(--color-line); }
+  .scan-bar + .about { margin-top: 0; border-top: 0; }
   .scan-title { font-size: 1.5rem; font-weight: 600; line-height: 1.25; }
   .progress { max-width: 48rem; margin-top: 2rem; }
   .primary[aria-disabled="true"] { background: var(--color-line); color: var(--color-ink); }
@@ -420,6 +422,7 @@
     /* The receipt fills the right column and the blocks sit under the headline, so no column is left empty. */
     .hero { grid-template-rows: auto 1fr; }
     .hero-side { display: contents; }
+    .about-parts { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 2rem; }
     .hero .receipt { grid-column: 2; grid-row: 1 / span 2; margin-top: 1.5rem; }
     .hero .blocks { grid-column: 1; grid-row: 2; }
     .blocks canvas { height: clamp(14rem, 32vh, 18rem); }

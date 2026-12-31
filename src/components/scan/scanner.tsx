@@ -9,7 +9,7 @@ import { ModeBanner } from "../findings/mode-banner.tsx";
 import { CrowdHero } from "../hero/crowd-hero.tsx";
 import { Plain } from "../findings/parts.tsx";
 import { ReportView } from "../findings/report-view.tsx";
-import { About } from "./about.tsx";
+import { About, useAbout } from "./about.tsx";
 import { ProgressiveFluxLoader } from "../ui/progressive-flux-loader.tsx";
 import { SandboxStatus } from "./sandbox-status.tsx";
 import { Activity } from "./activity.tsx";
@@ -85,6 +85,9 @@ export function Scanner({ children }: { children: ReactNode }) {
   const main = useRef<HTMLElement>(null);
   const started = state.status !== "idle" && state.status !== "rejected";
   useEffect(() => scanner.stop, [scanner]);
+  const githubUrl = started && state.input?.inputType === "github_url" ? state.input.githubUrl : null;
+  const aboutState = useAbout(githubUrl, state.run);
+  const about = githubUrl && <About state={aboutState} />;
 
   function reset() {
     scanner.reset();
@@ -114,16 +117,18 @@ export function Scanner({ children }: { children: ReactNode }) {
         {started && (
           <>
             <ScanBar state={state} onStop={scanner.stop} onReset={reset} onRetry={() => scanner.start(state.input!)} />
-            {state.input?.inputType === "github_url" && <About key={"about" + state.run} githubUrl={state.input.githubUrl} />}
-            {state.report ? <ReportView key={state.run} sample={false} report={state.report} events={state.events} reviews={state.reviews} /> : (
-              <div className="progress">
-                {isActive(state) && (
-                  <ProgressiveFluxLoader value={progressOf(state)} phases={scanPhases} ariaLabel="Scan progress"
-                    className="scan-loader max-w-none!" textClassName="text-xl sm:text-2xl" />
-                )}
-                <Provisional events={state.events} />
-                <Activity events={state.events} ended={!isActive(state)} />
-              </div>
+            {state.report ? <ReportView key={state.run} sample={false} report={state.report} events={state.events} reviews={state.reviews} about={about} /> : (
+              <>
+                {about}
+                <div className="progress">
+                  {isActive(state) && (
+                    <ProgressiveFluxLoader value={progressOf(state)} phases={scanPhases} ariaLabel="Scan progress"
+                      className="scan-loader max-w-none!" textClassName="text-xl sm:text-2xl" />
+                  )}
+                  <Provisional events={state.events} />
+                  <Activity events={state.events} ended={!isActive(state)} />
+                </div>
+              </>
             )}
           </>
         )}
