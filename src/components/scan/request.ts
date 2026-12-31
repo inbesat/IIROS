@@ -19,9 +19,8 @@ export function buildRequest(mode: InputMode, f: Fields): { input: ScanRequest }
   const candidate = mode === "github_url" ? { inputType: mode, githubUrl: f.url.trim() }
     : mode === "manifest_text" ? { inputType: mode, manifestFilename: f.filename, manifestContent: f.content }
     : { inputType: mode, presetId: f.preset };
-  // The shared URL check throws on text that is not a URL.
-  const parsed = mode === "github_url" && !URL.canParse(f.url.trim()) ? null : ScanRequest.safeParse(candidate);
-  if (!parsed?.success) return { error: mode === "github_url"
+  const parsed = ScanRequest.safeParse(candidate);
+  if (!parsed.success) return { error: mode === "github_url"
     ? "Enter a repository address like https://github.com/owner/repo, with nothing after the name."
     : mode === "manifest_text" ? "Paste the contents of the file." : "Choose a preset." };
   if (new TextEncoder().encode(JSON.stringify(parsed.data)).length > maxBytes)
