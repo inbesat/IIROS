@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { CSSProperties } from "react";
 import { loadSample } from "../../samples/index.ts";
+import { Brand } from "../components/brand/logo.tsx";
 import { GlassHeader } from "../components/findings/glass-header.tsx";
 import { ModeBanner } from "../components/findings/mode-banner.tsx";
 import { ReportView } from "../components/findings/report-view.tsx";
@@ -20,11 +21,12 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ s
   const requested = (await searchParams).sample;
   if (requested === undefined) return (
     <Scanner>
+      <Brand className="ch-brand" />
       <HeroHeading>See what ACTUALLY changed!</HeroHeading>
       <p className="ch-lead">
         Paste a GitHub repo. IISOR checks its packages for known security problems, compares releases with earlier ones and shows the evidence.
       </p>
-      <Link href="/?sample=mixed" className="header-link">Sample reports</Link>
+      <Link href="/?sample=mixed" className="ch-samples">Sample reports</Link>
     </Scanner>
   );
   const index = Math.max(0, samples.findIndex(s => s.id === requested));
@@ -35,7 +37,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ s
       <a href="#findings" className="skip-link">Skip to findings</a>
       <ModeBanner sample replay={report.isReplay} cutoff={report.replayCutoff} />
       <GlassHeader>
-        <p className="text-lg font-semibold" title="Is It Really Opensource?">IISOR</p>
+        <Brand />
         <Link href="/" className="header-link">New scan</Link>
         <nav aria-label="Sample reports" className="switcher"
           style={{ "--index": index, "--column": index % 3, "--row": Math.floor(index / 3) } as CSSProperties}>

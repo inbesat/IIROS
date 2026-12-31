@@ -54,7 +54,7 @@ export function Receipt({ report: r, simple = false }: { report: DependencyRiskR
   const hidden = listed.length - items.length;
   return (
     <ReceiptPrinter id="receipt" title="Check receipt" verdict={verdict} stamp={stamp} items={items}
-      meta={<><Plain>{r.target.label}</Plain> · {utc(r.scannedAt)}</>}
+      meta={<><Plain>{r.target.label}</Plain> · <span className="whitespace-nowrap">{utc(r.scannedAt)}</span></>}
       message={<Plain>{message}</Plain>}
       more={hidden > 0 ? `and ${hidden} more in the findings below` : undefined}
       totals={[

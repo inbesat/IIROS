@@ -41,6 +41,8 @@ Colours are sampled from the intro film's crimson gradient, with contrast agains
 
 Below threshold and Incomplete use neutral text. Every verdict is written out, so colour is never the only cue.
 
+The logo is two bars, one per release, with a piece of the second out of place. `src/app/icon.svg`, `favicon.ico` and `apple-icon.png` use it, and so do the header and the landing page.
+
 The check receipt is stamped "Needs review", "Nothing found", "Not fully checked" or "Nothing to check". It never says safe or unsafe.
 
 ## Desktop, 1100px and wider
