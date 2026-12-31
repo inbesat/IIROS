@@ -237,7 +237,7 @@ For one selected package in a completed live scan, in the evidence drawer. State
 | Feature unavailable | "Discord alerts are not enabled on this server" |
 | Any other failure after approval | "Delivery unknown. Check Discord before creating another preview." No automatic retry, and this preview stays locked |
 
-Screenshots in `demo/screenshots/` use invented SAMPLE data. The drawer images come from a finished scan with invented API replies, because follow-up is off for sample reports.
+Screenshots in `demo/screenshots/` come from live scans on a local server, except the offline axios replay and the landing page, whose crowd labels are invented. [traces/README.md](../traces/README.md) lists the scans behind them.
 
 Tests use a fake transport only. No real message is ever sent.
 
