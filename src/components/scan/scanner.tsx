@@ -78,7 +78,7 @@ function ScanBar({ state: s, onStop, onRetry, onReset }: {
   );
 }
 
-export function Scanner({ children }: { children: ReactNode }) {
+export function Scanner({ children, below }: { children: ReactNode; below?: ReactNode }) {
   const [scanner] = useState(() => createScanner());
   const state = useSyncExternalStore(scanner.subscribe, scanner.getState, () => idle);
   const [replayChosen, setReplayChosen] = useState(false);
@@ -113,6 +113,7 @@ export function Scanner({ children }: { children: ReactNode }) {
           }>
             {children}
           </CrowdHero>
+          {below}
         </div>
         {started && (
           <>

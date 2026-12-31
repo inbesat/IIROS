@@ -60,6 +60,7 @@ The agent's check and the browser scans are separate scans with separate IDs. Ne
 ### 2. A coding agent calls check_package (0:15 to 0:40)
 
 - **Preparation:** the agent is connected and its window is empty.
+- **Optional opening, 3 seconds:** the homepage section "Use it from your coding agent", with the command in view. Its example is a saved reply, so never call it live.
 - **Action:** type "I want to add lodash 4.17.20. Check it with IISOR first. Do not install anything." Let the tool call run.
 - **On screen:** the `check_package` call, then `stop_and_review` and the advisory IDs
 - **Caption:** Live call through MCP. Nothing is installed.
