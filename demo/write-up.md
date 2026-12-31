@@ -31,7 +31,9 @@ We chose not to connect GitHub in Produck. Tags, releases and issues are therefo
 
 ## Results
 
-We fixed the rules and chose 20 current releases before scoring them, then ran the evaluation once on 31 December 2026. There was no tuning. The numbers come from [eval/results.json](../eval/results.json) and apply to commit `d068261`. Lookup code changed after that commit, so they are not a result for the current version.
+We fixed the rules and chose 20 current releases before scoring them, then ran the evaluation once on 31 December 2026. There was no tuning. The numbers come from [eval/results.json](../eval/results.json) and apply to commit `d068261`. Lookup code changed after that commit, so the live results still belong to that commit.
+
+We later rescored the 20 saved releases offline with the code at `c374b1d`, and all 20 gave the same result. This does not recheck live lookups or timings.
 
 **0 flagged out of 11 completed, 9 incomplete.**
 
@@ -43,7 +45,7 @@ We fixed the rules and chose 20 current releases before scoring them, then ran t
 | Incomplete | 9 |
 | Known advisories | 0 |
 | Median time for a completed release | 2.7 s |
-| Same result when rescored on the saved responses | 20 of 20 |
+| Same result when rescored on the same responses, during the run | 20 of 20 |
 
 Four of the nine incomplete releases have npm records over our 4 MiB limit. Four are Python packages, where PyPI lacks data we need. One had too few earlier versions to compare.
 

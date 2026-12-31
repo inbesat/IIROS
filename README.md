@@ -77,7 +77,8 @@ When a scan needs a kind of data for the first time, the server searches Produck
 | Through Produck | Used for | Status |
 | --- | --- | --- |
 | OSV | Published advisories | Works with `PRODUCK_API_KEY` |
-| GitHub | Advisory details, tags, releases, issues and archived status | Not connected, by choice, so this data is unavailable |
+| GitHub, public repository route | Archived status, as context only | Looked up last, for 5 seconds at most. Often unknown |
+| GitHub, other routes | Advisory details, tags, releases and issues | Need a GitHub connection in Produck. Not connected, by choice, so this data is unavailable |
 
 ### Direct routes
 
@@ -122,7 +123,8 @@ The first matching row decides the verdict:
 
 ## Limitations and missing data
 
-- **GitHub is not connected in Produck.** Tags, releases, issues and archived status are unavailable. A release without a recorded source commit gets a gap instead of a source check.
+- **GitHub is not connected in Produck.** Tags, releases and issues are unavailable. A release without a recorded source commit gets a gap instead of a source check.
+- **Archived status is often unknown.** The scan looks it up last, for 5 seconds at most, and only with calls it can spare. An unknown status is not listed as a gap.
 - **Python releases stay incomplete unless an advisory matches.** PyPI's data does not show who uploaded a release, its provenance or its install scripts.
 - **Large npm records are not read.** The limit is 4 MiB per record, which excludes packages such as react and typescript.
 - **Large projects are only partly checked.** A scan stops at 45 seconds, 80 outside calls, 500 entries and 15 deep reviews. The report lists what was left out.

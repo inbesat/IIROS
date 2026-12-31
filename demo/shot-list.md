@@ -1,15 +1,31 @@
 # Shot list: 120 seconds
 
-Draft, checked against `main` at `c374b1d`. Rehearse it on the final build before recording, because P1 is changing the Discord wording.
+Draft, checked against `main` at `c374b1d`. Rehearse it on the final build before recording, because P1 is changing the Discord wording. Recheck shots 2 and 3 too, because P1 has removed real email addresses from the axios replay.
 
 "Add caption" means text you add in the video editor. "On screen" means text the app shows.
 
 ## Before recording
 
-1. Use Node.js 22.15 or newer. Run `npm ci`, then `npm run dev`, and open http://localhost:3000.
-2. In `.env.local`, set the Produck key, one model key with `MODEL_ID`, `ALERTS_ENABLED=true` and the Discord webhook. Do this off camera. The app does not post to the webhook.
+1. Use Node.js 22.15 or newer. Off camera, set the Produck key and one model key with `MODEL_ID` in `.env.local`.
+2. Record from a production build, so no development badge appears. In PowerShell, open the repository folder and run these commands in the same window:
+
+   ```powershell
+   npm ci
+   npm run build
+   $env:PHANTOM_SINGLE_PROCESS = "1"
+   $env:ALERTS_ENABLED = "true"
+   $env:DISCORD_WEBHOOK_URL = "https://example.invalid/not-a-real-webhook"
+   npm start
+   ```
+
+   Then open http://localhost:3000. Keep the fake webhook address exactly as written and never use a real one. The preview only needs a value to be set, and nothing is posted. Press Ctrl+C to stop the server.
 3. Record only the browser window at 1440 x 900 or larger. Hide bookmarks, notifications and other tabs. Never show `.env.local`, a terminal with keys or a downloaded trace. Traces can contain publisher email addresses.
-4. Rehearse "Old npm stack" and pick a "Known advisory" row for shots 5 to 7. Advisories change, so do not rely on a package or a count written down earlier.
+4. Rehearse "Old npm stack" with the lodash 4.17.20 row, which shots 5 to 7 use. Check that:
+   - the row says "Known advisory"
+   - "Investigate further" shows an "Alternative explanation". P1 saw one from the model in a live run. If "Not found" mentions the model, a fixed rule picked the explanation instead, so check the model settings.
+   - "Preview Discord message" shows the exact message
+
+   Live data changes. If lodash no longer fits, pick another "Known advisory" row that does, and update shots 5 to 7.
 5. Open [eval/README.md](../eval/README.md) on GitHub in a second tab, scrolled to "Results".
 6. If you trim waiting time, add the caption "Wait trimmed".
 
@@ -58,18 +74,18 @@ Draft, checked against `main` at `c374b1d`. Rehearse it on the final build befor
 
 ### 5. Live evidence (0:57 to 1:10)
 
-- **Clicks:** scroll to "Findings", then "View evidence" on the row chosen in rehearsal. Pause on "Published advisories", then on "Coverage".
-- **On screen:** "Known advisory", the advisory ID, its fixed version if listed, and "Could not check"
+- **Clicks:** scroll to "Findings", then "View evidence" on lodash 4.17.20. Pause on "Published advisories", then on "Coverage".
+- **On screen:** "Known advisory", "lodash", the advisory ID, its fixed version if listed, and "Could not check"
 - **Add caption:** Live scans so far: known advisories, no suspicious release
-- **Voice-over:** "Here are the published advisory and any gaps. Our live scans found known advisories like this, but no suspicious release."
+- **Voice-over:** "This is lodash, with its published advisories and any gaps. Our live scans found known advisories like this, but no suspicious release."
 
 ### 6. Investigate further (1:10 to 1:27)
 
-- **Clicks:** in the same panel, scroll to "Investigation", then "Investigate further". Scroll to "Not found" and "Calls made".
+- **Clicks:** in the same panel, scroll to "Investigation", then "Investigate further". Pause on "Alternative explanation", then scroll to "Not found" and "Calls made".
 - **On screen:** "This does not change the verdict or score.", "Alternative explanation", "Not found"
 - **Add caption:** GitHub is not connected, by choice
 - **Voice-over:** "I can ask for more. GitHub isn't connected, by choice, so releases and issues are unavailable, and it says so. Any model explanation comes from a fixed list and never changes the verdict."
-- **Note:** "Alternative explanation" can read "None recorded" when the package has no signals. That is a normal result, so keep it.
+- **Note:** if "Alternative explanation" reads "None recorded", the package has no signals. That is a normal result, but go back to rehearsal and choose a row that has one.
 
 ### 7. Discord preview (1:27 to 1:39)
 
@@ -96,7 +112,7 @@ Draft, checked against `main` at `c374b1d`. Rehearse it on the final build befor
 
 - **The live scan has no known advisory, or Produck is unavailable:** record again later. Do not use a sample report or the replay as a live result.
 - **"Investigate further" is refused or fails:** show the message as it appears, or record again. Do not describe a result you did not get.
-- **The preview is unavailable:** check the settings in step 2 of "Before recording", restart the server and run a new scan. Previews expire after two minutes.
+- **The preview is unavailable:** run the commands again from step 2 of "Before recording" and start a new scan. Previews expire after two minutes.
 - **A suspicious release appears in the live scan:** stop and have a person check it. Then update the caption and voice-over in shot 5, and the live scan statements in the README and write-up.
 
 ## Before publishing
@@ -107,4 +123,4 @@ A person watches the whole video and checks that:
 - no key, webhook address or email address is visible
 - nothing says or suggests that a Discord message was sent
 - the evaluation wording matches [eval/results.json](../eval/results.json)
-- the video is under three minutes
+- the video is two minutes or less
