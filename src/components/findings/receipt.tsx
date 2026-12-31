@@ -1,8 +1,9 @@
 import type { DependencyRiskReport, PackageFinding } from "../../lib/schemas/scan.ts";
 import { type ReceiptItem, ReceiptPrinter, type ReceiptVerdict } from "../ui/receipt-printer.tsx";
 import { Plain } from "./parts.tsx";
-import { simpleLabel } from "./simple.ts";
-import { groups, headline, mainGap, plural, reasonText, signalNames, topSignal, utc, versionLabel } from "./view.ts";
+import { countsOf, hasChanges, isFlagged, outcomeNotes, outcomeOf, uniquePackages } from "../../lib/report/outcome.ts";
+import { simpleHeadline, simpleLabel, simpleNotes } from "./simple.ts";
+import { groups, headline, mainGap, reasonText, signalNames, topSignal, utc, versionLabel } from "./view.ts";
 
 const SHOWN = 5;
 
@@ -12,6 +13,7 @@ function reason(p: PackageFinding, simple: boolean): string {
   if (advisory) return `Known advisory ${advisory.id}, ${advisory.severity.toLowerCase()}`;
   const signal = topSignal(p);
   if (p.verdict === "ORANGE_SUSPICIOUS_RELEASE") return signal ? `${signalNames[signal.signalId]} changed` : "Suspicious release";
+  if (p.verdict === "GREEN_NO_SIGNALS" && signal) return `${signalNames[signal.signalId]} changed, below threshold`;
   return short(mainGap(p));
 }
 
@@ -25,23 +27,30 @@ function short(text: string): string {
 const tone = (p: PackageFinding): ReceiptItem["tone"] =>
   p.verdict === "RED_KNOWN_ADVISORY" ? "advisory" : p.verdict === "ORANGE_SUSPICIOUS_RELEASE" ? "suspicious" : "muted";
 
-/** Reads the report into one receipt state. A missing check never prints as "nothing found", and no state means safe. */
+/** Reads the report into one receipt state. Findings and gaps both print, and no state means safe. */
 export function receiptOf(r: DependencyRiskReport, simple: boolean): { verdict: ReceiptVerdict; stamp: string; message: string; listed: PackageFinding[] } {
-  const { knownAdvisoryPackages: advisories, suspiciousReleases: suspicious } = r.summary;
-  if (advisories + suspicious) {
-    const parts = [advisories && `${advisories} with a known advisory`, suspicious && plural(suspicious, "suspicious release")].filter(Boolean);
-    return { verdict: "review", stamp: "NEEDS REVIEW", listed: groups(r.packages)[0]?.packages ?? [],
-      message: simple ? "Look at these packages before you update." : `${parts.join(" and ")}. Review before you upgrade.` };
+  const o = outcomeOf(r);
+  const title = simple ? simpleHeadline(r) : headline(r);
+  const say = (first: string) => [first, ...(simple ? simpleNotes(r) : outcomeNotes(r))].join(" ");
+  const open = r.packages.filter(p => p.verdict === "GREY_INCOMPLETE");
+  const changed = r.packages.filter(p => !isFlagged(p) && hasChanges(p));
+  switch (o.state) {
+    case "known_advisories":
+    case "suspicious_changes": {
+      const [advisories, suspicious] = (["RED_KNOWN_ADVISORY", "ORANGE_SUSPICIOUS_RELEASE"] as const).map(v => uniquePackages(r.packages.filter(p => p.verdict === v)));
+      const parts = [advisories && `${advisories} with a known advisory`, suspicious && `${suspicious} with a suspicious release`].filter(Boolean);
+      return { verdict: "review", stamp: "NEEDS REVIEW", listed: groups(r.packages)[0].packages,
+        message: say(simple ? "Look at these packages before you update." : `${parts.join(" and ")}. Review before you upgrade.`) };
+    }
+    case "empty": return { verdict: "unfinished", stamp: "NOTHING TO CHECK", listed: [], message: "No packages found, so there is no result." };
+    case "below_threshold": return { verdict: "unfinished", stamp: "CHANGES NOTICED", listed: changed, message: say(title + ".") };
+    case "no_signals": return { verdict: o.coverage === "complete" ? "clear" : "unfinished", stamp: "NO SIGNALS FOUND", listed: [], message: say(title + ".") };
+    default: {
+      const cause = r.incompleteReasons[0];
+      return { verdict: "unfinished", stamp: "NOT FULLY CHECKED", listed: open,
+        message: say(simple || !cause ? title + "." : `${title}. ${short(reasonText(cause)).replace(/\.$/, "")}.`) };
+    }
   }
-  const title = headline(r);
-  if (title === "No dependencies found") return { verdict: "unfinished", stamp: "NOTHING TO CHECK", listed: [],
-    message: "No packages found, so there is no result." };
-  if (title === "No releases reached the alert threshold") return { verdict: "clear", stamp: "NOTHING FOUND", listed: [],
-    message: simple ? "Nothing found in the checks we ran." : "No release reached the alert threshold." };
-  const cause = r.incompleteReasons[0];
-  return { verdict: "unfinished", stamp: "NOT FULLY CHECKED", listed: r.packages.filter(p => p.verdict === "GREY_INCOMPLETE"),
-    message: simple ? "Some checks did not finish, so we cannot tell."
-      : `${title}${cause ? ". " + short(reasonText(cause)).replace(/\.$/, "") : ""}.` };
 }
 
 export function Receipt({ report: r, simple = false }: { report: DependencyRiskReport; simple?: boolean }) {
@@ -51,6 +60,7 @@ export function Receipt({ report: r, simple = false }: { report: DependencyRiskR
     label: <><Plain>{p.name}</Plain> <span className="receipt-version"><Plain>{versionLabel(p)}</Plain></span></>,
     detail: <Plain>{reason(p, simple)}</Plain>,
   }));
+  const counts = countsOf(r);
   const hidden = listed.length - items.length;
   return (
     <ReceiptPrinter id="receipt" title="Check receipt" verdict={verdict} stamp={stamp} items={items}
@@ -58,9 +68,9 @@ export function Receipt({ report: r, simple = false }: { report: DependencyRiskR
       message={<Plain>{message}</Plain>}
       more={hidden > 0 ? `and ${hidden} more in the findings below` : undefined}
       totals={[
-        ["Scanned", r.target.totalDependenciesScanned],
-        ["Needs review", r.summary.knownAdvisoryPackages + r.summary.suspiciousReleases],
-        [simple ? "Not fully checked" : "Incomplete", r.summary.incompletePackages],
+        ["Unique packages", counts.uniquePackages],
+        ["Needs review", counts.affectedPackages],
+        [simple ? "Not fully checked" : "Incomplete", counts.incompletePackages],
       ]}
       footer="These are clues, not proof." />
   );

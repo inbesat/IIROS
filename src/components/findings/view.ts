@@ -1,4 +1,7 @@
+import { countsOf, hasChanges, outcomeHeadline, plural } from "../../lib/report/outcome.ts";
 import type { DependencyRiskReport, PackageFinding, Signal } from "../../lib/schemas/scan.ts";
+
+export { plural };
 
 type Verdict = PackageFinding["verdict"];
 
@@ -24,7 +27,7 @@ export function verdictLabel(p: PackageFinding): string {
     case "RED_KNOWN_ADVISORY": return "Known advisory";
     case "ORANGE_SUSPICIOUS_RELEASE": return "Suspicious release";
     case "GREY_INCOMPLETE": return "Incomplete";
-    case "GREEN_NO_SIGNALS": return p.takeoverRiskScore > 0 ? "Below alert threshold" : "No signals found";
+    case "GREEN_NO_SIGNALS": return hasChanges(p) ? "Below alert threshold" : "No signals found";
   }
 }
 
@@ -32,10 +35,6 @@ export function scoreLabel(p: PackageFinding): string | null {
   if (p.verdict === "GREY_INCOMPLETE")
     return p.takeoverRiskScore ? `Partial score ${p.takeoverRiskScore} of 100` : "No score: checks incomplete";
   return p.takeoverRiskScore ? `Triage score ${p.takeoverRiskScore} of 100` : null;
-}
-
-export function plural(count: number, noun: string): string {
-  return `${count} ${noun}${count === 1 ? "" : "s"}`;
 }
 
 const noRecord = /^[A-Z_]+: release metadata unavailable$/;
@@ -95,17 +94,19 @@ export function topSignal(p: PackageFinding): Signal | undefined {
 }
 
 const cleared = (p: PackageFinding) => p.verdict === "GREY_INCOMPLETE" && noKnownAdvisories(p);
-const sections: { label: string; verdicts: Verdict[]; cleared?: boolean }[] = [
-  { label: "Needs review", verdicts: ["RED_KNOWN_ADVISORY", "ORANGE_SUSPICIOUS_RELEASE"] },
-  { label: "Incomplete", verdicts: ["GREY_INCOMPLETE"] },
-  { label: "No known advisories, release check incomplete", verdicts: ["GREY_INCOMPLETE"], cleared: true },
-  { label: "Below threshold", verdicts: ["GREEN_NO_SIGNALS"] },
+const always = () => true;
+const sections: { label: string; verdicts: Verdict[]; when: (p: PackageFinding) => boolean }[] = [
+  { label: "Needs review", verdicts: ["RED_KNOWN_ADVISORY", "ORANGE_SUSPICIOUS_RELEASE"], when: always },
+  { label: "Incomplete", verdicts: ["GREY_INCOMPLETE"], when: p => !cleared(p) },
+  { label: "No known advisories, release check incomplete", verdicts: ["GREY_INCOMPLETE"], when: cleared },
+  { label: "Changes below threshold", verdicts: ["GREEN_NO_SIGNALS"], when: hasChanges },
+  { label: "No signals in completed checks", verdicts: ["GREEN_NO_SIGNALS"], when: p => !hasChanges(p) },
 ];
 
 export function groups(packages: PackageFinding[]) {
-  return sections.map(({ label, verdicts, cleared: only = false }) => ({
+  return sections.map(({ label, verdicts, when }) => ({
     label,
-    packages: packages.filter(p => verdicts.includes(p.verdict) && cleared(p) === only).sort((a, b) =>
+    packages: packages.filter(p => verdicts.includes(p.verdict) && when(p)).sort((a, b) =>
       verdicts.indexOf(a.verdict) - verdicts.indexOf(b.verdict) ||
       b.takeoverRiskScore - a.takeoverRiskScore || a.name.localeCompare(b.name)),
   })).filter(group => group.packages.length > 0);
@@ -118,27 +119,23 @@ export function blockGrid(count: number): [number, number, number] {
   return [width, Math.max(1, Math.ceil(count / (width * depth))), depth];
 }
 
-export function headline(r: DependencyRiskReport): string {
-  const flagged = r.summary.knownAdvisoryPackages + r.summary.suspiciousReleases;
-  if (flagged) return `${plural(flagged, "package")} ${flagged === 1 ? "needs" : "need"} review`;
-  if (!r.target.totalDependenciesScanned && !r.incompleteReasons.length) return "No dependencies found";
-  const gaps = r.incompleteReasons.length > 0 || r.target.notChecked > 0 ||
-    r.packages.length < r.target.totalDependenciesScanned || r.packages.some(p => p.checkCoverage !== "full");
-  const c = r.target.coverage;
-  // Entries that were skipped or unreadable may still have advisories.
-  if (gaps && c && !r.isReplay && r.packages.length && c.advisoryCompleted === r.packages.length && !c.truncated && !c.invalid)
-    return "No known advisories found";
-  return gaps ? "No alerts, but the review is incomplete" : "No releases reached the alert threshold";
-}
+export const headline = outcomeHeadline;
 
 export function summaryText(r: DependencyRiskReport): string {
-  const total = r.packages.length;
-  if (r.isReplay || !r.target.coverage || !total) return r.summary.brief;
-  const open = r.packages.filter(p => p.verdict === "GREY_INCOMPLETE");
-  const text = `${r.target.coverage.advisoryCompleted} of ${plural(total, "package")} checked for known advisories. ` +
-    `Release history compared for ${r.target.deepInspectedCount}.`;
-  if (!open.length) return text;
-  return text + ` ${plural(open.length, "package")} ${open.length === 1 ? "has" : "have"} no final verdict because some checks did not finish.`;
+  if (r.isReplay || !r.target.coverage || !r.packages.length) return r.summary.brief;
+  const counts = countsOf(r);
+  const text = `${counts.checkedReleases} of ${plural(counts.resolvedReleases, "resolved release")} checked for known advisories. ` +
+    `Release history compared for ${counts.comparedReleases}.`;
+  const open = counts.incompletePackages;
+  return text + (open ? ` ${plural(open, "package")} ${open === 1 ? "has" : "have"} no final verdict because some checks did not finish.` : "");
+}
+
+/** Says what was counted. An entry is one line of the result, so one release can have several. */
+export function countsText(r: DependencyRiskReport): string {
+  const c = countsOf(r);
+  const [entry, unresolved] = [(n: number) => `${n} dependency ${n === 1 ? "entry" : "entries"}`, c.unresolvedEntries];
+  return `${plural(c.uniquePackages, "unique package")}, ${plural(c.resolvedReleases, "resolved release")}, ${entry(c.entries)}` +
+    (unresolved ? `, ${unresolved} without an exact version` : "") + ".";
 }
 
 export function reasonText(reason: string): string {
@@ -146,8 +143,8 @@ export function reasonText(reason: string): string {
   const count = Number(digits);
   const entries = `${count} ${count === 1 ? "entry" : "entries"}`;
   switch (kind ?? reason) {
-    case "Entries without deep review": return "Release history not compared for " + plural(count, "package");
-    case "Missing essential checks": return "No final verdict for " + plural(count, "package");
+    case "Entries without deep review": return "Release history not compared for " + entries;
+    case "Missing essential checks": return "No final verdict for " + entries;
     case "unsupported entries": return `${entries} ${count === 1 ? "does" : "do"} not come from a public registry`;
     case "invalid entries": return entries + " could not be read";
     case "truncated entries": return entries + " over the limit of 500";

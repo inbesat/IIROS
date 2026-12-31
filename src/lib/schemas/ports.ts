@@ -30,6 +30,8 @@ export type Failure = {
   ok: false;
   reason: "unavailable" | "invalid" | "denied" | "timeout" | "cancelled" | "budget" | "expired";
   message: string;
+  /** A fixed phrase that says more than reason, for example "provider error, HTTP 502". Never provider text. */
+  detail?: string;
 };
 export type Result<T> = { ok: true; data: T } | Failure;
 export type ApiFailure = { status: number; body: ApiError };

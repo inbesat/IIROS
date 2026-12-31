@@ -43,7 +43,7 @@ Below threshold and Incomplete use neutral text. Every verdict is written out, s
 
 The logo is two bars, one per release, with a piece of the second out of place. `src/app/icon.svg`, `favicon.ico` and `apple-icon.png` use it, and so do the header and the landing page.
 
-The check receipt is stamped "Needs review", "Nothing found", "Not fully checked" or "Nothing to check". It never says safe or unsafe.
+The check receipt is stamped "Needs review", "Changes noticed", "No signals found", "Not fully checked" or "Nothing to check". It never says safe or unsafe.
 
 ## Desktop, 1100px and wider
 
@@ -187,9 +187,9 @@ Known advisories keep their gaps visible too.
 This is a normal result and gets the same care as a flagged one.
 
 ```text
-No releases reached the alert threshold
-12 packages: 9 no signals found, 3 below alert threshold
-0 not deep-checked
+Changes observed below the alert threshold
+12 unique packages, 12 resolved releases, 12 dependency entries
+3 changed below the threshold, 9 without signals
 
 This covers the metadata checks listed below. It does not prove
 the packages are safe.
@@ -198,7 +198,7 @@ the packages are safe.
 ```
 
 - The numbers above are layout examples. The build uses report values only.
-- If any package has limited or failed checks, or any dependency was not deep-checked or listed, the heading becomes "No alerts, but the review is incomplete".
+- If any package has limited or failed checks, or any dependency was not deep-checked or listed, the page says "Partial results", in the heading or right under it.
 - With zero dependencies it reads "No dependencies found in this manifest".
 - Nothing is investigated automatically. The investigate button appears only for a completed live scan.
 
@@ -211,7 +211,7 @@ the packages are safe.
 
 ## Trace export
 
-The download stays disabled until `trace_ready` arrives with the report's scan ID. It saves the validated trace unchanged as `phantomsbom-trace-<scanId>.json`, or `phantomsbom-replay-trace-<scanId>.json`. Stopped, fatal and broken scans show "No trace available". Later investigation calls are not in this file, and the UI says so.
+The download stays disabled until `trace_ready` arrives with the report's scan ID. It saves the validated trace unchanged as `iisor-trace-<scanId>.json`, or `iisor-replay-trace-<scanId>.json`. Stopped, fatal and broken scans show "No trace available". Later investigation calls are not in this file, and the UI says so.
 
 ## Investigate further
 
@@ -238,6 +238,8 @@ For one selected package in a completed live scan, in the evidence drawer. State
 | Any other failure after approval | "Delivery unknown. Check Discord before creating another preview." No automatic retry, and this preview stays locked |
 
 Screenshots in `demo/screenshots/` come from live scans on a local server, except the offline axios replay and the landing page, whose crowd labels are invented. [traces/README.md](../traces/README.md) lists the scans behind them.
+
+The two Discord pictures are older and show the previous product name.
 
 Tests use a fake transport only. No real message is ever sent.
 

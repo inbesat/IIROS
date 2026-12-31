@@ -65,7 +65,7 @@ The agent's check and the browser scans are separate scans with separate IDs. Ne
 - **On screen:** the `check_package` call, then `stop_and_review` and the advisory IDs
 - **Caption:** Live call through MCP. Nothing is installed.
 - **Say:** "Here an agent wants to add an old lodash. Before it installs anything, it calls our tool, check package. The answer is stop and review. There are four published advisories, and the publisher changed since the previous release."
-- **If it fails:** run `node demo/mcp.mjs` in a clean terminal instead. It makes the same call. If the live services are down, show [the saved reply](latest-mcp-example.json) with the caption "Saved reply, 31 December 2026".
+- **If it fails:** run `node demo/mcp.mjs` in a clean terminal instead. It makes the same call. If the live services are down, show [the saved reply](iisor-mcp-example.json) with the caption "Saved reply".
 
 ### 3. What Produck did (0:40 to 1:05)
 
@@ -74,7 +74,7 @@ The agent's check and the browser scans are separate scans with separate IDs. Ne
 - **On screen:** the goal, the candidates, the selected service "osv", "Completed HTTP 200", and the counts
 - **Caption:** A separate live scan in the dashboard
 - **Say:** "This is a separate scan in the dashboard, so you can see the steps. We give Produck a goal, known vulnerabilities for a version. It finds OSV. We check the route against an approved list, and only then call it. npm data comes straight from npm, and it's labeled direct. Calls that failed are counted too."
-- **If it fails:** if OSV is down, the entries say "Incomplete". Show that and say so, or show [latest-live-scan.json](../traces/latest-live-scan.json) as a saved trace.
+- **If it fails:** if OSV is down, the entries say "Incomplete". Show that and say so, or show [iisor-final-stack.json](../traces/iisor-final-stack.json) as a saved trace.
 
 ### 4. REPLAY: axios, offline (1:05 to 1:30)
 
@@ -110,7 +110,7 @@ The agent's check and the browser scans are separate scans with separate IDs. Ne
 - **On screen:** `"humanReview": "stop_before_install"` and `"notChecked"`
 - **Caption:** A person decides
 - **Say:** "Back to the agent. The answer also lists what was not checked, and it says that a person should review this before installing. The suggested version isn't verified either, and it tells you that."
-- **If it fails:** use [the saved reply](latest-mcp-example.json) with the caption from shot 2.
+- **If it fails:** use [the saved reply](iisor-mcp-example.json) with the caption from shot 2.
 
 ### 8. Evaluation and trace (2:30 to 2:40)
 

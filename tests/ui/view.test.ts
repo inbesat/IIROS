@@ -45,7 +45,7 @@ test("the largest signal leads and report data is not reordered", () => {
 test("groups keep every package once, most urgent first", () => {
   const all = Object.values(f);
   const result = groups(report(all).packages);
-  assert.deepEqual(result.map(g => g.label), ["Needs review", "Incomplete", "Below threshold"]);
+  assert.deepEqual(result.map(g => g.label), ["Needs review", "Incomplete", "Changes below threshold", "No signals in completed checks"]);
   assert.deepEqual(result[0].packages.map(p => p.name),
     ["advisory-limited", "advisory-full", "suspicious-65", "suspicious-40"]);
   assert.equal(result.flatMap(g => g.packages).length, all.length);
@@ -53,15 +53,15 @@ test("groups keep every package once, most urgent first", () => {
 });
 
 test("headlines do not turn missing checks into a clean result", () => {
-  assert.equal(headline(loadSample("complete").report), "No releases reached the alert threshold");
-  assert.equal(headline(loadSample("incomplete").report), "No alerts, but the review is incomplete");
-  assert.equal(headline(loadSample("replay").report), "No alerts, but the review is incomplete");
-  assert.equal(headline(report([f.pypi])), "No alerts, but the review is incomplete");
+  assert.equal(headline(loadSample("complete").report), "No signals found in completed checks");
+  assert.equal(headline(loadSample("incomplete").report), "Insufficient evidence to assess this project");
+  assert.equal(headline(loadSample("replay").report), "Partial results: some checks did not finish");
+  assert.equal(headline(report([f.pypi])), "Partial results: some checks did not finish");
   assert.equal(headline(report([f.advisory])), "1 package needs review");
   assert.equal(headline(report([f.advisory, f.suspicious])), "2 packages need review");
   assert.equal(headline(report([])), "No dependencies found");
-  assert.equal(headline(report([], 4, 4)), "No alerts, but the review is incomplete");
-  assert.equal(headline(report([f.clean], 4, 3)), "No alerts, but the review is incomplete");
+  assert.equal(headline(report([], 4, 4)), "Insufficient evidence to assess this project");
+  assert.equal(headline(report([f.clean], 4, 3)), "Partial results: some dependencies could not be checked");
 });
 
 test("only http and https links without credentials are allowed", () => {

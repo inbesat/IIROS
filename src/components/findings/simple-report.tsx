@@ -6,9 +6,10 @@ import type { DependencyRiskReport, PackageFinding } from "../../lib/schemas/sca
 import type { Reviews } from "../scan/review-store.ts";
 import { type OpenEvidence, useEvidenceDrawer } from "./evidence-drawer.tsx";
 import { PackageBlocks } from "./package-blocks.tsx";
-import { Plain } from "./parts.tsx";
+import { countsOf, uniquePackages } from "../../lib/report/outcome.ts";
+import { Plain, ReportNotes } from "./parts.tsx";
 import { Receipt } from "./receipt.tsx";
-import { simpleCard, simpleGap, simpleGroups, simpleHeadline, simpleLabel } from "./simple.ts";
+import { simpleCard, simpleGap, simpleGroups, simpleHeadline, simpleLabel, simpleNotes } from "./simple.ts";
 import { groups, modeLabel, plural, reasonText, utc, visibleText } from "./view.ts";
 
 const keyOf = (p: PackageFinding) => packageKey({ ...p, version: p.currentVersion });
@@ -58,23 +59,25 @@ export function SimpleReport({ report: r, sample, reviews = "Off for sample repo
   report: DependencyRiskReport; sample: boolean; reviews?: Reviews | string; about?: ReactNode;
 }) {
   const { open, drawer } = useEvidenceDrawer(modeLabel(sample, r.isReplay), reviews);
-  const { cards, unfinished, quiet } = simpleGroups(r.packages);
-  const small = quiet.filter(p => p.behavioralSignals.length).length;
-  const gaps = quiet.filter(p => p.checkCoverage !== "full").length;
-  const incomplete = r.summary.incompletePackages;
+  const { cards, unfinished, small, quiet } = simpleGroups(r.packages);
+  const gaps = uniquePackages(quiet.filter(p => p.checkCoverage !== "full"));
+  const counts = countsOf(r);
+  const incomplete = counts.incompletePackages;
   const missing = r.target.totalDependenciesScanned - r.packages.length;
   const reasons = r.incompleteReasons.filter(reason => !counted.test(reason));
-  const skipped = r.packages.some(p => p.checksRun.includes("Advisory checks disabled"));
   return (
     <article aria-labelledby="report-title">
       <div className="hero">
         <header className="report-header">
           <p className="text-muted"><Plain>{r.target.label}</Plain>, {utc(r.scannedAt)}</p>
           <h1 id="report-title">{simpleHeadline(r)}</h1>
-          <p className="mt-5 max-w-xl text-lg">
-            {r.packages.length > 0 && `We looked at ${plural(r.packages.length, "package")} this project uses. `}
-            {skipped && "This replay did not look up known security problems."}
-          </p>
+          <ReportNotes notes={simpleNotes(r)} />
+          {r.packages.length > 0 && (
+            <p className="mt-5 max-w-xl text-lg">
+              We looked at {plural(counts.uniquePackages, "package")} this project uses
+              {counts.resolvedReleases > counts.uniquePackages && <>, in {counts.resolvedReleases} different versions</>}.
+            </p>
+          )}
         </header>
         <div className="hero-side">
           <Receipt report={r} simple />
@@ -100,15 +103,22 @@ export function SimpleReport({ report: r, sample, reviews = "Off for sample repo
             <PackageList label="Show these packages" packages={unfinished} note={simpleGap} />
           </section>
         )}
+        {small.length > 0 && (
+          <section className="simple-item" aria-labelledby="small-title">
+            <h2 id="small-title" className="text-xl font-semibold">We noticed small changes in {plural(uniquePackages(small), "package")}</h2>
+            <p className="mt-1">They did not reach our alert level. Changes like these are often normal, but look at them before you update.</p>
+            <PackageList label="Show these packages" packages={small} note={p => simpleCard(p).found.join(" ")} />
+          </section>
+        )}
         {quiet.length > 0 && (
           <section className="simple-item" aria-labelledby="quiet-title">
-            <h2 id="quiet-title" className="text-xl font-semibold">Nothing found in {plural(quiet.length, "package")}. This is not a guarantee.</h2>
-            {small > 0 && <p className="mt-1">{small} of them had a small change that did not reach our alert level.</p>}
+            <h2 id="quiet-title" className="text-xl font-semibold">No warning signs in the checks we finished for {plural(uniquePackages(quiet), "package")}. This is not a guarantee.</h2>
             {gaps > 0 && <p className="mt-1">{gaps} of them had gaps in smaller checks.</p>}
             <PackageList label="Show these packages" packages={quiet} />
           </section>
         )}
         {!r.packages.length && !reasons.length && <p>The file lists no packages.</p>}
+        {r.target.notes?.map(note => <p key={note} className="simple-item text-muted"><Plain>{note}</Plain></p>)}
         <p className="simple-item text-muted">Choose Developer at the top to see every check, source and service call.</p>
       </section>
       {drawer}

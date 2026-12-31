@@ -49,9 +49,38 @@ Both commands passed. Exit zero includes discovery-only and connection-required 
 
 P2 can use the observed OSV shape and direct registry metadata as implementation guidance. P3 should show unavailable checks explicitly and distinguish direct calls from Produck. No schema or shared contract changed. Phase 2 requires the separate baseline prompt. P2 and P3 implementation waits for the merged baseline and its commit hash.
 
-## Latest live check, 2026-12-31 at 15:07 UTC
+## Final live check, 31 December 2026 at 22:02 UTC
 
-From a local production build at `f36a0d8`. These are the newest results. The two sections below and above are older records.
+This is 1 January 2027 in India. From a local production build of `fix/iisor-final`. These are the newest results.
+
+| Service | Result | Evidence |
+| --- | --- | --- |
+| Produck search | Worked, except during the outage below | [Scan](traces/iisor-final-stack.json) |
+| OSV | Every lookup answered, for 4 releases and then for 20 | [Repository scan](traces/iisor-final-repository.json) |
+| Exa | Answered in the investigation and the repository scan | [Investigation](traces/iisor-final-investigation.jsonl) |
+| GitHub issues | HTTP 200 in the investigation, but one read was redirected and failed in the repository scan | The same two files |
+| GitHub repository record | HTTP 502 every time | Next section |
+| GitHub releases and tags | Need an account connection, which we have not made | Listed as gaps |
+| MCP server of this app | Both tools answered | [Package](demo/iisor-mcp-example.json), [manifest](demo/iisor-mcp-manifest.json) |
+
+**An outage.** Around 22:05 UTC Produck itself was down for a few minutes. Its MCP address and its home page returned HTTP 504 with an error page. An MCP check of lodash made in that time [says "incomplete"](demo/iisor-mcp-outage.json) and lists the advisory check as not done. The same check worked once Produck was back. No scan here recorded a recovery.
+
+## GitHub repository record, 1 January 2027
+
+We called the approved route `github:get:/repos/{owner}/{repo}` directly, once each, with read-only requests.
+
+| Request | Result |
+| --- | --- |
+| Route lookup | `auth_status` ready, `auth_policy` public, no learned quirks |
+| `lodash/lodash`, `axios/axios`, `substack/minimist`, `minimistjs/minimist` | HTTP 502 with the body `{"error":"composio_tool_failed"}` for each |
+| A repository that does not exist | The same HTTP 502, where GitHub itself would answer 404 |
+| `github:get:/repos/{owner}/{repo}/issues` for lodash | HTTP 200, in the same session |
+
+The failure is inside Produck for this one route. It is not a missing connection, a rejected key, a rate limit or a wrong path in our request, and the answer arrives in under 3 seconds, so it is not a timeout. A retry gets the same answer. We cannot fix it here. Archived status therefore stays unknown, and the gap reads "GitHub repository unavailable (provider error, HTTP 502)".
+
+## Live check, 2026-12-31 at 15:07 UTC
+
+From a local production build at `f36a0d8`. This is an older record, like the sections above and below.
 
 | Service through Produck | Result | Evidence |
 | --- | --- | --- |

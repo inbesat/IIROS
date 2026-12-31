@@ -146,8 +146,8 @@ export function PackageBlocks({ verdicts, caption }: { verdicts: Verdict[]; capt
     <figure className="blocks">
       <canvas ref={ref} aria-hidden="true" />
       <figcaption>
-        {caption ?? <>{verdicts.length > maxBlocks ? `The ${maxBlocks} most urgent of ${verdicts.length} listed packages, one per block.`
-          : "One block for each listed package."} The core color follows the verdict.</>}
+        {caption ?? <>{verdicts.length > maxBlocks ? `The ${maxBlocks} most urgent of ${verdicts.length} dependency entries, one per block.`
+          : "One block for each dependency entry."} The core color follows the verdict.</>}
       </figcaption>
     </figure>
   );

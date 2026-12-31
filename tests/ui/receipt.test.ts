@@ -21,13 +21,13 @@ test("no receipt calls a project safe or unsafe", () => {
 test("the stamp follows the report", () => {
   for (const simple of [true, false]) {
     assert.match(receipt("mixed", simple), /NEEDS REVIEW/);
-    assert.match(receipt("complete", simple), /NOTHING FOUND/);
+    assert.match(receipt("complete", simple), /NO SIGNALS FOUND/);
     assert.match(receipt("incomplete", simple), /NOT FULLY CHECKED/);
     assert.match(receipt("empty", simple), /NOTHING TO CHECK/);
   }
 });
 
-test("a finished advisory search with release gaps is not stamped as nothing found", () => {
+test("a finished advisory search with release gaps is not stamped as a finished check", () => {
   const { report } = loadSample("complete");
   const [first, ...rest] = report.packages;
   const gap = { ...first, verdict: "GREY_INCOMPLETE" as const, checkCoverage: "limited" as const, couldNotCheck: ["Deep review limit reached"] };

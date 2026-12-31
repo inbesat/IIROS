@@ -133,7 +133,7 @@ test("a scan shows activity, then the report, then the trace", async ({ page }) 
   const button = page.getByRole("button", { name: "Download trace" });
   await expect(button).toBeEnabled();
   const [file] = await Promise.all([page.waitForEvent("download"), button.click()]);
-  expect(file.suggestedFilename()).toBe(`phantomsbom-trace-${trace.payload.scanId}.json`);
+  expect(file.suggestedFilename()).toBe(`iisor-trace-${trace.payload.scanId}.json`);
   expect(JSON.parse(readFileSync((await file.path())!, "utf8"))).toEqual(trace.payload);
 });
 
@@ -266,7 +266,7 @@ test("the real replay keeps its label from selection to report", async ({ page }
   expect(await page.locator("main").innerText()).not.toMatch(/\S@\S+\.\w/);
   await page.keyboard.press("Escape");
   const [file] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Download trace" }).click()]);
-  expect(file.suggestedFilename()).toMatch(/^phantomsbom-replay-trace-/);
+  expect(file.suggestedFilename()).toMatch(/^iisor-replay-trace-/);
 });
 
 test("the header never covers the page title", async ({ page }) => {

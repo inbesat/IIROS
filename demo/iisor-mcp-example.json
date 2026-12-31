@@ -1,0 +1,139 @@
+{
+  "request": {
+    "name": "check_package",
+    "arguments": {
+      "ecosystem": "npm",
+      "name": "lodash",
+      "version": "4.17.20"
+    }
+  },
+  "structuredContent": {
+    "outcome": {
+      "state": "known_advisories",
+      "coverage": "complete",
+      "advisoryChecks": "complete",
+      "headline": "1 package needs review",
+      "notes": []
+    },
+    "totals": {
+      "entries": 1,
+      "uniquePackages": 1,
+      "resolvedReleases": 1,
+      "unresolvedEntries": 0,
+      "unsupportedEntries": 0,
+      "checkedReleases": 1,
+      "comparedReleases": 1,
+      "affectedReleases": 1,
+      "affectedPackages": 1,
+      "incompletePackages": 0
+    },
+    "packages": [
+      {
+        "package": "lodash",
+        "ecosystem": "npm",
+        "version": "4.17.20",
+        "decision": "stop_and_review",
+        "triageScore": 25,
+        "entry": 1,
+        "conditional": false,
+        "versionSource": "exact",
+        "sourceFiles": [],
+        "coverage": "full",
+        "advisoryCoverage": "full",
+        "comparisonCoverage": "full",
+        "installationVerified": false,
+        "suggestedVersion": "4.18.0",
+        "suggestedVersionVerified": false,
+        "humanReview": "stop_before_install",
+        "advisories": [
+          {
+            "id": "GHSA-29mw-wpgm-hmr9",
+            "severity": "MEDIUM",
+            "fixedVersion": "4.17.21",
+            "url": "https://nvd.nist.gov/vuln/detail/CVE-2020-28500"
+          },
+          {
+            "id": "GHSA-35jh-r3h4-6jhm",
+            "severity": "HIGH",
+            "fixedVersion": "4.17.21",
+            "url": "https://nvd.nist.gov/vuln/detail/CVE-2021-23337"
+          },
+          {
+            "id": "GHSA-r5fr-rjxr-66jc",
+            "severity": "HIGH",
+            "fixedVersion": "4.18.0",
+            "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-4800"
+          },
+          {
+            "id": "GHSA-xxjr-mmjv-4gpg",
+            "severity": "MEDIUM",
+            "fixedVersion": "4.17.23",
+            "url": "https://nvd.nist.gov/vuln/detail/CVE-2025-13465"
+          }
+        ],
+        "signals": [
+          {
+            "id": "PUBLISHER_CHANGED",
+            "weight": 25
+          }
+        ],
+        "evidenceUrls": [],
+        "evidence": {
+          "webStatus": "skipped",
+          "webReports": [],
+          "unverifiedIssueUrls": []
+        },
+        "notChecked": [
+          "REPOSITORY_IDENTITY_OR_STATUS"
+        ]
+      }
+    ],
+    "counts": {
+      "stop_and_review": 1,
+      "incomplete": 0,
+      "no_alert": 0
+    },
+    "unlisted": 0,
+    "coverage": {
+      "discovered": 1,
+      "parsed": 1,
+      "exact": 1,
+      "advisoryCompleted": 1,
+      "partial": 0,
+      "failed": 0,
+      "unsupported": 0,
+      "invalid": 0,
+      "truncated": 0
+    },
+    "telemetry": {
+      "scanId": "61471168-b59f-4324-852f-573ddcf609e1",
+      "registrySelectionRead": false,
+      "servicesDiscovered": [
+        "osv",
+        "github"
+      ],
+      "searchCalls": 2,
+      "executeCalls": 3,
+      "activity": {
+        "selected": [
+          "osv",
+          "github"
+        ],
+        "attempted": [
+          "osv",
+          "github"
+        ],
+        "successful": [
+          "osv"
+        ],
+        "failed": 2,
+        "recovered": 0,
+        "direct": 1,
+        "mediated": 5
+      }
+    },
+    "truncation": null,
+    "incompleteReasons": [],
+    "note": "No alert is not proof that a package can be trusted. A person should review changes before installation. Registry selection does not predict what your environment will install."
+  }
+}

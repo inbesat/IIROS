@@ -44,19 +44,19 @@ test("a partly failed advisory lookup is not listed as cleared", () => {
   assert.equal(groups([partial])[0].label, "Incomplete");
 });
 test("the headline claims only what was checked", () => {
-  assert.equal(headline(live([python], 1)), "No known advisories found");
-  assert.equal(headline(live([python, unchecked], 1)), "No alerts, but the review is incomplete");
+  assert.equal(headline(live([python], 1)), "No advisories found in the releases checked");
+  assert.equal(headline(live([python, unchecked], 1)), "Partial results: some dependencies could not be checked");
   assert.equal(headline(live([python, f.advisory], 1)), "1 package needs review");
   for (const skipped of ["truncated", "invalid"] as const) {
     const report = live([python], 1);
     report.target.coverage![skipped] = 10;
-    assert.equal(headline(report), "No alerts, but the review is incomplete");
+    assert.equal(headline(report), "Partial results: some dependencies could not be checked");
   }
 });
 test("the summary gives plain numbers", () => {
-  assert.equal(summaryText(live([python], 1)), "1 of 1 package checked for known advisories. Release history compared for 1. " +
+  assert.equal(summaryText(live([python], 1)), "1 of 1 resolved release checked for known advisories. Release history compared for 1. " +
     "1 package has no final verdict because some checks did not finish.");
-  assert.equal(summaryText(live([advisoriesOnly, unchecked], 0)), "1 of 2 packages checked for known advisories. " +
+  assert.equal(summaryText(live([advisoriesOnly, unchecked], 0)), "1 of 2 resolved releases checked for known advisories. " +
     "Release history compared for 0. 2 packages have no final verdict because some checks did not finish.");
 });
 test("replays and samples keep their own summary", () => {
@@ -64,8 +64,8 @@ test("replays and samples keep their own summary", () => {
   assert.equal(summaryText(replay), replay.summary.brief);
 });
 test("report reasons are sentences", () => {
-  assert.equal(reasonText("Entries without deep review: 106"), "Release history not compared for 106 packages");
-  assert.equal(reasonText("Missing essential checks: 1"), "No final verdict for 1 package");
+  assert.equal(reasonText("Entries without deep review: 106"), "Release history not compared for 106 entries");
+  assert.equal(reasonText("Missing essential checks: 1"), "No final verdict for 1 entry");
   assert.equal(reasonText("Attempt budget exhausted"), "The scan reached its call limit");
   assert.equal(reasonText("unsupported entries: 2"), "2 entries do not come from a public registry");
   assert.equal(reasonText("package-lock.json could not be read"), "package-lock.json could not be read");

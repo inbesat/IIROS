@@ -1,5 +1,6 @@
 import type { DependencyRiskReport, PackageFinding, Signal } from "../../lib/schemas/scan.ts";
-import { groups, headline, noKnownAdvisories, plural, signalsByWeight } from "./view.ts";
+import { countsOf, hasChanges, hasOpenGaps, outcomeOf, uniquePackages } from "../../lib/report/outcome.ts";
+import { groups, noKnownAdvisories, plural, signalsByWeight } from "./view.ts";
 
 /** Fixed sentences for readers who do not work with packages. They restate the report and add no judgement. */
 const changes: Record<Signal["signalId"], string> = {
@@ -14,22 +15,39 @@ const changes: Record<Signal["signalId"], string> = {
 
 export function simpleLabel(p: PackageFinding): string {
   return { RED_KNOWN_ADVISORY: "Known security problem", ORANGE_SUSPICIOUS_RELEASE: "Needs a closer look",
-    GREY_INCOMPLETE: "Not fully checked", GREEN_NO_SIGNALS: "Nothing found" }[p.verdict];
+    GREY_INCOMPLETE: "Not fully checked", GREEN_NO_SIGNALS: hasChanges(p) ? "Small change noticed" : "No warning signs in finished checks" }[p.verdict];
 }
 
+const partial = (leftOut: boolean) => "Partial results: " + (leftOut ? "some packages could not be checked" : "some checks did not finish");
+
 export function simpleHeadline(r: DependencyRiskReport): string {
-  const { knownAdvisoryPackages: known, suspiciousReleases: unusual } = r.summary;
+  const o = outcomeOf(r);
+  const known = uniquePackages(r.packages.filter(p => p.verdict === "RED_KNOWN_ADVISORY"));
+  // One package can have a version in each group. It counts once.
+  const unusual = countsOf(r).affectedPackages - known;
   const look = unusual === 1 ? "needs a closer look" : "need a closer look";
-  if (known) return (known === 1 ? "1 package has a known security problem" : `${known} packages have known security problems`) +
-    (unusual ? `, and ${unusual} more ${look}` : "");
-  if (unusual) return `${plural(unusual, "package")} ${look}`;
-  if (!r.packages.length && r.incompleteReasons.length) return "We could not check this project";
-  switch (headline(r)) {
-    case "No dependencies found": return "No packages found to check";
-    case "No known advisories found": return "No known security problems found";
-    case "No releases reached the alert threshold": return "Nothing found in the checks we ran";
-    default: return "Nothing found so far, but some checks did not finish";
+  switch (o.state) {
+    case "known_advisories": return (known === 1 ? "1 package has a known security problem" : `${known} packages have known security problems`) +
+      (unusual ? `, and ${unusual} more ${look}` : "");
+    case "suspicious_changes": return `${plural(unusual, "package")} ${look}`;
+    case "below_threshold": return o.belowThreshold === 1 ? "We noticed a small change, below our alert level" : "We noticed small changes, below our alert level";
+    case "no_signals": return "No warning signs in the checks we finished";
+    case "no_advisories": return "No known security problems in the releases we checked";
+    case "partial": return partial(o.leftOut);
+    case "insufficient": return r.packages.length ? "We could not check enough to tell" : "We could not check this project";
+    case "empty": return "No packages found to check";
   }
+}
+
+/** The same notes as the Developer view, in plainer words. */
+export function simpleNotes(r: DependencyRiskReport): string[] {
+  const o = outcomeOf(r);
+  const flagged = o.state === "known_advisories" || o.state === "suspicious_changes";
+  return [
+    flagged && o.belowThreshold && `${o.belowThreshold} more ${o.belowThreshold === 1 ? "package has a small change" : "packages have small changes"}, below our alert level.`,
+    hasOpenGaps(r, o) && o.state !== "partial" && partial(o.leftOut) + ".",
+    o.advisoryChecks === "disabled" && "This replay did not look up known security problems.",
+  ].filter(note => typeof note === "string");
 }
 
 const malicious = (p: PackageFinding) => p.vulnerabilities.some(v => [v.id, ...v.aliases].some(id => id.startsWith("MAL-")));
@@ -73,10 +91,11 @@ export function simpleGap(p: PackageFinding): string {
     : "Some checks of this release did not finish.");
 }
 
-/** Cards for packages with something to say, then the two groups that only need a line. Most urgent first. */
+/** Cards for packages with something to say, then the groups that only need a line. Most urgent first. */
 export function simpleGroups(packages: PackageFinding[]) {
   const sorted = groups(packages).flatMap(g => g.packages);
-  const quiet = sorted.filter(p => p.verdict === "GREEN_NO_SIGNALS");
+  const small = sorted.filter(p => p.verdict === "GREEN_NO_SIGNALS" && hasChanges(p));
+  const quiet = sorted.filter(p => p.verdict === "GREEN_NO_SIGNALS" && !hasChanges(p));
   const unfinished = sorted.filter(p => p.verdict === "GREY_INCOMPLETE" && !p.behavioralSignals.length);
-  return { cards: sorted.filter(p => !quiet.includes(p) && !unfinished.includes(p)), unfinished, quiet };
+  return { cards: sorted.filter(p => !quiet.includes(p) && !small.includes(p) && !unfinished.includes(p)), unfinished, small, quiet };
 }

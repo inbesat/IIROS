@@ -114,6 +114,8 @@ export const DependencyRiskReport = z.strictObject({
     label: text, sourceType: z.enum(["github_url", "manifest_text", "preset"]),
     ecosystems: z.array(Ecosystem), totalDependenciesScanned: count, deepInspectedCount: count.max(500),
     notChecked: count,
+    /** What the scan covers and how it read the input. Unlike incompleteReasons, a note is not a gap. */
+    notes: strings.optional(),
     coverage: z.strictObject({
       discovered: count, parsed: count, exact: count, advisoryCompleted: count,
       partial: count, failed: count, unsupported: count, invalid: count, truncated: count,

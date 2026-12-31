@@ -166,7 +166,7 @@ test("overlapping JS manifests retain distinct ranges at one version and dedupli
   const parsed = await read({ ...js({}, { "node_modules/demo": { version: "1.2.3" } }),
     "package.json": JSON.stringify({ dependencies: { demo: "^1.0.0" }, devDependencies: { demo: "~1.2.0" },
       optionalDependencies: { demo: "^1.0.0" } }) });
-  assert.deepEqual(parsed.dependencies.map(d => d.declaredRange), ["^1.0.0", "~1.2.0"]);
+  assert.deepEqual(parsed.dependencies.map(d => d.declaredRange).sort(), ["^1.0.0", "~1.2.0"]);
   assert.equal(new Set(parsed.dependencies.map(metadataKey)).size, 1);
   assert.equal(new Set(parsed.dependencies.map(packageKey)).size, 2);
 });

@@ -16,7 +16,7 @@ You give it a public repository, a dependency file or a preset. For each exact v
 4. lists every check that could not run
 5. for a repository, says what the project is, from its README, GitHub and the web
 
-Coding agents can ask too. The app is an MCP server with two tools, `check_package` and `check_manifest`, so an agent can check a package before it installs it. The answer gives a decision, scores, advisory IDs, links, gaps and the step a person should take. It leaves out advisory text, README text and web headlines, because those could carry instructions for the agent. [Here is a real reply](latest-mcp-example.json).
+Coding agents can ask too. The app is an MCP server with two tools, `check_package` and `check_manifest`, so an agent can check a package before it installs it. The answer gives a decision, scores, advisory IDs, links, gaps and the step a person should take. It leaves out advisory text, README text and web headlines, because those could carry instructions for the agent. [Here is a real reply](iisor-mcp-example.json).
 
 You can open the evidence, ask for a further investigation and preview a Discord message. The preview is where alerts stop today: no sender exists, so nothing is posted.
 
@@ -30,7 +30,7 @@ The language model has two small jobs. It writes the project summary, which is l
 
 The scan starts from a goal, such as "known vulnerabilities for a package version". The server searches Produck for a service that fits, looks up the route, checks our access and the input schema, and then calls it. IISOR dynamically discovers and validates available services within an approved set of defensive capabilities. It cannot turn discovery into an arbitrary call.
 
-In our [latest saved scan](../traces/latest-live-scan.json) of four old npm packages, OSV answered every advisory lookup through Produck, and the scan found known advisories in all four in 8.6 seconds. It made 2 searches, 7 Produck calls and 4 direct npm reads. All three GitHub calls failed, one retry did not help, and the report says so.
+In our [latest saved scan](../traces/iisor-final-stack.json) of four old npm packages, OSV answered every advisory lookup through Produck, and the scan found known advisories in all four in 9.5 seconds. It made 2 searches, 7 Produck calls and 4 direct npm reads. All three GitHub calls failed, and the report says so.
 
 For a flagged release, the server also searches the web through Exa, another Produck service. It links reports from known security publishers as unverified leads. A headline never counts as evidence and never changes a score. For a repository, the same service finds pages about the project.
 
@@ -42,7 +42,7 @@ GitHub tags, releases and global advisories need an account connection in Produc
 
 - **One job.** It reviews dependency releases, with seven rules about how packages are published.
 - **Evidence first.** Each signal shows its before and after values, and each gap is listed next to them.
-- **Honest failures.** A missing check makes a result incomplete. It never counts as a pass.
+- **Honest failures.** A missing check makes a result incomplete. It never counts as a pass. One set of rules writes the headline for the page, the receipt and the agent, so a small change or a gap is never reported as nothing found.
 - **A person decides.** The tool changes nothing in your project. It suggests a step to review.
 
 ## Results
@@ -76,13 +76,13 @@ The advisory check is off in the replay, to show what release metadata alone cou
 
 ### Live scans
 
-A [repository scan](../traces/latest-repository.json) of `surikov/webaudiofont` covered 20 npm packages in 20.8 seconds. It found four packages with known advisories and one suspicious release, and left five packages incomplete. OSV and Exa answered through Produck. GitHub did not. A suspicious release is a reason to look, not proof of a compromise.
+A [repository scan](../traces/iisor-final-repository.json) of `surikov/webaudiofont` covered 18 npm packages, in 20 releases, in 17.9 seconds. It found two packages with known advisories and one with a suspicious release, and left five packages incomplete. OSV and Exa answered through Produck. GitHub did not. During our last tests Produck was down for a few minutes, and [the reply from that time](iisor-mcp-outage.json) says "incomplete". A suspicious release is a reason to look, not proof of a compromise.
 
 ## What is missing
 
 - PyPI does not show who uploaded a release or its source commit. It also cannot tell us which file an installer would pick. We compare the listed files with the previous release, but we never read build code.
 - A web search can miss a report. Finding nothing is not evidence that a release is fine.
-- GitHub releases, tags and global advisories need an account connection. Public GitHub reads through Produck often fail.
+- GitHub releases, tags and global advisories need an account connection. The public repository record failed for every repository we tried, [inside Produck](../produck-check.md).
 - Discord has a preview but no sender.
-- Large projects get at most 150 release comparisons, within 60 seconds and 400 calls.
+- A repository scan uses one lockfile per language and says which. Large projects get at most 150 release comparisons, within 60 seconds and 400 calls.
 - One rule would flag the normal axios 0.30.3 release. That release was not among the 20.

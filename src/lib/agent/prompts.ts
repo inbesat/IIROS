@@ -141,7 +141,7 @@ export async function investigate(p: PackageFinding, scope: ReturnType<typeof cr
     for (const [i, goal] of goals.entries()) {
       const response = answers[i];
       if (!response.ok || !Array.isArray(response.data)) {
-        result.notFound.push(githubGap(goal, response.ok ? undefined : response.reason));
+        result.notFound.push(githubGap(goal, response.ok ? undefined : response));
         continue;
       }
       let found = false;
@@ -175,7 +175,7 @@ export async function investigate(p: PackageFinding, scope: ReturnType<typeof cr
     if (!requested) return result;
     // Last, so a busy investigation gives up this context before the release, the issues or the explanation.
     const response = await scope.ctx.callDiscovered({ goal: "repository", owner, repo });
-    if (!response.ok) result.notFound.push(githubGap("repository", response.reason));
+    if (!response.ok) result.notFound.push(githubGap("repository", response));
     else {
       const { archived, gap } = repositoryStatus(response.data, owner + "/" + repo);
       if (gap) result.notFound.push(gap);

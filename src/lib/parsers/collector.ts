@@ -7,6 +7,8 @@ export type Collected = {
   dependencies: Dependency[]; unsupported: number; invalid: number;
   // These indexes stay local to the parser. Never send excluded names to a provider.
   excluded: Set<string>; rootNames: Map<Dependency, string[]>;
+  /** Only from package.json. */
+  packageManager?: "npm" | "yarn" | "pnpm" | "bun"; workspaces?: boolean; overridden?: number;
 };
 type Entry = Pick<Dependency, "ecosystem" | "name" | "version" | "declaredRange" | "isDirect" | "versionSource" | "declaration">;
 export type Json = Record<string, unknown>;

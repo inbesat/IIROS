@@ -21,9 +21,9 @@ It gives you a reason to look at a release. It does not decide whether a release
 | --- | --- |
 | ![Produck search and call entries during a live scan](demo/screenshots/progress.png) | ![REPLAY evidence for axios 1.14.1, with before and after values](demo/screenshots/replay.png) |
 | **Repository scan result and project summary** | **Follow-up investigation** |
-| ![Repository scan with 5 packages that need review, the check receipt and an AI-written project summary](demo/screenshots/repository.png) | ![Investigation result with gaps, reason for stopping and next step](demo/screenshots/desktop-investigation.png) |
+| ![Repository scan with 3 packages that need review, the check receipt and an AI-written project summary](demo/screenshots/repository.png) | ![Investigation result with gaps, reason for stopping and next step](demo/screenshots/desktop-investigation.png) |
 
-The project was first called PhantomSBOM. That name remains in the repository address, saved traces, trace file names, some internal identifiers and older team notes.
+The project was first called PhantomSBOM. That name remains in the repository address, the `project` field and names of saved traces, some internal identifiers and older team notes.
 
 More detail: [project write-up](demo/write-up.md), [evaluation](eval/README.md), [scan API](src/app/api/scan/README.md), [trace examples](traces/README.md), [final audit](FINAL-AUDIT.md).
 
@@ -107,7 +107,7 @@ node --conditions=react-server --experimental-strip-types --test "eval/*.test.ts
 node --conditions=react-server --experimental-strip-types eval/run.ts --check
 ```
 
-`npm run test:ui` builds the app and tests it in a browser with all keys blanked. The Playwright install is needed once. `--check` rescores the latest saved run offline. See [eval/README.md](eval/README.md).
+`npm run test:ui` builds the app and tests it in a browser with all keys blanked. The Playwright install is needed once. `--check` rescores the saved evidence of all five runs offline. Add `--run <name>` for one of them. See [eval/README.md](eval/README.md).
 
 <!-- P1-DEPLOYMENT-NOTES: start -->
 ## Deployment
@@ -139,7 +139,7 @@ node demo/mcp.mjs
 node demo/mcp.mjs --manifest
 ```
 
-The requests and complete captured replies are in [package example](demo/latest-mcp-example.json) and [manifest example](demo/latest-mcp-manifest.json). The demo prints the result and never installs anything.
+The requests and complete captured replies are in [package example](demo/iisor-mcp-example.json) and [manifest example](demo/iisor-mcp-manifest.json). [A third reply](demo/iisor-mcp-outage.json) shows what an agent gets when Produck is down: `incomplete`, never a pass. The demo prints the result and never installs anything.
 
 ```json
 {"name":"check_package","arguments":{"ecosystem":"npm","name":"lodash","version":"4.17.20"}}
@@ -164,17 +164,29 @@ Part of the real reply for lodash 4.17.20, from a local production server on 31 
 
 The full reply also lists four advisories. OSV answered through Produck, and both GitHub calls failed. The manifest example is incomplete on purpose. It has a range and a condition, so nothing was looked up.
 
-A decision can be `stop_and_review`, `incomplete` or `no_alert`. Each listed entry includes version source, conditional status, coverage, advisory IDs, signal weights and a human review step. Headline prose stays out. The response separates unverified links from advisories. No suggested version or installation is verified. Without an explicit version, a registry selection may differ from the local resolver. An unavailable selection has no established release.
+A decision can be `stop_and_review`, `incomplete` or `no_alert`. A `no_alert` entry can still list signals below the threshold. `outcome` gives the headline, coverage and notes for the whole answer, and `totals` gives the counts. Each listed entry includes version source, conditional status, coverage, advisory IDs, signal weights and a human review step. Headline prose stays out. The response separates unverified links from advisories. No suggested version or installation is verified. Without an explicit version, a registry selection may differ from the local resolver. An unavailable selection has no established release.
 
 Manifest output lists up to 50 review entries. Check `unlisted` and `truncation`, then open the file in the dashboard to review all retained entries. The 500-entry parser limit is separate. The same response includes scan activity. Browser scans have different IDs and review sessions.
 
 ## How a scan works
 
-1. **Manifest.** Read the repository root at its default branch. Compare `package.json` with the first readable lock in npm, Yarn, pnpm order. Compare `requirements.txt` with the first readable lock in uv, Poetry, Pipfile order. Missing, incompatible and uncertain declarations remain visible. Supported ranges can use a unique compatible lock resolution. A standalone upload has no companion files.
+1. **Manifest.** Read the repository root at its default branch. Compare `package.json` or `requirements.txt` with [one lockfile](#which-lockfile-a-repository-scan-uses). Missing, incompatible and uncertain declarations remain visible. Supported ranges can use a unique compatible lock resolution. A standalone upload has no companion files.
 2. **Advisories.** Ask Produck about each exact version. Above 10 versions, one Produck call looks up 20 of them inside its sandbox and returns only the fields we use, so 500 entries need about 25 calls.
 3. **Release metadata.** Compare up to 150 releases, six at a time, with up to 10 earlier stable versions on the same major line. For Python, this includes PyPI's upload proofs.
 4. **Investigation.** For suspicious releases, look for GitHub releases, GitHub issues and reports on the web. You can also ask for this from the evidence panel.
 5. **Report.** Show verdicts, signals, gaps and the calls made.
+
+### Which lockfile a repository scan uses
+
+All six lockfiles are tried, and at most one per language is used. Lockfiles are never merged, because each can describe a different install.
+
+1. If `package.json` has a valid `packageManager`, such as `pnpm@9.1.0`, that manager's lockfile is used when it lists packages.
+2. Otherwise, among the lockfiles that list packages, the one that covers most of the declared packages is used.
+3. If that is a tie, the fixed order decides: npm, Yarn, pnpm, and uv, Poetry, Pipfile.
+
+An empty or broken lockfile never hides one that works, or the packages declared in `package.json` or `requirements.txt`. With several lockfiles, the report names the one it used, the others and the reason. If two could apply and nothing says which, the report calls the result partial. A name that any lockfile takes from a private registry is never looked up.
+
+As in npm, an entry in `optionalDependencies` replaces an entry of the same name in `dependencies`. Workspaces are covered through the root lockfile. Without one, their own files are not read, and the report says so.
 
 ### About this project
 
@@ -193,18 +205,18 @@ When a scan needs a kind of data for the first time, the server searches Produck
 | Through Produck | Used for | What we have seen |
 | --- | --- | --- |
 | OSV | Published advisories | Works with `PRODUCK_API_KEY` |
-| GitHub, public repository | Archived status, as context only | Has worked, but often fails or is refused |
+| GitHub, public repository | Archived status, as context only | Worked earlier. On 1 January 2027 it failed for every repository we tried, [inside Produck](produck-check.md) |
 | GitHub, public issues | Public discussion, in investigations | Has worked. We found no related issue |
 | Exa web search | Security reports in investigations, and project pages | Works. May use paid credits |
 | GitHub releases, tags, global advisories | Matching releases and source tags, second advisory source | Refused. Need a GitHub account connected in Produck |
 
-The [latest saved scan](traces/latest-live-scan.json) of four old npm packages found known advisories in all four in 8.6 seconds. It used 2 Produck searches, 7 Produck calls and 4 direct npm reads. OSV answered every lookup. All three GitHub calls failed, two of them with HTTP 502, and the retry did not help. An [earlier scan](traces/final-stack.json) did get one GitHub answer, so expect it to vary.
+The [latest saved scan](traces/iisor-final-stack.json) of four old npm packages found known advisories in all four in 9.5 seconds. It used 2 Produck searches, 7 Produck calls and 4 direct npm reads. OSV answered every lookup. All three GitHub calls failed, two of them with HTTP 502. An [earlier scan](traces/final-stack.json) did get one GitHub answer, so expect it to vary.
 
-The [latest repository scan](traces/latest-repository.json), of `surikov/webaudiofont`, covered 20 packages in 20.8 seconds. It found four packages with known advisories and one suspicious release. Five packages were incomplete. One Produck call looked up all 20 advisories: 147 KB was read in the sandbox and 41 KB came back. The [probe notes](produck-check.md) list every service we tried.
+The [latest repository scan](traces/iisor-final-repository.json), of `surikov/webaudiofont`, covered 18 packages in 20 releases, in 17.9 seconds. Two packages have known advisories, in two releases each. One more package has a suspicious release, and five are incomplete. One Produck call looked up the advisories of all 20 releases. The [probe notes](produck-check.md) list every service we tried.
 
 IISOR dynamically discovers and validates available services within an approved set of defensive capabilities. The server asks Produck at runtime which service and route fit a goal, and whether we have access. The goals and the routes it may accept are a fixed list, so it cannot invent a new operation. If OSV is unavailable, the scan can look for a match in GitHub's advisories, but that alone never counts as a complete check.
 
-A read that fails with 502, 503 or 504 is retried once. The report counts a recovery only if the retry worked. No live scan has had one so far.
+A failed GitHub read names its cause, such as "account connection required", "access refused, HTTP 403" or "provider error, HTTP 502". A read that fails with 502, 503 or 504 is retried once. The report counts a recovery only if the retry worked. No live scan has had one so far.
 
 ### Direct routes
 
@@ -248,6 +260,31 @@ The first matching row decides the verdict:
 | Incomplete | The advisory check did not finish, or one of the first two signals or the install script signal could not be decided |
 | Suspicious release | The score is 40 or more |
 | Below threshold | The score is under 40. This is not a safety claim |
+
+### What the headline says
+
+A verdict describes one release. The headline describes the whole scan, and the browser, the receipt, the downloaded summary and the MCP answer all take it from [the same code](src/lib/report/outcome.ts). It never hides a gap or a small change:
+
+| Headline | When |
+| --- | --- |
+| "2 packages need review" | A known advisory or a suspicious release |
+| "Changes observed below the alert threshold" | Something changed, but no release reached 40 points |
+| "No signals found in completed checks" | Every check of every entry finished, apart from those a replay turns off |
+| "No advisories found in the releases checked" | All advisory lookups finished, but some release checks did not |
+| "Partial results: …" | Dependencies or checks are missing |
+| "Insufficient evidence to assess this project" | No check finished |
+
+Missing coverage is repeated under every headline, including one with findings. A replay also says that advisory checks were unavailable. The Simple view says the same in plainer words.
+
+### What the numbers count
+
+| Word | Meaning |
+| --- | --- |
+| Unique package | One name in one ecosystem. PyPI spellings such as `Demo_Lib` and `demo-lib` are one package |
+| Resolved release | One package at one exact version |
+| Dependency entry | One line of the result. Two Python conditions, or two declared ranges, can share a release |
+
+Headlines and the receipt count unique packages. The four verdict counts and the coverage list count entries.
 
 ## Results
 

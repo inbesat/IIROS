@@ -67,6 +67,6 @@ test("status text never claims a result that did not arrive", () => {
 test("a replay trace says so in its filename", () => {
   const last = loadSample("replay").events.at(-1)!;
   assert.ok(last.type === "trace_ready");
-  assert.match(traceFilename(last.payload, true), /^phantomsbom-replay-trace-[\da-f-]+\.json$/);
-  assert.match(traceFilename(last.payload, false), /^phantomsbom-trace-[\da-f-]+\.json$/);
+  assert.match(traceFilename(last.payload, true), /^iisor-replay-trace-[\da-f-]+\.json$/);
+  assert.match(traceFilename(last.payload, false), /^iisor-trace-[\da-f-]+\.json$/);
 });

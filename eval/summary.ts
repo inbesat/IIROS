@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util";
 import { finding, type Detection } from "../src/lib/agent/pipeline.ts";
 import type { AdvisoryCheck, ReleaseEvidence } from "../src/lib/schemas/ports.ts";
 import type { PackageFinding } from "../src/lib/schemas/scan.ts";
@@ -55,5 +56,20 @@ export function maskEmails() {
 /** Verdict and score from saved evidence, through the same code the app uses. */
 export function rescore(evidence: ReleaseEvidence, check: AdvisoryCheck | null, ports: Detection) {
   const f = finding(ports, evidence, check, []);
-  return { verdict: f.verdict, score: f.takeoverRiskScore, signals: f.behavioralSignals, couldNotCheck: f.couldNotCheck };
+  return { verdict: f.verdict, score: f.takeoverRiskScore, signals: f.behavioralSignals, couldNotCheck: f.couldNotCheck, advisoryCoverage: f.advisoryCoverage };
+}
+
+type SavedCase = { name: string; verdict: string; score: number; behavioralSignals: unknown; couldNotCheck: unknown; advisoryCoverage?: string };
+type SavedEvidence = { name: string; evidence: ReleaseEvidence; check: AdvisoryCheck | null };
+
+/** Names each saved case that today's code reads differently, with the fields that differ. */
+export function recheck(cases: SavedCase[], saved: SavedEvidence[], ports: Detection): string[] {
+  return cases.flatMap(c => {
+    const e = saved.find(s => s.name === c.name);
+    if (!e) return [c.name + ": no saved evidence"];
+    const now = rescore(e.evidence, e.check, ports);
+    const before = { verdict: c.verdict, score: c.score, signals: c.behavioralSignals, couldNotCheck: c.couldNotCheck, advisoryCoverage: c.advisoryCoverage };
+    const fields = (Object.keys(before) as (keyof typeof before)[]).filter(field => !isDeepStrictEqual(now[field], before[field]));
+    return fields.length ? [c.name + ": " + fields.join(", ")] : [];
+  });
 }
