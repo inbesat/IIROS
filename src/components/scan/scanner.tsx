@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { ProduckTraceExport, SSEStreamEvent } from "../../lib/schemas/scan.ts";
+import { Brand } from "../brand/logo.tsx";
 import { GlassHeader } from "../findings/glass-header.tsx";
 import { ModeBanner } from "../findings/mode-banner.tsx";
 import { CrowdHero } from "../hero/crowd-hero.tsx";
@@ -97,7 +98,7 @@ export function Scanner({ children }: { children: ReactNode }) {
       {/* The landing is the hero alone; the bar returns once a scan starts. */}
       {started && (
         <GlassHeader>
-          <p className="text-lg font-semibold" title="Is It Really Opensource?">IISOR</p>
+          <Brand />
           <Link href="/?sample=mixed" className="header-link">Sample reports</Link>
         </GlassHeader>
       )}
@@ -118,10 +119,10 @@ export function Scanner({ children }: { children: ReactNode }) {
               <div className="progress">
                 {isActive(state) && (
                   <ProgressiveFluxLoader value={progressOf(state)} phases={scanPhases} ariaLabel="Scan progress"
-                    className="scan-loader" textClassName="text-xl sm:text-2xl" />
+                    className="scan-loader max-w-none!" textClassName="text-xl sm:text-2xl" />
                 )}
                 <Provisional events={state.events} />
-                <Activity events={state.events} />
+                <Activity events={state.events} ended={!isActive(state)} />
               </div>
             )}
           </>

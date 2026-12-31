@@ -1,6 +1,7 @@
 "use client";
 
 import { type ReactNode, useEffect, useRef } from "react";
+import { LogoMark } from "../brand/logo.tsx";
 
 /**
  * Landing hero: the heading, the scan form as the composer, and a crowd of walkers below it. Every few seconds a
@@ -69,6 +70,7 @@ export function CrowdHero({ children, composer, paused = false }: { children: Re
     const canvas = $<HTMLCanvasElement>(".ch-fx");
     const ctx = canvas.getContext("2d");
     const crowd = $<HTMLDivElement>(".ch-crowd");
+    const composerBox = $<HTMLDivElement>(".ch-composer");
     const beacon = $<HTMLDivElement>(".ch-beacon");
     const tile = $<HTMLDivElement>(".ch-btile");
     const cbox = $<HTMLDivElement>(".ch-cbox");
@@ -80,19 +82,24 @@ export function CrowdHero({ children, composer, paused = false }: { children: Re
     const alpha = (a: number) => `rgba(${ac},${a})`;
 
     // Geometry is measured, not hardcoded, because the composer changes height with its mode and the page width.
-    let w = 0, lt = 0, k = 1, crowdTop = 0, crowdH = 1, originY = 0;
+    let w = 0, lt = 0, k = 1, crowdTop = 0, crowdH = 1, originY = 0, floor = 0;
+    let redraw = () => {};
     const size = () => {
       w = h.clientWidth; lt = h.clientHeight;
       crowdTop = crowd.offsetTop; crowdH = crowd.clientHeight || 1;
       // Walkers scale with the narrower of the stage width and the crowd's height.
       k = Math.min(1, Math.max(0.45, Math.min(w / 1240, crowdH / 330)));
       originY = beacon.offsetTop + beacon.offsetHeight / 2;
+      // The highest a label's lower edge may go, so the form never covers it.
+      floor = composerBox.offsetTop + composerBox.offsetHeight + 46;
       canvas.width = w * dpr; canvas.height = lt * dpr;
       ctx?.setTransform(dpr, 0, 0, dpr, 0, 0);
+      redraw();
     };
     size();
     const observer = new ResizeObserver(size);
     observer.observe(h);
+    observer.observe(composerBox);
 
     const fade = (p: Walker) =>
       `blur(${Math.max(0, (74 - p.t) * 0.045).toFixed(2)}px) brightness(${(0.38 + 0.42 * p.depth).toFixed(2)}) saturate(${(0.5 + 0.5 * p.depth).toFixed(2)})`;
@@ -346,10 +353,10 @@ export function CrowdHero({ children, composer, paused = false }: { children: Re
         if (age >= 7.1) { tip.p = null; continue; }
         if (draw) {
           const [hx, hy] = head(p);
-          tip.hx = hx; tip.ty = hy - p.h * 0.21 - 14;
+          tip.hx = hx; tip.ty = Math.max(floor, hy - p.h * 0.21 - 14);
           let lift = 0;
           for (const other of tips)
-            if (other !== tip && other.p && other.t0 < tip.t0 && Math.abs(other.hx - hx) < 350 * k && Math.abs(other.ty - tip.ty) < 46) lift = -46;
+            if (other !== tip && other.p && other.t0 < tip.t0 && Math.abs(other.hx - hx) < 350 * k && Math.abs(other.ty - tip.ty) < 46) lift = tip.ty - 46 < floor ? 46 : -46;
           tip.ly += (lift - tip.ly) * Math.min(1, dt * 8);
           tip.tip.style.transform = `translate(${hx.toFixed(1)}px,${(tip.ty + tip.ly).toFixed(1)}px)`;
           // Keep the label inside the stage on narrow screens; the arrow still points at the walker.
@@ -373,7 +380,8 @@ export function CrowdHero({ children, composer, paused = false }: { children: Re
         tick(i / 60, 1 / 60, false);
         if (i > 420 && tips.filter(t => t.p).length > 1 && tips.some(t => t.p && i / 60 - t.t0 > 3.32 && i / 60 - t.t0 < 3.4)) break;
       }
-      tick(i / 60, 0, true);
+      redraw = () => tick(i / 60, 0, true);
+      redraw();
       h.dataset.still = "";
     } else {
       let last = performance.now(), clock = 0;
@@ -416,7 +424,7 @@ export function CrowdHero({ children, composer, paused = false }: { children: Re
         {children}
       </div>
       <div className="ch-composer">{composer}</div>
-      <div className="ch-beacon" aria-hidden="true"><div className="ch-btile">I</div></div>
+      <div className="ch-beacon" aria-hidden="true"><div className="ch-btile"><LogoMark /></div></div>
       <div className="ch-compose" aria-hidden="true">
         <div className="ch-cen"><div className="ch-cbox"><span className="ch-lab" /><span className="ch-txt" /><i className="ch-caret" /></div></div>
       </div>

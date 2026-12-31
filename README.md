@@ -1,3 +1,5 @@
+<img src="src/app/icon.svg" alt="IISOR logo" width="72">
+
 # IISOR
 
 **See what changed in a dependency release before you upgrade.**

@@ -99,12 +99,12 @@ export function stages(events: SSEStreamEvent[]): Stage[] {
 
 const phaseStatus = { running: "Started", completed: "Done", warning: "Warning" };
 
-export function Activity({ events }: { events: SSEStreamEvent[] }) {
+export function Activity({ events, ended = false }: { events: SSEStreamEvent[]; ended?: boolean }) {
   const calls = events.filter(e => ["mcp_search", "mcp_execute", "direct_call"].includes(e.type)).length;
   return (
     <details open className="activity">
       <summary><h2 className="inline text-xl font-semibold">Agent activity</h2> <span className="text-muted">{plural(calls, "call")}</span></summary>
-      {events.length === 0 ? <p className="mt-3 text-muted">Waiting for the first update.</p> : (
+      {events.length === 0 ? <p className="mt-3 text-muted">{ended ? "No updates arrived." : "Waiting for the first update."}</p> : (
         <ol>
           {stages(events).map((s, i) => (
             <li key={i} className="activity-stage">
