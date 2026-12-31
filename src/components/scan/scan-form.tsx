@@ -81,7 +81,7 @@ export function ScanForm({ rejection, onScan, onReplay }: {
               {uploaded ? `Will be read as ${fields.filename}. Choose or drop another file to replace it.` : `A ${names} file.`}
             </p>
             {/* Covers the box, so the browser handles clicks, the keyboard and dropped files itself. */}
-            <input id={id + "file"} type="file" accept=".json,.txt" {...described}
+            <input id={id + "file"} type="file" accept=".json,.txt,.lock,.yaml,.yml" {...described}
               aria-describedby={[error && id + "error", id + "file-note"].filter(Boolean).join(" ")}
               onChange={e => {
                 const file = e.target.files?.[0];

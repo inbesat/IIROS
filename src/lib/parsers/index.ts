@@ -1,56 +1,16 @@
 import { LIVE_REPO_URL, loadPreset } from "../agent/presets.ts";
-import { NOT_FOUND, packageName, version as versionText } from "../mcp/io.ts";
+import { NOT_FOUND } from "../mcp/io.ts";
 import { packageKey } from "../schemas/ports.ts";
-import type { Dependency, MetadataRequest, ParsedInput, ScanContext } from "../schemas/ports.ts";
+import type { Dependency, ParsedInput, ScanContext } from "../schemas/ports.ts";
 import type { ScanRequest } from "../schemas/scan.ts";
+import { Collector, entriesOf, isObject, NPM_EXACT, pythonName, readJson, REGISTRY, resolveAlias, text,
+  type Collected, type Filename, type Json } from "./collector.ts";
+import { parsePipfileLock, parsePnpmLock, parsePoetryLock, parseUvLock, parseYarnLock } from "./lockfiles.ts";
 
-type Filename = Extract<MetadataRequest, { source: "raw.githubusercontent.com" }>["filename"];
-type Collected = { dependencies: Dependency[]; unsupported: number; invalid: number };
 /** unreadable names repository files that exist or may exist but could not be used. */
 export type ParsedRepository = ParsedInput & { unreadable?: string[] };
-type Entry = Pick<Dependency, "ecosystem" | "name" | "version" | "declaredRange" | "isDirect" | "versionSource" | "declaration">;
-type Json = Record<string, unknown>;
 
 const ENTRY_LIMIT = 500;
-const NPM_EXACT = /^[=v]*(\d+\.\d+\.\d+(?:-[\w.-]+)?(?:\+[\w.-]+)?)$/;
-const REGISTRY = "https://registry.npmjs.org/";
-
-const isObject = (value: unknown): value is Json =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
-const text = (value: unknown) => (typeof value === "string" ? value : null);
-const entriesOf = (value: unknown) => (isObject(value) ? Object.entries(value) : []);
-
-function readJson(filename: Filename, content: string): Json {
-  let value: unknown;
-  try { value = JSON.parse(content); } catch { /* The parser's message can quote the file. */ }
-  if (!isObject(value)) throw new Error(filename + " is not a JSON object");
-  return value;
-}
-
-class Collector {
-  readonly result: Collected = { dependencies: [], unsupported: 0, invalid: 0 };
-  readonly sourceFile: Filename;
-  constructor(sourceFile: Filename) { this.sourceFile = sourceFile; }
-
-  add(entry: Entry) {
-    if ((entry.declaration?.length ?? 0) > 512 || !packageName.safeParse(entry.name).success || entry.name.startsWith("_") ||
-        (entry.version !== null && !versionText.safeParse(entry.version).success) ||
-        (entry.declaredRange?.length ?? 0) > 512) this.result.invalid++;
-    else this.result.dependencies.push({ ...entry, sourceFile: this.sourceFile });
-  }
-
-  addLocked(name: string, version: string | null, declaredRange: string | null, isDirect: boolean) {
-    const exact = version && NPM_EXACT.exec(version)?.[1];
-    if (exact) this.add({ ecosystem: "npm", name, version: exact, declaredRange, isDirect, versionSource: "lock" });
-    else this.result.invalid++;
-  }
-}
-
-/** "npm:real@range" installs a different package under a local name. */
-function resolveAlias(name: string, range: string): [name: string, range: string] {
-  const alias = /^npm:((?:@[^/@]+\/)?[^/@]+)(?:@(.*))?$/.exec(range);
-  return alias ? [alias[1], alias[2] ?? "*"] : [name, range];
-}
 
 function parsePackageJson(content: string): Collected {
   const manifest = readJson("package.json", content);
@@ -165,7 +125,7 @@ function parseRequirements(content: string): Collected {
     if (!match) { collector.result.invalid++; continue; }
     const pin = /^={2,3}\s*([0-9][\w.+!-]*)$/.exec(match[2].trim())?.[1] ?? null;
     collector.add({ ecosystem: "PyPI", declaration: requirement + (marker ? " ; " + marker : ""),
-      name: match[1].toLowerCase().replace(/[-_.]+/g, "-"), version: pin,
+      name: pythonName(match[1]), version: pin,
       declaredRange: [match[2].trim(), marker && "; " + marker].filter(Boolean).join(" ") || null, isDirect: true, versionSource: pin ? "exact" : "range" });
   }
   // Names on a private index may be confidential, and PyPI may hold unrelated packages with the same names.
@@ -178,6 +138,8 @@ function parseRequirements(content: string): Collected {
 
 const parsers: Record<Filename, (content: string) => Collected> = {
   "package.json": parsePackageJson, "package-lock.json": parsePackageLock, "requirements.txt": parseRequirements,
+  "yarn.lock": parseYarnLock, "pnpm-lock.yaml": parsePnpmLock, "poetry.lock": parsePoetryLock, "uv.lock": parseUvLock,
+  "Pipfile.lock": parsePipfileLock,
 };
 
 function finish(...parts: Collected[]): ParsedInput {
@@ -193,6 +155,12 @@ function finish(...parts: Collected[]): ParsedInput {
     invalid: total("invalid"), truncated: Math.max(0, all.length - ENTRY_LIMIT) } };
 }
 
+/** Requirements the lockfile does not already answer: another package, or another exact version. */
+function notLocked(requirements: Dependency[], locked: Dependency[]) {
+  const versions = Map.groupBy(locked, d => d.name);
+  return requirements.filter(r => !versions.get(r.name)?.some(d => r.version === null || d.version === r.version));
+}
+
 async function parseRepository(url: string, ctx: ScanContext): Promise<ParsedRepository> {
   const unreadable: string[] = [];
   const [, owner, name] = new URL(url).pathname.split("/");
@@ -205,8 +173,12 @@ async function parseRepository(url: string, ctx: ScanContext): Promise<ParsedRep
     unreadable.push(filename);
     return null;
   };
-  const [lock, python] = await Promise.all([read("package-lock.json"), read("requirements.txt")]);
-  const found = [lock ?? await read("package.json"), python].filter(part => part !== null);
+  /** The first file in this order that could be used. */
+  const first = async (...files: Filename[]) => (await Promise.all(files.map(read))).find(part => part !== null) ?? null;
+  const npm = async () => await read("package-lock.json") ?? await first("yarn.lock", "pnpm-lock.yaml") ?? await read("package.json");
+  const [javascript, python, requirements] = await Promise.all([npm(), first("uv.lock", "poetry.lock", "Pipfile.lock"), read("requirements.txt")]);
+  if (python && requirements) requirements.dependencies = notLocked(requirements.dependencies, python.dependencies);
+  const found = [javascript, python, requirements].filter(part => part !== null);
   if (!found.length) throw new Error("No supported manifest could be read from the repository");
   return { ...finish(...found), unreadable: unreadable.sort() };
 }

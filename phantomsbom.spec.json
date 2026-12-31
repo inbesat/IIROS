@@ -144,7 +144,7 @@
     "ScanRequest": {
       "inputType": "github_url | manifest_text | preset",
       "githubUrl": "string (optional)",
-      "manifestFilename": "package.json | package-lock.json | requirements.txt (optional)",
+      "manifestFilename": "package.json | package-lock.json | requirements.txt | yarn.lock | pnpm-lock.yaml | poetry.lock | uv.lock | Pipfile.lock (optional)",
       "manifestContent": "string (optional)",
       "presetId": "preset-axios-replay | preset-vulnerable-stack | preset-live-repo (optional)",
       "options": {

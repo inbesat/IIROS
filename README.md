@@ -10,7 +10,7 @@ PhantomSBOM reviews npm and Python releases for changes like these. It looks up 
 
 It gives you a reason to look at a release. It does not decide whether a release can be trusted.
 
-- **Input:** a public GitHub repository, an uploaded or pasted `package-lock.json`, `package.json` or `requirements.txt`, or a preset.
+- **Input:** a public GitHub repository, an uploaded or pasted dependency file, or a preset. For npm packages: `package.json`, `package-lock.json`, `yarn.lock` or `pnpm-lock.yaml`. For Python: `requirements.txt`, `uv.lock`, `poetry.lock` or `Pipfile.lock`.
 - **Output:** a report with verdicts, signals, gaps, a suggested next step and a trace of every outside call.
 - **Metadata only.** It does not download package archives, install dependencies or run scanned code.
 
@@ -82,7 +82,7 @@ The team has deployed the app on Render. It redeploys when `main` changes, and i
 
 ## How a scan works
 
-1. **Manifest.** Read the entries and their exact versions. A repository is read at its default branch, in the root folder only. If `package-lock.json` can be read, `package.json` is not used.
+1. **Manifest.** Read the entries and their exact versions. A repository is read at its default branch, in the root folder only. A lockfile is used before the file it was made from, in this order: `package-lock.json`, `yarn.lock`, `pnpm-lock.yaml`, then `package.json`. For Python the first of `uv.lock`, `poetry.lock` and `Pipfile.lock` is read, and `requirements.txt` adds only what that lockfile does not cover.
 2. **Advisories.** Ask Produck about each exact version, within the call budget.
 3. **Release metadata.** Compare up to 15 releases with up to 10 earlier stable versions on the same major line.
 4. **Investigation.** Look for GitHub releases and issues about suspicious releases. You can also ask for this from the evidence panel.
