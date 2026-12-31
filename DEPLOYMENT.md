@@ -4,7 +4,7 @@ Nothing has been deployed yet. A person follows these steps after the release PR
 
 ## Before you make it public
 
-1. **Protect the Produck credits.** The app has no login. A large scan can use 80 Produck calls, so one visitor can use the daily limit of 1,000 calls, or a 500-credit free plan, within minutes. Share the link privately, or put a login in front of it at the host. Watch the credit balance during the demo.
+1. **Protect the Produck credits.** A large scan can use 80 Produck calls, so one visitor can use the daily limit of 1,000 calls, or a 500-credit free plan, within minutes. Set `DEMO_PASSWORD` as described under [Password](#password). Without it the app has no login. Watch the credit balance during the demo.
 2. **Set the spend limits** listed under [Spending](#spending). The code cannot set them.
 3. **Decide about the Git history.** Older commits of `fixtures/axios-replay.ts` contain two real email addresses, which are also in npm's public records and news reports. Commits also show their authors' addresses. Making the repository public publishes both. Removing them means rewriting history, which the whole team must agree on.
 
@@ -33,8 +33,21 @@ Set these at the host. Never commit them.
 | `MODEL_ID` | `openai/gpt-oss-20b` | Same |
 | `PHANTOM_SINGLE_PROCESS` | `1` | Reviews and alert previews are off |
 | `ALERTS_ENABLED` | `false` | Alerts are off |
+| `DEMO_PASSWORD` | Secret, long and random | Anyone with the link can use the app |
 
 Leave `DISCORD_WEBHOOK_URL` unset. No sender exists, so approving an alert never sends anything.
+
+## Password
+
+When `DEMO_PASSWORD` is set, every page, file and API route asks for the user name `demo` and that password. Everything else works as before. An empty value means no login. Restart after changing it.
+
+- **Use HTTPS.** Basic Auth sends the password with every request, and only HTTPS hides it.
+- **Use a long random password.** Wrong guesses are not limited. For example, run `node -p "crypto.randomBytes(18).toString('base64url')"`.
+- **Type it into the browser's login box.** An address like `https://demo:password@host` leaves the password in the browser history and stops scans from starting.
+- **Check the host's health check.** An HTTP check gets 401. Use a port check instead, or one that accepts 401.
+- **Everyone shares one login.** To shut people out, change the password and restart. Browsers have no log out button, so close the browser to end a session.
+
+The app never logs the password or puts it in a response or trace.
 
 ## Deploy
 
@@ -52,7 +65,7 @@ Any host that meets the table works. On Render, for example, create a web servic
 
 ## Check the deployment
 
-1. The page loads over HTTPS.
+1. The page loads over HTTPS. It asks for the login first, and a wrong password gets 401.
 2. The Axios replay shows REPLAY, 1 suspicious release and 1 incomplete.
 3. The Old npm stack preset finishes with known advisories. This uses Produck calls.
 4. Investigate further on lodash finishes. "Explanation uses signal rules" means Groq was not used.
@@ -88,6 +101,7 @@ Plan details were read on 2026-12-31. Produck does not say on its pricing page h
 | --- | --- |
 | 12 scan requests a minute for the whole server, including invalid ones | The 13th got 429 |
 | 3 scans at once | The 4th got 429 |
+| Login on every page, file and API route while `DEMO_PASSWORD` is set | 401 without it |
 | 1 MiB per scan, 4 KiB per review request | Larger requests got 400 |
 | JSON only on every route, and the page's own origin for reviews and alerts | Others got 400 |
 | No choice of provider, model or address in a request | Got 400 |
@@ -102,6 +116,7 @@ The limits are shared, not per visitor, so one person can block everyone else. T
 - [ ] The repository has a README and a licence. It has neither today
 - [ ] Produck credits are enough for the demo and judging
 - [ ] A Groq limit is set, or the account is on the free plan
+- [ ] `DEMO_PASSWORD` is set at the host, and shared only with people who need it
 - [ ] Keys are set at the host only, `ALERTS_ENABLED` is `false` and the instance count is 1
 - [ ] Every step under "Check the deployment" passes on the public address
 - [ ] Someone has tried one rollback

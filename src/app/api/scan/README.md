@@ -8,6 +8,8 @@ Send a fetch POST to /api/scan with Content-Type application/json. Use the ScanR
 
 A malformed or oversized request returns HTTP 400 JSON with a message. A busy server returns 429 JSON. For HTTP 200, consume text/event-stream until EOF. The live route runs the merged P2 modules. It cannot load samples or inject a runner through a request. Use samples/index.ts in SAMPLE mode for UI work. The integration tests demonstrate both successful and incomplete transcripts using server-injected adapters.
 
+When DEMO_PASSWORD is set, every route first asks for HTTP Basic Auth and answers 401 in plain text without it. The page's own fetch calls need no change, because the browser repeats the login it was given. Other clients send the user name demo and the password.
+
 ## Reading the stream
 
 The following example uses the existing schemas. Pass an AbortController signal to fetch and abort it on Stop. Treat all payload strings as plain text.
