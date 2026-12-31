@@ -1,4 +1,4 @@
-# PhantomSBOM UI plan
+# IISOR UI plan
 
 P3 frontend, Phase 1. Based on main at `fff9dc5` and the 1.2 contracts. Phase 2 built the findings page. Phase 3 built the inputs, scan states, activity and trace download. Phase 4 built the investigation and Discord sections.
 
@@ -47,7 +47,7 @@ The check receipt is stamped "Needs review", "Nothing found", "Not fully checked
 
 ```text
 +--------------------------------------------------------------------+
-| PhantomSBOM     [ SAMPLE: invented data ] or [ REPLAY: cutoff ... ]|
+| IISOR           [ SAMPLE: invented data ] or [ REPLAY: cutoff ... ]|
 | Input: Repository URL | Manifest | Preset             Scan / Stop  |
 +--------------------------------------------------------------------+
 | Target, scan time, status, brief                                   |

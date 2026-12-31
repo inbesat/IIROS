@@ -1,10 +1,10 @@
-# PhantomSBOM
+# IISOR
 
 **See what changed in a dependency release before you upgrade.**
 
 An advisory describes a problem someone has already found. A compromised release can be installed before that happens. On 31 March 2026, two compromised axios versions were published to npm and later removed. Their release metadata had already changed: a different publishing method, and a new dependency only hours old with an install script.
 
-PhantomSBOM reviews npm and Python releases for changes like these. It looks up published advisories through [Produck](https://agentic.tryproduck.com), compares each release with earlier ones, and shows the evidence next to a list of what it could not check.
+IISOR (short for "Is It Really Opensource?") reviews npm and Python releases for changes like these. It looks up published advisories through [Produck](https://agentic.tryproduck.com), compares each release with earlier ones, and shows the evidence next to a list of what it could not check.
 
 ![Report for the Old npm stack preset: four packages need review](demo/screenshots/desktop-findings.png)
 
@@ -20,6 +20,8 @@ It gives you a reason to look at a release. It does not decide whether a release
 | ![Produck search and call entries during a live scan](demo/screenshots/progress.png) | ![REPLAY evidence for axios 1.14.1, with before and after values](demo/screenshots/replay.png) |
 | **Project summary for a repository scan** | **Follow-up investigation** |
 | ![AI-written project summary with unverified project links](demo/screenshots/repository.png) | ![Investigation result with gaps, reason for stopping and next step](demo/screenshots/desktop-investigation.png) |
+
+The project was first called PhantomSBOM. That name remains in the repository address, saved traces, trace file names, some internal identifiers and older team notes.
 
 More detail: [project write-up](demo/write-up.md), [evaluation](eval/README.md), [scan API](src/app/api/scan/README.md), [trace examples](traces/README.md), [final audit](FINAL-AUDIT.md).
 
@@ -116,7 +118,7 @@ The team has deployed the app on Render. It redeploys when `main` changes, and i
 The app is also an MCP server, at `/api/mcp`. For Claude Code, against a local server:
 
 ```sh
-claude mcp add --transport http phantomsbom http://localhost:3000/api/mcp
+claude mcp add --transport http iisor http://localhost:3000/api/mcp
 ```
 
 For protected servers use your client’s secret store for HTTP Basic authentication as `demo`. Keep credentials out of commands, URLs and recordings.
@@ -198,7 +200,7 @@ The [latest saved scan](traces/latest-live-scan.json) of four old npm packages f
 
 The [latest repository scan](traces/latest-repository.json), of `surikov/webaudiofont`, covered 20 packages in 20.8 seconds. It found four packages with known advisories and one suspicious release. Five packages were incomplete. One Produck call looked up all 20 advisories: 147 KB was read in the sandbox and 41 KB came back. The [probe notes](produck-check.md) list every service we tried.
 
-PhantomSBOM dynamically discovers and validates available services within an approved set of defensive capabilities. The server asks Produck at runtime which service and route fit a goal, and whether we have access. The goals and the routes it may accept are a fixed list, so it cannot invent a new operation. If OSV is unavailable, the scan can look for a match in GitHub's advisories, but that alone never counts as a complete check.
+IISOR dynamically discovers and validates available services within an approved set of defensive capabilities. The server asks Produck at runtime which service and route fit a goal, and whether we have access. The goals and the routes it may accept are a fixed list, so it cannot invent a new operation. If OSV is unavailable, the scan can look for a match in GitHub's advisories, but that alone never counts as a complete check.
 
 A read that fails with 502, 503 or 504 is retried once. The report counts a recovery only if the retry worked. No live scan has had one so far.
 

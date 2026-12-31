@@ -21,14 +21,15 @@ The limit is three minutes. Rehearse on the final build before recording.
 3. Connect your coding agent off camera and check that it lists both tools. For Claude Code:
 
    ```powershell
-   claude mcp add --transport http phantomsbom http://localhost:3000/api/mcp
+   claude mcp add --transport http iisor http://localhost:3000/api/mcp
    ```
 
 4. Open the agent in a new, empty folder with a clean screen. Record that window and the browser window only. Never show `.env.local`, the server terminal, account details or the developer tools.
-5. Use a browser window of 1440 x 900 or larger. Hide bookmarks, notifications and other tabs.
-6. Before recording the browser part, run the Old npm stack scan and a scan of `https://github.com/surikov/webaudiofont` in two tabs. Leave both reports open. A review session lasts 15 minutes, so record shot 6 within that time.
-7. Open [eval/README.md](../eval/README.md) on GitHub in another tab, scrolled to "Results".
-8. In rehearsal, a package check and the Old npm stack scan each took under 10 seconds, and the repository scan about 21. If you trim a wait, add the caption "Wait trimmed".
+5. A full page load plays the IISOR intro. Keep it for shot 1 only. In every other tab, press Escape to skip it before recording.
+6. Use a browser window of 1440 x 900 or larger. Hide bookmarks, notifications and other tabs.
+7. Before recording the browser part, run the Old npm stack scan and a scan of `https://github.com/surikov/webaudiofont` in two tabs. Leave both reports open. A review session lasts 15 minutes, so record shot 6 within that time.
+8. Open [eval/README.md](../eval/README.md) on GitHub in another tab, scrolled to "Results".
+9. In rehearsal, a package check and the Old npm stack scan each took under 10 seconds, and the repository scan about 21. If you trim a wait, add the caption "Wait trimmed".
 
 The agent's check and the browser scans are separate scans with separate IDs. Never say that the browser shows the agent's scan.
 
@@ -49,17 +50,17 @@ The agent's check and the browser scans are separate scans with separate IDs. Ne
 
 ### 1. The problem (0:00 to 0:15)
 
-- **Preparation:** the home page is open.
-- **Action:** none.
-- **On screen:** "See what changed before you upgrade"
-- **Caption:** PhantomSBOM
-- **Say:** "Coding agents install packages for us. When a release is compromised, the advisory comes later. But the release itself has often already changed. PhantomSBOM checks for that first."
+- **Preparation:** reload the home page, so the intro waits with "Click or press any key to play".
+- **Action:** click once and let the intro play. It takes about three seconds.
+- **On screen:** "IISOR", "Is It Really Opensource?", then "See what ACTUALLY changed!"
+- **Caption:** IISOR
+- **Say:** "Coding agents install packages for us. When a release is compromised, the advisory comes later. But the release itself has often already changed. IISOR checks for that first."
 - **If it fails:** this page needs no service. Reload it.
 
 ### 2. A coding agent calls check_package (0:15 to 0:40)
 
 - **Preparation:** the agent is connected and its window is empty.
-- **Action:** type "I want to add lodash 4.17.20. Check it with PhantomSBOM first. Do not install anything." Let the tool call run.
+- **Action:** type "I want to add lodash 4.17.20. Check it with IISOR first. Do not install anything." Let the tool call run.
 - **On screen:** the `check_package` call, then `stop_and_review` and the advisory IDs
 - **Caption:** Live call through MCP. Nothing is installed.
 - **Say:** "Here an agent wants to add an old lodash. Before it installs anything, it calls our tool, check package. The answer is stop and review. There are four published advisories, and the publisher changed since the previous release."
@@ -76,7 +77,7 @@ The agent's check and the browser scans are separate scans with separate IDs. Ne
 
 ### 4. REPLAY: axios, offline (1:05 to 1:30)
 
-- **Preparation:** a new tab on the home page.
+- **Preparation:** a new tab on the home page, with the intro skipped.
 - **Action:** choose "Preset", keep "Axios replay, 31 March 2026", click "Start replay". Choose "Developer" above the report. Click "View evidence" on axios 1.14.1 and scroll through "What changed". Close it and hold on the 0.30.4 row.
 - **On screen:** the REPLAY banner, "Suspicious release", "Triage score 100 of 100", then "Incomplete" and "Partial score 55 of 100"
 - **Caption, for the whole shot:** REPLAY: offline reconstruction, not a live scan

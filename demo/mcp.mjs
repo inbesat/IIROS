@@ -1,4 +1,4 @@
-// Run against your own local PhantomSBOM server. Never install the example.
+// Run against your own local IISOR server. Never install the example.
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { writeFile } from "node:fs/promises";
