@@ -95,8 +95,9 @@ function link(value: unknown, base: string, type: "issues" | "releases") {
   return new URL(value).href === value ? value : null;
 }
 
+/** requested: a person asked for this review. A scan reads repository records itself, so its own reviews skip that step. */
 export async function investigate(p: PackageFinding, scope: ReturnType<typeof createContext>,
-  allowance = { remaining: INVESTIGATION_CALLS }): Promise<Investigation> {
+  allowance = { remaining: INVESTIGATION_CALLS }, requested = false): Promise<Investigation> {
   const result: Investigation = { innocentExplanation: null, evidenceFor: [], evidenceAgainst: [], notFound: [] };
   const base = p.repoMetadata.repoUrl;
   const match = base?.match(/^https:\/\/github\.com\/([\w.-]+)\/([\w.-]+)$/);
@@ -133,6 +134,20 @@ export async function investigate(p: PackageFinding, scope: ReturnType<typeof cr
       if (!found) result.notFound.push("No matching evidence in the returned " + goal + " page.");
     }
     await explain(p, result, scope);
+    if (!requested) return result;
+    // Last, so a busy investigation gives up this context before the release, the issues or the explanation.
+    const response = await scope.ctx.callDiscovered({ goal: "repository", owner, repo });
+    if (!response.ok) result.notFound.push("GitHub repository unavailable (" + response.reason + ").");
+    else {
+      const { full_name: name, archived } = response.data as { full_name?: unknown; archived?: unknown };
+      if (String(name).toLowerCase() !== (owner + "/" + repo).toLowerCase())
+        result.notFound.push("GitHub now lists this repository under another name.");
+      else if (archived === true)
+        result.evidenceFor.push({ text: "The source repository is archived, so this version may get no fixes.", url: base });
+      else if (archived === false)
+        result.evidenceAgainst.push({ text: "The source repository is public and not archived. This does not verify the release.", url: base });
+      else result.notFound.push("GitHub did not say whether the repository is archived.");
+    }
     return result;
   });
 }

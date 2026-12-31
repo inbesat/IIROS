@@ -3,10 +3,15 @@ import { packageKey, type AdvisoryCheck, type Dependency, type DetectionPorts,
   type ReleaseEvidence, type ScoreResult } from "../schemas/ports.ts";
 import { type DependencyRiskReport, type PackageFinding, type ScanRequest } from "../schemas/scan.ts";
 import { now, type createContext } from "../mcp/context.ts";
+import { markerOf } from "../parsers/marker.ts";
+import type { ParsedRepository } from "../parsers/index.ts";
 import { INVESTIGATION_CALLS, investigate } from "./prompts.ts";
 
 type Scope = ReturnType<typeof createContext>;
-export type Detection = DetectionPorts & { isSuspicious(score: number): boolean };
+export type Detection = Omit<DetectionPorts, "parseInput"> & {
+  parseInput(...input: Parameters<DetectionPorts["parseInput"]>): Promise<ParsedRepository>;
+  isSuspicious(score: number): boolean;
+};
 const essential = /^(LOST_TRUSTED_PUBLISHING|NEW_YOUNG_DEPENDENCY|NEW_INSTALL_SCRIPT):/;
 /** Its message is fixed text written here, so it is safe to show. */
 export class UnreadableInput extends Error {}
@@ -37,6 +42,8 @@ export function finding(ports: Detection, evidence: ReleaseEvidence, check: Advi
   const gaps = unique([...result.missingChecks, ...evidence.couldNotCheck, ...(check?.couldNotCheck ?? [])]);
   if (check && check.coverage !== "full" && !check.couldNotCheck.length) gaps.push("Incomplete advisory lookup");
   if (!d.version) gaps.push("Exact version unknown");
+  const marker = markerOf(d);
+  if (marker) gaps.push("Environment marker not evaluated, so this version may not be installed: " + marker);
   let remediation = ports.suggestFix(d, evidence, advisories);
   if ((gaps.length && remediation.action === "REVIEW_PREVIOUS") ||
       (status === "GREY_INCOMPLETE" && remediation.action === "NO_ACTION")) {
@@ -116,12 +123,15 @@ export async function scan(input: ScanRequest, scope: Scope, ports: Detection): 
       label = "Old npm stack";
       reasons.push("Python manifest unavailable in this preset");
     }
-    const { dependencies, skipped } = await ports.parseInput(input, ctx).catch(() => {
+    const { dependencies, skipped, unreadable = [] } = await ports.parseInput(input, ctx).catch(() => {
       ctx.signal.throwIfAborted();
       throw new UnreadableInput(source.inputType === "github_url"
         ? "No supported manifest could be read from this repository." : "The manifest could not be read.");
     });
     for (const [kind, count] of Object.entries(skipped)) if (count) reasons.push(kind + " entries: " + count);
+    for (const file of unreadable) reasons.push(file + " could not be read");
+    const conditional = dependencies.filter(markerOf).length;
+    if (conditional) reasons.push("Environment markers not evaluated: " + conditional);
     phase(0, "completed", dependencies.length + " dependencies");
     const provider = scope.hasProvider();
     phase(1, provider ? "running" : "warning",

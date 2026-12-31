@@ -87,10 +87,11 @@ export function createScanHandler(options: Options = {}) {
           report.produckTelemetry = {
             mcpToolsLoaded: 2, totalSearchCalls: searchCalls, totalExecuteCalls: executeCalls,
             quirksSelfHealedCount: quirksHealed, estimatedTokensSavedInSandbox: null,
+            // Failed calls stay in the trace and the counts. error_retried means the retry succeeded.
             servicesDynamicallyUsed: [...new Set(trace.events.flatMap(e =>
-              e.type === "mcp_execute" ? e.payload.servicesCalled : []))],
+              e.type === "mcp_execute" && e.payload.status !== "failed" ? e.payload.servicesCalled : []))],
             directServicesUsed: [...new Set(trace.events.flatMap(e =>
-              e.type === "direct_call" ? [e.payload.service] : []))],
+              e.type === "direct_call" && e.payload.status === "success" ? [e.payload.service] : []))],
           };
           // Validate both frames before committing either terminal event.
           const final = encode({ type: "final_report", payload: report });

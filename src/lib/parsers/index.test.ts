@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { fail, fakeReads } from "../../../fixtures/fake-reads.ts";
+import { NOT_FOUND } from "../mcp/io.ts";
 import { ScanRequest } from "../schemas/scan.ts";
 import { parseInput } from "./index.ts";
 
@@ -105,13 +106,24 @@ test("requirements.txt skips includes, editables and URLs", async () => {
 });
 test("a private package index makes every requirement unsupported", async () => {
   for (const option of ["--index-url https://pypi.internal.example/simple", "-i https://x.example/simple",
-    "--extra-index-url=https://x.example/simple", "--find-links ./wheels"]) {
+    "--extra-index-url=https://x.example/simple", "--find-links ./wheels", "--no-index", "--no-index --find-links ./wheels",
+    "--pre --no-index", "--index-url https://pypi.org/simple --no-index", "--pre --extra-index-url https://x.example/simple"]) {
     const result = await parse("requirements.txt", `secret-tool==1.0\n${option}\nother==2.0`);
     assert.deepEqual(brief(result), [], option);
     assert.equal(result.skipped.unsupported, 3, option);
   }
   const official = await parse("requirements.txt", "--index-url https://pypi.org/simple\na==1.0");
   assert.deepEqual(brief(official), ["a@1.0 exact direct"]);
+});
+test("a requirement keeps its environment marker, and a certain entry replaces a conditional one", async () => {
+  const marker = "python_version < '3.8'";
+  const result = await parse("requirements.txt", [`a==1.0 ; ${marker} --hash=sha256:aa`, `b>=1;${marker}`, `c ; ${marker}`,
+    "d==1.0;", `e==1.0 ; ${marker}`, "e==1.0", "f==1.0", `f==1.0 ; ${marker}`,
+    "g==1.0 ; python_version < '3'", "g==2.0 ; python_version >= '3'"].join("\n"));
+  assert.deepEqual(result.dependencies.map(d => [d.name, d.version, d.declaredRange]), [
+    ["a", "1.0", "==1.0 ; " + marker], ["b", null, ">=1 ; " + marker], ["c", null, "; " + marker], ["d", "1.0", "==1.0"],
+    ["e", "1.0", "==1.0"], ["f", "1.0", "==1.0"], ["g", "1.0", "==1.0 ; python_version < '3'"],
+    ["g", "2.0", "==2.0 ; python_version >= '3'"]]);
 });
 
 test("repeated entries collapse, 500 are kept and the rest are counted", async () => {
@@ -147,6 +159,18 @@ test("a repository without a readable lockfile falls back to package.json", asyn
     const { ctx } = fakeReads({ "raw:package-lock.json": missing, "raw:package.json": '{"dependencies":{"a":"^1.0.0"}}' });
     assert.deepEqual(brief(await parseInput(repo, ctx)), ["a@^1.0.0 range direct"]);
   }
+});
+test("a repository names files that failed or were unreadable, and stays silent about missing ones", async () => {
+  const missing = { ...fail("unavailable"), message: NOT_FOUND };
+  const manifest = '{"dependencies":{"a":"^1.0.0"}}';
+  const unreadable = async (files: Record<string, unknown>) => (await parseInput(repo, fakeReads(files).ctx)).unreadable;
+  assert.deepEqual(await unreadable({ "raw:package-lock.json": missing, "raw:requirements.txt": missing, "raw:package.json": manifest }), []);
+  assert.deepEqual(await unreadable({ "raw:package-lock.json": fail("timeout"), "raw:requirements.txt": missing, "raw:package.json": manifest }),
+    ["package-lock.json"]);
+  assert.deepEqual(await unreadable({ "raw:package-lock.json": "{broken", "raw:requirements.txt": fail("unavailable"), "raw:package.json": manifest }),
+    ["package-lock.json", "requirements.txt"]);
+  assert.deepEqual(await unreadable({ "raw:package-lock.json": missing, "raw:requirements.txt": "flask==3.0.0", "raw:package.json": fail("budget") }),
+    ["package.json"]);
 });
 test("a repository with nothing readable is an error, not an empty result", async () => {
   await assert.rejects(parseInput(repo, fakeReads().ctx), /No supported manifest/);
