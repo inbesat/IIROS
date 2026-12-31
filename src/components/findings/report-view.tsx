@@ -1,6 +1,6 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { type ReactNode, useSyncExternalStore } from "react";
 import type { DependencyRiskReport, SSEStreamEvent } from "../../lib/schemas/scan.ts";
 import { Activity, ServicesUsed } from "../scan/activity.tsx";
 import type { Reviews } from "../scan/review-store.ts";
@@ -12,7 +12,7 @@ import { SimpleReport } from "./simple-report.tsx";
 import { groups, headline, modeLabel, reasonText, summaryText, utc } from "./view.ts";
 
 type View = "simple" | "developer";
-type ReportProps = { report: DependencyRiskReport; sample: boolean; events: SSEStreamEvent[]; reviews?: Reviews | string };
+type ReportProps = { report: DependencyRiskReport; sample: boolean; events: SSEStreamEvent[]; reviews?: Reviews | string; about?: ReactNode };
 
 // The choice lasts while the page is open, so the next report opens the same way.
 let chosen: View = "simple";
@@ -45,7 +45,7 @@ export function ReportView(props: ReportProps) {
   );
 }
 
-export function DeveloperReport({ report: r, sample, events, reviews = "Off for sample reports." }: ReportProps) {
+export function DeveloperReport({ report: r, sample, events, reviews = "Off for sample reports.", about }: ReportProps) {
   const total = r.target.totalDependenciesScanned;
   const counts: [string, number, string?][] = [
     ["Known advisory", r.summary.knownAdvisoryPackages, "RED_KNOWN_ADVISORY"],
@@ -66,6 +66,7 @@ export function DeveloperReport({ report: r, sample, events, reviews = "Off for 
           <PackageBlocks verdicts={groups(r.packages).flatMap(g => g.packages).map(p => p.verdict)} />
         </div>
       </div>
+      {about}
 
       <div className="report-grid">
         <div className="min-w-0">

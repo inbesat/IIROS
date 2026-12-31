@@ -87,8 +87,8 @@ The agent's check and the browser scans are separate scans with separate IDs. Ne
 ### 5. Repository scan in the dashboard (1:30 to 1:55)
 
 - **Preparation:** the finished `surikov/webaudiofont` report is open, with "Developer" chosen.
-- **Action:** hold on "About this project", then scroll to the counts and "Findings".
-- **On screen:** "Written by AI from available repository information", "Unverified project links", the four verdict counts
+- **Action:** hold on the headline and receipt, scroll to "About this project" and hold, then scroll to the counts and "Findings".
+- **On screen:** the headline and receipt, "Written by AI from available repository information", "Unverified project links", the four verdict counts
 - **Caption:** Live scan of a public repository
 - **Say:** "You can also scan a whole repository. A model writes a short summary of the project, and it can't touch a verdict. Fixed rules score every package. Here some have published advisories, and some are incomplete because a check couldn't finish."
 - **If it fails:** if the summary is missing, skip its sentence. If the counts differ from rehearsal, describe what is on screen. As a last resort show [the saved screenshot](screenshots/repository.png) and call it saved.

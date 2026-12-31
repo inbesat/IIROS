@@ -13,6 +13,8 @@ const detail: Record<SandboxStage, string> = {
  * always reads "Not uploaded"; the stage only changes the explanation.
  */
 export function SandboxStatus({ repo, stage }: { repo: string | null; stage: SandboxStage }) {
+  // The title above already names the repository, and the result should start high on the page.
+  if (stage === "done") return <p className="text-sm text-muted">{detail.done}</p>;
   return (
     <div className="sandbox" data-state={repo ? "not-uploaded" : "none"} data-stage={stage}>
       <p className="sandbox-line">
