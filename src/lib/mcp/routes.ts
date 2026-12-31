@@ -68,15 +68,19 @@ export function plan(input: DiscoveryRequest): Plan {
 
 export function searchTemplate({ goal, provider, route }: Plan) {
   // No repository names, manifest contents or dependency fields enter discovery.
+  // Search ranks loosely and can omit our approved route, so look that one up by its ID.
+  // approved() checks the answer either way.
   return `async () => {
     const {goal,provider,route} = ${JSON.stringify({ goal, provider, route })};
     const {candidates} = await produck.search(goal, {provider});
     const matches = candidates.filter(c => c.providerId === provider);
     const found = matches.find(c => c.routeId === route);
-    if (!found) return {count:matches.length};
-    const d = await produck.getRoute(route);
+    if (!route || !matches.length) return {count:matches.length};
+    let d;
+    try { d = await produck.getRoute(route); } catch (error) { if (found) throw error; }
+    if (!d) return {count:matches.length};
     return {count:matches.length, route:d.routeId, provider:d.providerId,
-      method:d.method, path:d.path, auth:d.auth_status || found.auth_status,
+      method:d.method, path:d.path, auth:d.auth_status || found?.auth_status,
       params:(d.schema.parameters || []).map(p => ({name:p.name, location:p.in, required:!!p.required,
         values:p.schema?.enum})),
       body:Object.keys(d.card?.requestBody?.properties || {})};

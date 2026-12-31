@@ -2,7 +2,7 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import { createContext, type Dependencies } from "../../lib/mcp/context.ts";
 import { containsSecret, readText } from "../../lib/mcp/io.ts";
-import { investigate } from "../../lib/agent/prompts.ts";
+import { INVESTIGATION_CALLS, investigate } from "../../lib/agent/prompts.ts";
 import { packageKey } from "../../lib/schemas/ports.ts";
 import {
   AlertRequest, InvestigationRequest, InvestigationResponse, type DependencyRiskReport,
@@ -113,7 +113,7 @@ export function createReviewStore(settings: Settings) {
       return error(429, "Scan budget exhausted.");
     // Reserve before awaiting. Concurrent duplicates share one run, and a repeat
     // after a failure keeps the same slot and whatever is left of its eight attempts.
-    review ??= { allowance: { remaining: 8 } };
+    review ??= { allowance: { remaining: INVESTIGATION_CALLS } };
     scan.reviews.set(key, review);
     const current = review.result ??= run(review.allowance);
     try {

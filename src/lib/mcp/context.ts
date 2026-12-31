@@ -35,14 +35,18 @@ export function createContext(signal: AbortSignal, send: (event: SSEStreamEvent)
   let allowance = { remaining: Infinity };
   const outOfTime = () => performance.now() - start >= (deps.softMs ?? Infinity);
   const gaps = new Set<string>();
+  // Set while optional work runs. What it leaves out is not a gap in the report.
+  let cutoff: AbortSignal | undefined;
+  const note = (gap: string) => { if (!cutoff) gaps.add(gap); };
   function reserve() {
+    if (cutoff?.aborted) return false;
     // Stop starting work early enough for a partial report to finish.
     if (outOfTime()) {
-      gaps.add("Scan time budget exhausted");
+      note("Scan time budget exhausted");
       return false;
     }
     if (budget.remaining <= 0 || allowance.remaining <= 0) {
-      gaps.add("Attempt budget exhausted");
+      note("Attempt budget exhausted");
       return false;
     }
     budget.remaining--;
@@ -53,7 +57,7 @@ export function createContext(signal: AbortSignal, send: (event: SSEStreamEvent)
   function permitTool() {
     if (!reserve()) return false;
     if (reserveTool()) return true;
-    gaps.add("Tool budget exhausted");
+    note("Tool budget exhausted");
     return false;
   }
   const closeSession = async () => {
@@ -78,7 +82,7 @@ export function createContext(signal: AbortSignal, send: (event: SSEStreamEvent)
   }
 
   async function call(name: "search" | "execute", code: string) {
-    const deadline = AbortSignal.any([lifetime, AbortSignal.timeout(10000)]);
+    const deadline = AbortSignal.any([lifetime, AbortSignal.timeout(10000), ...(cutoff ? [cutoff] : [])]);
     session ??= (deps.open ?? createSession)();
     try {
       return await session.call(name, code, deadline);
@@ -221,6 +225,16 @@ export function createContext(signal: AbortSignal, send: (event: SSEStreamEvent)
       if (allowance.remaining !== Infinity) throw Error();
       allowance = limit;
       try { return await run(); } finally { allowance = { remaining: Infinity }; }
+    },
+    /** Optional calls that share one time limit. Those still open when it ends are stopped. */
+    async optional<T>(remaining: number, ms: number, run: () => Promise<T>) {
+      if (allowance.remaining !== Infinity) throw Error();
+      allowance = { remaining };
+      cutoff = AbortSignal.timeout(ms);
+      try { return await run(); } finally {
+        allowance = { remaining: Infinity };
+        cutoff = undefined;
+      }
     },
     async close() {
     const closing = closeSession();

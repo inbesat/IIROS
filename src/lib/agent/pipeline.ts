@@ -3,7 +3,7 @@ import { packageKey, type AdvisoryCheck, type Dependency, type DetectionPorts,
   type ReleaseEvidence, type ScoreResult } from "../schemas/ports.ts";
 import { type DependencyRiskReport, type PackageFinding, type ScanRequest } from "../schemas/scan.ts";
 import { now, type createContext } from "../mcp/context.ts";
-import { investigate } from "./prompts.ts";
+import { INVESTIGATION_CALLS, investigate } from "./prompts.ts";
 
 type Scope = ReturnType<typeof createContext>;
 export type Detection = DetectionPorts & { isSuspicious(score: number): boolean };
@@ -48,6 +48,33 @@ export function finding(ports: Detection, evidence: ReleaseEvidence, check: Advi
     behavioralSignals: result.signals, vulnerabilities: advisories, repoMetadata: evidence.repoMetadata,
     remediation, checksRun, couldNotCheck: unique(gaps),
     checkCoverage: !evidence.release && check?.coverage === "failed" ? "failed" : gaps.length ? "limited" : "full" };
+}
+
+/**
+ * Fills in whether each repository is archived. This is context for the reader and never affects a verdict,
+ * so it runs last, for five seconds at most, on calls that no later investigation could need.
+ */
+async function markArchived(packages: PackageFinding[], scope: Scope, maxInvestigations: number) {
+  const open = packages.filter(p => !p.investigation).length;
+  const slots = Math.max(0, maxInvestigations - (packages.length - open));
+  const spare = scope.budget.remaining - INVESTIGATION_CALLS * Math.min(slots, open);
+  // The first answer takes two calls, a route search and the lookup itself.
+  if (!scope.hasProvider() || spare < 2) return;
+  await scope.optional(spare, 5000, async () => {
+    const known = new Map<string, boolean | null>();
+    for (const p of packages) {
+      const url = p.repoMetadata.repoUrl;
+      if (!url) continue;
+      const [owner, repo] = new URL(url).pathname.slice(1).split("/");
+      const key = (owner + "/" + repo).toLowerCase();
+      if (!known.has(key)) {
+        const result = await scope.ctx.callDiscovered({ goal: "repository", owner, repo });
+        const archived = result.ok ? (result.data as { archived?: unknown } | null)?.archived : null;
+        known.set(key, typeof archived === "boolean" ? archived : null);
+      }
+      p.repoMetadata = { ...p.repoMetadata, isArchived: known.get(key)! };
+    }
+  });
 }
 
 export async function scan(input: ScanRequest, scope: Scope, ports: Detection): Promise<DependencyRiskReport> {
@@ -137,10 +164,11 @@ export async function scan(input: ScanRequest, scope: Scope, ports: Detection): 
     }
     phase(3, done(deep), "Release reviews completed for " + deep + " of " + packages.length + " entries");
     if (deep < packages.length) reasons.push("Entries without deep review: " + (packages.length - deep));
-    const candidates = packages.filter(p => p.verdict === "ORANGE_SUSPICIOUS_RELEASE")
-      .slice(0, input.options?.maxInvestigations ?? 5);
+    const maxInvestigations = input.options?.maxInvestigations ?? 5;
+    const candidates = packages.filter(p => p.verdict === "ORANGE_SUSPICIOUS_RELEASE").slice(0, maxInvestigations);
     if (candidates.length) phase(4, "running", "Reviewing independent evidence");
     for (const p of candidates) p.investigation = await investigate(p, scope);
+    await markArchived(packages, scope, maxInvestigations);
   }
   const count = (v: PackageFinding["verdict"]) => packages.filter(p => p.verdict === v).length;
   const incomplete = count("GREY_INCOMPLETE");
