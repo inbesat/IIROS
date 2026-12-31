@@ -2,8 +2,8 @@
   "schemaVersion": "1.2",
   "project": "PhantomSBOM",
   "mcpServerUrl": "https://agentic.tryproduck.com/mcp",
-  "scanId": "7d99cdaf-e0b1-41c8-b001-26e049962391",
-  "timestamp": "2026-12-31T09:01:27.258Z",
+  "scanId": "164913dc-6218-471f-b0bf-0b0cc2ebc573",
+  "timestamp": "2026-12-31T10:02:20.935Z",
   "summaryMetrics": {
     "toolsExposed": [
       "search",
@@ -17,7 +17,7 @@
     "executeCalls": 20,
     "quirksHealed": 0,
     "tokensSavedEstimate": null,
-    "totalDurationMs": 10845
+    "totalDurationMs": 9790
   },
   "events": [
     {
@@ -27,14 +27,14 @@
         "label": "Manifest",
         "status": "running",
         "detail": "Validating input",
-        "timestamp": "2026-12-31T09:01:16.414Z"
+        "timestamp": "2026-12-31T10:02:11.146Z"
       }
     },
     {
       "type": "direct_call",
       "payload": {
-        "id": "72f56548-af20-4c7d-9d62-cca683c5a31c",
-        "durationMs": 389,
+        "id": "b3806902-031c-4e5f-9c75-4e6264464ab2",
+        "durationMs": 1030,
         "service": "raw.githubusercontent.com",
         "purpose": "Read public metadata",
         "status": "failed",
@@ -44,8 +44,8 @@
     {
       "type": "direct_call",
       "payload": {
-        "id": "63c884e1-13f9-4ff6-96eb-f243603c1e3a",
-        "durationMs": 402,
+        "id": "c51563a8-9016-4f05-87bf-5f60632e2913",
+        "durationMs": 1034,
         "service": "raw.githubusercontent.com",
         "purpose": "Read public metadata",
         "status": "success",
@@ -59,7 +59,7 @@
         "label": "Manifest",
         "status": "completed",
         "detail": "20 dependencies",
-        "timestamp": "2026-12-31T09:01:16.818Z"
+        "timestamp": "2026-12-31T10:02:12.180Z"
       }
     },
     {
@@ -69,7 +69,7 @@
         "label": "Discovery",
         "status": "running",
         "detail": "Discovering read routes on demand",
-        "timestamp": "2026-12-31T09:01:16.818Z"
+        "timestamp": "2026-12-31T10:02:12.181Z"
       }
     },
     {
@@ -79,14 +79,14 @@
         "label": "Advisories",
         "status": "running",
         "detail": "Checking exact versions",
-        "timestamp": "2026-12-31T09:01:16.818Z"
+        "timestamp": "2026-12-31T10:02:12.181Z"
       }
     },
     {
       "type": "mcp_search",
       "payload": {
-        "id": "e4704df2-44ef-4c36-bee4-c91259af580f",
-        "durationMs": 1562,
+        "id": "556a4007-9ce8-48a0-a478-981f1faed384",
+        "durationMs": 1440,
         "discoveredServices": [
           "osv"
         ],
@@ -100,8 +100,8 @@
     {
       "type": "mcp_execute",
       "payload": {
-        "id": "09b111ef-22b8-4abf-ba7b-37b58de33bc3",
-        "durationMs": 743,
+        "id": "bb76ccc8-fb87-4702-8ad9-f27ea2f1711a",
+        "durationMs": 647,
         "purpose": "known vulnerabilities for a package version",
         "servicesCalled": [
           "osv"
@@ -116,8 +116,8 @@
     {
       "type": "mcp_execute",
       "payload": {
-        "id": "7c9e509b-b22d-47f9-9da6-9b9ea81a18bb",
-        "durationMs": 608,
+        "id": "71e590d9-388d-4d09-bccb-b9fc622a1135",
+        "durationMs": 529,
         "purpose": "known vulnerabilities for a package version",
         "servicesCalled": [
           "osv"
@@ -132,8 +132,8 @@
     {
       "type": "mcp_execute",
       "payload": {
-        "id": "e99822d6-42ab-4811-8078-d2bf63672f0d",
-        "durationMs": 661,
+        "id": "b33b87a6-7932-4461-a191-68ee66c4b862",
+        "durationMs": 584,
         "purpose": "known vulnerabilities for a package version",
         "servicesCalled": [
           "osv"
@@ -148,8 +148,8 @@
     {
       "type": "mcp_execute",
       "payload": {
-        "id": "5eca9435-0141-4f5d-b717-e5cb7690e7c4",
-        "durationMs": 968,
+        "id": "2462aace-e44e-4eba-8eb1-ee55506a0165",
+        "durationMs": 610,
         "purpose": "known vulnerabilities for a package version",
         "servicesCalled": [
           "osv"
@@ -164,8 +164,8 @@
     {
       "type": "mcp_execute",
       "payload": {
-        "id": "558408fd-69bf-4d40-a6d7-4b694212bfbc",
-        "durationMs": 501,
+        "id": "d86bc561-11e7-46da-bf67-5ab7194b4355",
+        "durationMs": 773,
         "purpose": "known vulnerabilities for a package version",
         "servicesCalled": [
           "osv"
@@ -180,8 +180,8 @@
     {
       "type": "mcp_execute",
       "payload": {
-        "id": "f5029db9-a811-4fe6-80d5-3eaf77f36d48",
-        "durationMs": 575,
+        "id": "838f664a-d79f-43d8-86f6-2b0b1413cb9e",
+        "durationMs": 552,
         "purpose": "known vulnerabilities for a package version",
         "servicesCalled": [
           "osv"
@@ -196,8 +196,8 @@
     {
       "type": "mcp_execute",
       "payload": {
-        "id": "70a3cd42-09c6-4d96-84dd-ba4b4ec702e8",
-        "durationMs": 1361,
+        "id": "8de774b0-01f8-47cc-b2ab-67e2180af85a",
+        "durationMs": 586,
         "purpose": "known vulnerabilities for a package version",
         "servicesCalled": [
           "osv"
@@ -212,8 +212,8 @@
     {
       "type": "mcp_execute",
       "payload": {
-        "id": "797d1ae8-994d-4f98-b534-c2ab2764d65e",
-        "durationMs": 553,
+        "id": "cde512f8-d543-4a99-9f07-6f3ad55e2ab2",
+        "durationMs": 614,
         "purpose": "known vulnerabilities for a package version",
         "servicesCalled": [
           "osv"
@@ -228,8 +228,8 @@
     {
       "type": "mcp_execute",
       "payload": {
-        "id": "5d6c2f88-5141-44d0-be45-61f4f01ddaa1",
-        "durationMs": 543,
+        "id": "be4e228a-6726-4bf8-8f33-3008f7e4f164",
+        "durationMs": 564,
         "purpose": "known vulnerabilities for a package version",
         "servicesCalled": [
           "osv"
@@ -244,8 +244,8 @@
     {
       "type": "mcp_execute",
       "payload": {
-        "id": "769c6070-87b4-4771-9176-297f02420c61",
-        "durationMs": 576,
+        "id": "fe5bbef3-dc7c-4d7b-bea4-a7698b755970",
+        "durationMs": 762,
         "purpose": "known vulnerabilities for a package version",
         "servicesCalled": [
           "osv"
@@ -260,8 +260,8 @@
     {
       "type": "mcp_execute",
       "payload": {
-        "id": "e0e756f8-0e9a-4c75-802c-a8271669cf33",
-        "durationMs": 542,
+        "id": "be6a5364-2093-4b50-8052-840fb8c11419",
+        "durationMs": 882,
         "purpose": "known vulnerabilities for a package version",
         "servicesCalled": [
           "osv"
@@ -276,8 +276,8 @@
     {
       "type": "mcp_execute",
       "payload": {
-        "id": "1917c42e-a572-42ff-973e-e6139aedf323",
-        "durationMs": 539,
+        "id": "eb91267f-144a-47e2-b694-43b19f4d3799",
+        "durationMs": 627,
         "purpose": "known vulnerabilities for a package version",
         "servicesCalled": [
           "osv"
@@ -292,8 +292,8 @@
     {
       "type": "mcp_execute",
       "payload": {
-        "id": "c4f7c89b-4d16-4a08-a998-e800a7a89198",
-        "durationMs": 518,
+        "id": "c06bbc9c-147a-40db-8496-3813698ba783",
+        "durationMs": 771,
         "purpose": "known vulnerabilities for a package version",
         "servicesCalled": [
           "osv"
@@ -308,8 +308,8 @@
     {
       "type": "mcp_execute",
       "payload": {
-        "id": "806d11d8-80e1-43b1-abed-57da77c6eab8",
-        "durationMs": 516,
+        "id": "2df86458-8c8c-4bf1-8276-3844fb558162",
+        "durationMs": 707,
         "purpose": "known vulnerabilities for a package version",
         "servicesCalled": [
           "osv"
@@ -324,8 +324,8 @@
     {
       "type": "mcp_execute",
       "payload": {
-        "id": "43ee4db5-143c-47ea-87fa-08b65f268a0e",
-        "durationMs": 555,
+        "id": "e0ca9093-4c0a-4459-bea5-e9ac22372eb1",
+        "durationMs": 1072,
         "purpose": "known vulnerabilities for a package version",
         "servicesCalled": [
           "osv"
@@ -340,8 +340,8 @@
     {
       "type": "mcp_execute",
       "payload": {
-        "id": "4fb8e4dc-e373-4ad2-974a-5e27be7f4619",
-        "durationMs": 527,
+        "id": "ba19d63e-cef8-4f3b-815b-74173940dd88",
+        "durationMs": 1077,
         "purpose": "known vulnerabilities for a package version",
         "servicesCalled": [
           "osv"
@@ -356,8 +356,8 @@
     {
       "type": "mcp_execute",
       "payload": {
-        "id": "23e443b0-a2fc-4519-9f7a-65c0f4708515",
-        "durationMs": 1090,
+        "id": "9f66be07-e0c5-4b4f-8b7f-9586c8b961e9",
+        "durationMs": 1081,
         "purpose": "known vulnerabilities for a package version",
         "servicesCalled": [
           "osv"
@@ -372,8 +372,8 @@
     {
       "type": "mcp_execute",
       "payload": {
-        "id": "0b765c1e-99f1-402c-9bee-365a5b20e3a8",
-        "durationMs": 919,
+        "id": "30776994-c5f1-4342-ba00-366c333148b3",
+        "durationMs": 889,
         "purpose": "known vulnerabilities for a package version",
         "servicesCalled": [
           "osv"
@@ -388,8 +388,8 @@
     {
       "type": "mcp_execute",
       "payload": {
-        "id": "7b44ea5e-b15b-474b-b307-5e2bba51378e",
-        "durationMs": 1119,
+        "id": "d74fbad5-8e8d-4b28-945e-7af1593f8f9f",
+        "durationMs": 695,
         "purpose": "known vulnerabilities for a package version",
         "servicesCalled": [
           "osv"
@@ -404,8 +404,8 @@
     {
       "type": "mcp_execute",
       "payload": {
-        "id": "1dcf6fa1-dfd3-443a-98d9-bab67df4781c",
-        "durationMs": 1163,
+        "id": "37f945c8-5aef-4a02-8437-d4b4495c136a",
+        "durationMs": 774,
         "purpose": "known vulnerabilities for a package version",
         "servicesCalled": [
           "osv"
@@ -424,7 +424,7 @@
         "label": "Advisories",
         "status": "completed",
         "detail": "Advisory checks completed for 20 of 20 entries",
-        "timestamp": "2026-12-31T09:01:22.984Z"
+        "timestamp": "2026-12-31T10:02:18.086Z"
       }
     },
     {
@@ -434,14 +434,14 @@
         "label": "Release metadata",
         "status": "running",
         "detail": "Comparing release metadata",
-        "timestamp": "2026-12-31T09:01:22.984Z"
+        "timestamp": "2026-12-31T10:02:18.086Z"
       }
     },
     {
       "type": "direct_call",
       "payload": {
-        "id": "975183af-6fc6-447e-8d21-e52296b9b339",
-        "durationMs": 833,
+        "id": "feaa2c9f-a963-49f7-85c9-6ca45dbe3548",
+        "durationMs": 179,
         "service": "npm registry",
         "purpose": "Read public metadata",
         "status": "success",
@@ -451,8 +451,8 @@
     {
       "type": "direct_call",
       "payload": {
-        "id": "889e81c7-2dfd-4711-a817-031a30ebaba6",
-        "durationMs": 103,
+        "id": "9f66f9c1-cdfe-4e0f-b635-e1aa29400241",
+        "durationMs": 28,
         "service": "npm registry",
         "purpose": "Read public metadata",
         "status": "success",
@@ -462,8 +462,8 @@
     {
       "type": "direct_call",
       "payload": {
-        "id": "388aa15a-142b-47de-9359-aa8f0738f395",
-        "durationMs": 234,
+        "id": "f1a445c8-c725-41d4-aa27-cb6047a7d530",
+        "durationMs": 129,
         "service": "npm registry",
         "purpose": "Read public metadata",
         "status": "success",
@@ -473,8 +473,8 @@
     {
       "type": "direct_call",
       "payload": {
-        "id": "29039637-8004-4f0d-94c2-768913af72cf",
-        "durationMs": 67,
+        "id": "748e9369-9111-4d2d-9ee5-8ecf1e2a9e51",
+        "durationMs": 19,
         "service": "npm registry",
         "purpose": "Read public metadata",
         "status": "success",
@@ -484,8 +484,8 @@
     {
       "type": "mcp_search",
       "payload": {
-        "id": "1c78de9d-80b4-4999-8c37-d2514e1318db",
-        "durationMs": 994,
+        "id": "30bd944d-2602-451e-8017-3bcce655b7dc",
+        "durationMs": 975,
         "discoveredServices": [
           "github"
         ],
@@ -499,8 +499,8 @@
     {
       "type": "direct_call",
       "payload": {
-        "id": "e75f1bb1-15bf-4a24-b51a-3669244e754e",
-        "durationMs": 46,
+        "id": "58449d02-af12-4d30-93ee-2d48c04b2e86",
+        "durationMs": 31,
         "service": "npm registry",
         "purpose": "Read public metadata",
         "status": "success",
@@ -510,8 +510,8 @@
     {
       "type": "direct_call",
       "payload": {
-        "id": "c27399b1-ac23-457f-9858-61b906435f7e",
-        "durationMs": 29,
+        "id": "a11afff9-b3e5-4fad-84a0-a6793e0623e0",
+        "durationMs": 35,
         "service": "npm registry",
         "purpose": "Read public metadata",
         "status": "success",
@@ -521,8 +521,8 @@
     {
       "type": "direct_call",
       "payload": {
-        "id": "dfebb402-c6ad-4e47-9d8d-a242dc83152d",
-        "durationMs": 76,
+        "id": "3e59feaf-8b5e-4948-9061-8c6e1f79a8aa",
+        "durationMs": 20,
         "service": "npm registry",
         "purpose": "Read public metadata",
         "status": "success",
@@ -532,8 +532,8 @@
     {
       "type": "direct_call",
       "payload": {
-        "id": "fdc49c42-b9e8-415a-803c-f3e88af4ab10",
-        "durationMs": 92,
+        "id": "a0407916-89ba-4bf0-9fb5-1b34e7a5cfb2",
+        "durationMs": 47,
         "service": "npm registry",
         "purpose": "Read public metadata",
         "status": "success",
@@ -543,8 +543,8 @@
     {
       "type": "direct_call",
       "payload": {
-        "id": "b6647b83-2f29-444f-95ad-08c847d1c298",
-        "durationMs": 207,
+        "id": "f7e18d7b-821f-4d42-a3b4-3cace028c354",
+        "durationMs": 101,
         "service": "npm registry",
         "purpose": "Read public metadata",
         "status": "success",
@@ -554,8 +554,8 @@
     {
       "type": "direct_call",
       "payload": {
-        "id": "50247993-dafc-4c2d-8911-205d5d741f5d",
-        "durationMs": 373,
+        "id": "08e8aaab-1496-47b3-b31a-f876325d6e49",
+        "durationMs": 260,
         "service": "npm registry",
         "purpose": "Read public metadata",
         "status": "success",
@@ -565,8 +565,8 @@
     {
       "type": "direct_call",
       "payload": {
-        "id": "d2c75c1e-06de-4729-af21-034dc62a1099",
-        "durationMs": 34,
+        "id": "b454f6e7-df37-4288-836f-70badf061ed9",
+        "durationMs": 28,
         "service": "npm registry",
         "purpose": "Read public metadata",
         "status": "success",
@@ -576,8 +576,8 @@
     {
       "type": "direct_call",
       "payload": {
-        "id": "b054a6ae-0e83-4f93-b62a-a868958d8d5a",
-        "durationMs": 27,
+        "id": "e0b7e008-98c0-4b99-b323-f7f912ea0fee",
+        "durationMs": 23,
         "service": "npm registry",
         "purpose": "Read public metadata",
         "status": "success",
@@ -587,8 +587,8 @@
     {
       "type": "direct_call",
       "payload": {
-        "id": "ece9db99-dd56-4d30-b7a5-6a97b578e7b3",
-        "durationMs": 361,
+        "id": "10bfd4b3-c963-4738-ad70-bbb9fa2a57f4",
+        "durationMs": 177,
         "service": "npm registry",
         "purpose": "Read public metadata",
         "status": "success",
@@ -598,8 +598,8 @@
     {
       "type": "direct_call",
       "payload": {
-        "id": "9bcc2eba-18f0-4789-a70b-69252f8f5939",
-        "durationMs": 374,
+        "id": "d3e1493c-7cfc-4535-acca-2ebfe75316dd",
+        "durationMs": 413,
         "service": "npm registry",
         "purpose": "Read public metadata",
         "status": "success",
@@ -609,8 +609,8 @@
     {
       "type": "direct_call",
       "payload": {
-        "id": "85ce6642-041f-492d-8602-3ca140b99b80",
-        "durationMs": 395,
+        "id": "09619463-f8b0-4e19-a7fc-62cf5a619e47",
+        "durationMs": 356,
         "service": "npm registry",
         "purpose": "Read public metadata",
         "status": "success",
@@ -624,7 +624,7 @@
         "label": "Release metadata",
         "status": "warning",
         "detail": "Release reviews completed for 15 of 20 entries",
-        "timestamp": "2026-12-31T09:01:27.257Z"
+        "timestamp": "2026-12-31T10:02:20.934Z"
       }
     },
     {
@@ -634,7 +634,7 @@
         "label": "Investigation",
         "status": "warning",
         "detail": "Investigation skipped",
-        "timestamp": "2026-12-31T09:01:27.258Z"
+        "timestamp": "2026-12-31T10:02:20.935Z"
       }
     },
     {
@@ -644,7 +644,7 @@
         "label": "Report",
         "status": "completed",
         "detail": "Report ready",
-        "timestamp": "2026-12-31T09:01:27.258Z"
+        "timestamp": "2026-12-31T10:02:20.935Z"
       }
     }
   ]
