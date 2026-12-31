@@ -2,7 +2,7 @@
 
 Produck Quackathon. Deadline: 1 January 2027, 8 PM IST. Team target: 6 PM IST.
 
-Nothing has been pushed, deployed or submitted from the final branch yet. Tick a box only after someone has checked it.
+The app is deployed on Render from `main`. The final branch reaches it only after its pull request is merged. Nothing has been submitted yet. Tick a box only after someone has checked it.
 
 ## 1. Repository
 
@@ -38,12 +38,13 @@ Nothing has been pushed, deployed or submitted from the final branch yet. Tick a
 - [ ] [Screenshots](demo/screenshots) match the version you submit
 - [ ] Every number still matches the [evaluation](eval/README.md) and the [traces](traces/README.md)
 
-## 6. Deployment, optional
+## 6. Deployment
 
-- [ ] Follow [DEPLOYMENT.md](DEPLOYMENT.md) on a host with one long-running process and HTTPS
+- [ ] After the merge, Render shows the latest `main` commit as live
+- [ ] The settings match [DEPLOYMENT.md](DEPLOYMENT.md#environment). Set `ALERTS_ENABLED` to `true` only to show the Discord preview
 - [ ] Set `DEMO_PASSWORD` and give it to the judges privately
 - [ ] Complete the deployment checks, on a phone too
-- [ ] If there is no deployment, say so in the form and link the video instead
+- [ ] If the deployment is not shared, say so in the form and link the video instead
 
 ## 7. Sensitive files
 

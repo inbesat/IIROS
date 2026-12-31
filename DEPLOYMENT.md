@@ -1,6 +1,8 @@
 # Deployment
 
-Nothing has been deployed yet. Use an approved immutable revision. Keep automatic publishing off.
+The team has deployed the app on Render, which redeploys when `main` changes. Merge only reviewed and tested changes, and repeat [the checks](#check-the-deployment) after each deploy. A redeploy restarts the app, so avoid merging during a demo. The address is not published here.
+
+On Render, leave the health check path empty, because the login answers 401. The manual steps under [Deploy](#deploy) are for a host you run yourself.
 
 ## Before you make it public
 

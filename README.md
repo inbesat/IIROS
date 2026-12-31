@@ -77,7 +77,7 @@ npm run test:ui
 <!-- P1-DEPLOYMENT-NOTES: start -->
 ## Deployment
 
-Nothing has been deployed yet. [DEPLOYMENT.md](DEPLOYMENT.md) covers what the host must provide, the settings, checks, spending limits and how to roll back.
+The team has deployed the app on Render. It redeploys when `main` changes, and its address is not published here. [DEPLOYMENT.md](DEPLOYMENT.md) covers what the host must provide, the settings, checks, spending limits and how to roll back.
 <!-- P1-DEPLOYMENT-NOTES: end -->
 
 ## How a scan works
