@@ -48,3 +48,20 @@ node --env-file=.env.local scripts/probe-produck.ts
 Both commands passed. Exit zero includes discovery-only and connection-required results. Inspect individual rows before claiming coverage.
 
 P2 can use the observed OSV shape and direct registry metadata as implementation guidance. P3 should show unavailable checks explicitly and distinguish direct calls from Produck. No schema or shared contract changed. Phase 2 requires the separate baseline prompt. P2 and P3 implementation waits for the merged baseline and its commit hash.
+
+## Update, 2026-12-31: what the finished app uses
+
+The probe above is the Phase 1 record and is unchanged. This is what later live scans and investigations showed.
+
+| Service through Produck | State | Evidence |
+| --- | --- | --- |
+| OSV advisories | Executed | [final-stack.json](traces/final-stack.json), four of four calls with HTTP 200 |
+| GitHub public repository record | Executed, not reliable | One HTTP 200, one 301 redirect and two failures in the same file |
+| GitHub public issues | Executed | [final-investigation.jsonl](traces/final-investigation.jsonl), HTTP 200 |
+| GitHub releases, tags and global advisories | Discovered, refused | Need a GitHub account connected in Produck |
+| Hacker News | Executed once by the probe | The app never calls it |
+| Exa, Tavily, Discord | Discovered by the probe | Never called |
+
+About twenty minutes after those files were saved, every public GitHub read through Produck returned HTTP 403, including in a new session. Produck did not give a reason. OSV kept working. Plan the demo as if GitHub may be unavailable.
+
+Produck marks an upstream HTTP error as a tool error, but its envelope still has the status. The app reads it since commit `5134c22`. One 502, 503 or 504 is retried, a 422 is retried with a smaller page, and a 401 or 403 is reported as denied. No recovery has happened in a live scan so far.

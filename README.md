@@ -1,14 +1,26 @@
 # PhantomSBOM
 
-PhantomSBOM reviews npm and Python dependency releases before you upgrade. It looks up published advisories, compares each release with earlier ones from the same package, and shows the evidence next to a list of what it could not check.
+**See what changed in a dependency release before you upgrade.**
+
+An advisory describes a problem someone has already found. A compromised release can be installed before that happens. On 31 March 2026, two compromised axios versions were published to npm and later removed. Their release metadata had already changed: a different publishing method, and a new dependency only hours old with an install script.
+
+PhantomSBOM reviews npm and Python releases for changes like these. It looks up published advisories through [Produck](https://agentic.tryproduck.com), compares each release with earlier ones, and shows the evidence next to a list of what it could not check.
+
+![Report for the Old npm stack preset: four packages need review](demo/screenshots/desktop-findings.png)
 
 It gives you a reason to look at a release. It does not decide whether a release can be trusted.
 
-- Input: a public GitHub repository, a pasted `package-lock.json`, `package.json` or `requirements.txt`, or a preset.
-- Output: a report with verdicts, signals, gaps, a suggested next step and a trace of every outside call.
-- It reads metadata only. It does not download package archives, install dependencies or run scanned code.
+- **Input:** a public GitHub repository, a pasted `package-lock.json`, `package.json` or `requirements.txt`, or a preset.
+- **Output:** a report with verdicts, signals, gaps, a suggested next step and a trace of every outside call.
+- **Metadata only.** It does not download package archives, install dependencies or run scanned code.
 
-More detail: [project write-up](demo/write-up.md), [evaluation](eval/README.md), [scan API](src/app/api/scan/README.md), [trace examples](traces/README.md).
+| Live agent activity | Offline axios replay |
+| --- | --- |
+| ![Produck search and call entries during a live scan](demo/screenshots/progress.png) | ![REPLAY evidence for axios 1.14.1, with before and after values](demo/screenshots/replay.png) |
+| **Follow-up investigation** | **On a phone** |
+| ![Investigation result with gaps, reason for stopping and next step](demo/screenshots/desktop-investigation.png) | ![Findings on a phone](demo/screenshots/phone-findings.png) |
+
+More detail: [project write-up](demo/write-up.md), [evaluation](eval/README.md), [scan API](src/app/api/scan/README.md), [trace examples](traces/README.md), [final audit](FINAL-AUDIT.md).
 
 ## Setup
 
@@ -35,12 +47,20 @@ All of these are read on the server only.
 | `MODEL_ID` | Model explanations, together with one key below | Explanations follow fixed rules |
 | `GROQ_API_KEY` | Groq as the model provider. Needs a gpt-oss model such as `openai/gpt-oss-20b` | OpenAI is used if its key is set |
 | `OPENAI_API_KEY` | OpenAI as the model provider. Ignored when a Groq key is set | Explanations follow fixed rules |
-| `ANTHROPIC_API_KEY` | Nothing yet. It is listed in `.env.example`, but no code calls Anthropic | No effect |
 | `PHANTOM_SINGLE_PROCESS` | Set to `1` in production to allow follow-up investigations and alert previews. Use it only when one long-lived process serves every request | Both features are off in production |
 | `ALERTS_ENABLED` | Set to `true` for Discord previews | No previews |
-| `DISCORD_WEBHOOK_URL` | Discord previews, together with `ALERTS_ENABLED` | No previews |
+| `DEMO_PASSWORD` | HTTP Basic login as `demo` on pages and APIs | Open access |
 
-There is no Discord sender. The app can show the exact message, but approving it answers that sending is turned off, and nothing is posted.
+Discord is preview only. Production has no sender and offers no approval button.
+
+### Production build
+
+```sh
+npm run build
+npm start
+```
+
+Follow-up investigations need `PHANTOM_SINGLE_PROCESS=1` in a production build. `npm run dev` turns them on by itself.
 
 ### Checks
 
@@ -74,11 +94,18 @@ The server connects to Produck over MCP at `https://agentic.tryproduck.com/mcp`,
 
 When a scan needs a kind of data for the first time, the server searches Produck for a service, looks up the route and checks it against an allowlist in [routes.ts](src/lib/mcp/routes.ts). Only then does it call the route, using a template written by us. The report labels these steps "Produck search" and "Produck call".
 
-| Through Produck | Used for | Status |
+| Through Produck | Used for | What we have seen |
 | --- | --- | --- |
 | OSV | Published advisories | Works with `PRODUCK_API_KEY` |
-| GitHub, public repository route | Archived status, as context only | Looked up last, for 5 seconds at most. Often unknown |
-| GitHub, other routes | Advisory details, tags, releases and issues | Need a GitHub connection in Produck. Not connected, by choice, so this data is unavailable |
+| GitHub, public repository | Archived status, as context only | Has worked, but often fails or is refused |
+| GitHub, public issues | Public discussion, in investigations | Has worked. We found no related issue |
+| GitHub releases, tags, global advisories | Matching releases and source tags, second advisory source | Refused. Need a GitHub account connected in Produck |
+
+The [saved live scan](traces/final-stack.json) found four known advisories in 8.9 seconds. It used 2 Produck searches, 8 Produck calls and 4 direct npm reads. OSV and GitHub both answered. Three GitHub calls failed, and none was recovered by a retry. GitHub later refused every public read with HTTP 403, so a scan today may show OSV only. The [probe notes](produck-check.md) list every service we tried.
+
+Discovery is dynamic within limits. The server asks Produck at runtime which service and route fit a goal, and whether we have access. The goals and the routes it may accept are a fixed list, so it cannot invent a new operation. If OSV is unavailable, the scan can look for a match in GitHub's advisories, but that alone never counts as a complete check.
+
+A read that fails with 502, 503 or 504 is retried once. The report counts a recovery only if the retry worked. No live scan has had one so far.
 
 ### Direct routes
 
@@ -93,7 +120,7 @@ These calls do not go through Produck. The report labels them "Direct call".
 
 ### What the model does
 
-The model picks one alternative explanation from a short fixed list of those that fit the signals. It never changes a score or a verdict, and it cannot add text or links. It receives signal names, the list and two yes or no facts, not package names or your manifest. If the model is unavailable, fixed rules pick instead and the report says so.
+The model picks one alternative explanation from a short fixed list of those that fit the signals. It never changes a score or a verdict, and it cannot add text or links. It receives signal names, the list and four yes or no facts about the evidence, not package names or your manifest. If the model is unavailable, fixed rules pick instead and the report says so.
 
 ## Scoring
 
@@ -121,10 +148,37 @@ The first matching row decides the verdict:
 | Suspicious release | The score is 40 or more |
 | Below threshold | The score is under 40. This is not a safety claim |
 
+## Results
+
+We fixed the rules and chose 20 current releases before scoring them, then ran the same set three times on 31 December 2026. Every run is kept.
+
+| Run | Completed | Incomplete | Flagged | Median, completed |
+| --- | ---: | ---: | ---: | ---: |
+| `initial` | 11 | 9 | 0 | 2.7 s |
+| `stabilization` | 4 | 16 | 0 | 3.6 s |
+| `postbuild` | 11 | 9 | 0 | 3.5 s |
+
+The middle run lost its first 12 advisory lookups to a temporary problem reaching the service. Zero flags in 11 completed releases is not a false alarm rate. The sample is small and hand-picked, and incomplete cases are not passes. See the [method and limitations](eval/README.md).
+
+**REPLAY, offline.** Two axios releases from one incident, rebuilt from later public reports, with the advisory check turned off. They do not measure accuracy.
+
+| Release | Score | Verdict |
+| --- | ---: | --- |
+| axios 1.14.1 | 100 | Suspicious release, five signals |
+| axios 0.30.4 | 55 | Incomplete. Essential evidence is missing |
+
+Our live scans found known advisories, but no suspicious release.
+
+## Privacy and coverage
+
+Use authorized public inputs. Registry and advisory queries can reveal names and versions to providers. Repository reads disclose the requested path. Avoid confidential manifests. Publisher email comparison stays on the server. Results show names and change descriptions. The trace contains call metadata and timing. Review state expires in memory.
+
+Distinct Python conditions stay separate. We count declarations after deduplication, without evaluating markers or assuming every branch is installed. Identical releases can share outside calls. Counts separate unsupported, invalid, truncated, exact, advisory and deep checks. Suggested changes are illustrative. Verify replacement versions and regenerate any hashes yourself.
+
 ## Limitations and missing data
 
-- **GitHub is not connected in Produck.** Tags, releases and issues are unavailable. A release without a recorded source commit gets a gap instead of a source check.
-- **Archived status is often unknown.** The scan looks it up last, for 5 seconds at most, and only with calls it can spare. An unknown status is not listed as a gap.
+- **GitHub is not connected in Produck.** Tags, releases and global advisories are unavailable. A release without a recorded source commit gets a gap instead of a source check.
+- **Archived status is often unknown.** The scan looks it up last, for 5 seconds at most, and only with calls it can spare. Missing or renamed repository identities leave status unknown. Check the evidence gaps.
 - **Python releases stay incomplete unless an advisory matches.** PyPI's data does not show who uploaded a release, its provenance or its install scripts.
 - **Large npm records are not read.** The limit is 4 MiB per record, which excludes packages such as react and typescript.
 - **Large projects are only partly checked.** A scan stops at 45 seconds, 80 outside calls, 500 entries and 15 deep reviews. The report lists what was left out.
@@ -132,9 +186,6 @@ The first matching row decides the verdict:
 - **Private sources are skipped.** This covers Git, URL and file dependencies, other registries and private repositories.
 - **State lives in the memory of one process.** Follow-up investigations work for 15 minutes after a scan, and a restart ends them.
 - **The rules can flag a normal release.** The evaluation notes one case, axios 0.30.3.
-
-In our live scans we found known advisories, but no suspicious release. The only suspicious release we can show is the axios 1.14.1 **REPLAY**. It is an offline reconstruction of one incident from 31 March 2026, with the advisory check turned off.
-
-The evaluation of 20 current releases gave **0 flagged out of 11 completed, 9 incomplete**. That sample is small and hand-picked, so it does not measure the false alarm rate. See the [method, results and limitations](eval/README.md).
+- **Produck can be unavailable.** In one evaluation run, 12 of 20 advisory lookups failed. Those entries are reported as incomplete.
 
 Only scan projects you are allowed to review.
