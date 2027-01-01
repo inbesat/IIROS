@@ -52,17 +52,21 @@ async function readReadme(owner: string, repo: string, scope: Scope) {
   return null;
 }
 
+type SummaryResult = { summary: string } | { summary: null; reason: string };
+
 /** The README and description are outside text. The reply is only ever shown as text and cannot reach a finding. */
-async function write(source: object, scope: Scope): Promise<string | null> {
+async function write(source: object, scope: Scope): Promise<SummaryResult> {
   const provider = modelProvider("summary", { type: "string" }, { groq: 900, openai: 250 });
-  if (!provider) return null;
+  if (!provider) return { summary: null, reason: "No summary could be written (model unavailable)." };
   const today = new Date().toISOString().slice(0, 10);
   if (day !== today) { day = today; calls = 0; }
-  if (calls >= DAILY || !scope.reserveExplanation()) return null;
+  if (calls >= DAILY) return { summary: null, reason: "No summary could be written (daily summary limit reached)." };
+  if (!scope.reserveExplanation()) return { summary: null, reason: "No summary could be written (time or call budget exhausted)." };
   calls++;
   const signal = AbortSignal.any([scope.ctx.signal, AbortSignal.timeout(8000)]);
   const started = performance.now();
   let answered = false;
+  let rejected = false;
   try {
     const response = await fetch(provider.url, { method: "POST", redirect: "error", cache: "no-store", signal,
       headers: { "Content-Type": "application/json", Authorization: "Bearer " + provider.key },
@@ -75,12 +79,17 @@ async function write(source: object, scope: Scope): Promise<string | null> {
     const data = JSON.parse(await readText(response, 32768, signal));
     const reply = z.string().parse(provider.read(data.choices[0].message.content));
     const summary = oneLine(reply, 700);
-    if (summary.length < 20 || summary.split(/\s+/).length > 80 || /https?:|www\./i.test(summary)) throw Error();
+    if (summary.length < 20 || summary.split(/\s+/).length > 80 || /https?:|www\./i.test(summary)) {
+      rejected = true;
+      throw Error();
+    }
     answered = true;
-    return summary;
+    return { summary };
   } catch {
     scope.ctx.signal.throwIfAborted();
-    return null;
+    return { summary: null, reason: rejected
+      ? "No summary could be written (model reply rejected by output check)."
+      : "No summary could be written (model request failed)." };
   } finally {
     if (!scope.ctx.signal.aborted) scope.recordExplanation(started, answered);
   }
@@ -102,7 +111,15 @@ export async function describe(githubUrl: string, scope: Scope): Promise<Draft> 
   // Nothing public confirmed this repository, so its name goes no further.
   if (!found && !readme) return about;
 
-  const web = await scope.ctx.callDiscovered({ goal: "project", owner, repo });
+  const description = line(found?.description, 500);
+  // A name or search headline alone cannot establish what this repository does.
+  // Run the summary next to web search so slow search or retry calls cannot starve it.
+  const [written, web] = await Promise.all([
+    readme || description
+      ? write({ name: owner + "/" + repo, description, topics: about.facts?.topics, readme }, scope)
+      : Promise.resolve<SummaryResult>({ summary: null, reason: "No summary could be written." }),
+    scope.ctx.callDiscovered({ goal: "project", owner, repo }),
+  ]);
   const hits = web.ok ? results.safeParse(web.data).data?.results ?? [] : [];
   const [account, project] = [owner.toLowerCase(), repo.toLowerCase()];
   const homepage = secureUrl(found?.homepage ?? "");
@@ -123,18 +140,13 @@ export async function describe(githubUrl: string, scope: Scope): Promise<Draft> 
     return [{ text: title, url: url.href }];
   });
   if (!web.ok) about.notFound.push("Web search unavailable" + (web.reason === "unavailable" ? "." : ` (${web.reason}).`));
-
   else if (!about.links.length) about.notFound.push("No web result matched this project's own site or path.");
 
-  const description = line(found?.description, 500);
-  // A name or search headline alone cannot establish what this repository does.
-  const summary = readme || description
-    ? await write({ name: owner + "/" + repo, description, topics: about.facts?.topics, readme }, scope) : null;
-  if (summary) Object.assign(about, { summary, writtenBy: "model" });
+  if (written.summary !== null) Object.assign(about, { summary: written.summary, writtenBy: "model" });
   else if (description) {
     about.notFound.push("AI summary unavailable. Showing the GitHub description.");
     Object.assign(about, { summary: description, writtenBy: "maintainers" });
   }
-  else about.notFound.push("No summary could be written.");
+  else about.notFound.push(written.reason);
   return about;
 }

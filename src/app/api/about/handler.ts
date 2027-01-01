@@ -28,9 +28,9 @@ export function createAboutHandler(settings: Dependencies = {}) {
       const key = githubUrl.toLowerCase();
       const known = recent.get(key);
       if (known && known.until > Date.now()) return reply({ ...known.about, cached: true, events: [] });
-      // Three README names, two calls for GitHub, two for the web, one for the model, and retries.
+      // Up to three README names, GitHub discovery/execution with retries, web search with retries, and one model call.
       const scope = createContext(AbortSignal.any([request.signal, AbortSignal.timeout(25000)]), () => {}, false,
-        { softMs: 18000, budget: { remaining: 10 }, ...settings });
+        { softMs: 18000, budget: { remaining: 12 }, ...settings });
       try {
         const about = await describe(githubUrl, scope);
         const data = AboutResponse.parse({ ...about, events: scope.trace(crypto.randomUUID()).events });
