@@ -10,5 +10,5 @@ export function proxy(request: Request): Response | undefined {
   // Equal-length digests let the comparison take the same time for every guess.
   if (timingSafeEqual(digest(Buffer.from(sent, "base64")), digest("demo:" + password))) return;
   return new Response("Login required.", { status: 401, headers: {
-    "WWW-Authenticate": 'Basic realm="IISOR", charset="UTF-8"', "Cache-Control": "no-store" } });
+    "WWW-Authenticate": 'Basic realm="IIROS", charset="UTF-8"', "Cache-Control": "no-store" } });
 }

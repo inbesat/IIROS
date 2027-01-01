@@ -36,48 +36,48 @@
   }
   .skip-link:focus { transform: none; }
 
-  /* IISOR intro curtain. The acronym and the question share one cell; the acronym spreads and fades as the words rise. */
+  /* IIROS intro curtain. The acronym and the question share one cell; the acronym spreads and fades as the words rise. */
   /* The page reserves its scrollbar gutter to keep layouts still. While the curtain is open that gutter is released so
      the film reaches both edges, and the body keeps the reserved width with a margin instead (set by the intro script). */
-  html.iisor-intro-open { overflow: hidden; scrollbar-gutter: auto; }
-  html.iisor-intro-open body { margin-right: var(--iisor-gutter, 0px); }
-  .iisor-intro {
+  html.iiros-intro-open { overflow: hidden; scrollbar-gutter: auto; }
+  html.iiros-intro-open body { margin-right: var(--iiros-gutter, 0px); }
+  .iiros-intro {
     position: fixed; inset: 0; width: 100vw; z-index: 50; display: grid; place-items: center; overflow: hidden;
     background: var(--color-page);
   }
   /* The film fills the curtain; the gradient underneath is the fallback before the poster paints. */
-  .iisor-intro-backdrop {
+  .iiros-intro-backdrop {
     position: absolute; inset: 0; overflow: hidden;
     background: radial-gradient(120% 95% at 50% 42%, #56121b, #1f0508 56%, #0e0406 100%);
   }
-  .iisor-intro-video { display: block; width: 100%; height: 100%; object-fit: cover; }
+  .iiros-intro-video { display: block; width: 100%; height: 100%; object-fit: cover; }
   /* A soft scrim keeps the lockup and skip button readable over the bright waves. */
-  .iisor-intro-backdrop::after {
+  .iiros-intro-backdrop::after {
     content: ""; position: absolute; inset: 0;
     background:
       radial-gradient(58% 52% at 50% 48%, rgb(10 2 4 / 0.74), rgb(10 2 4 / 0.42) 62%, rgb(10 2 4 / 0.16)),
       linear-gradient(rgb(10 2 4 / 0.34), transparent 28%, transparent 68%, rgb(10 2 4 / 0.58));
   }
-  .iisor-intro-stage { position: relative; display: flex; flex-direction: column; align-items: center; gap: 1.75rem; padding-inline: 1.25rem; }
-  .iisor-intro-lockup { display: grid; place-items: center; min-height: clamp(4.5rem, 17vw, 10.5rem); }
-  .iisor-intro-acronym, .iisor-intro-phrase { grid-area: 1 / 1; margin: 0; text-shadow: 0 0.06em 0.4em rgb(5 1 1 / 0.6); }
-  .iisor-intro-acronym { display: flex; font-size: clamp(4rem, 16vw, 10rem); font-weight: 600; line-height: 1; letter-spacing: -0.04em; }
-  .iisor-intro-acronym span { display: inline-block; }
-  .iisor-intro-phrase {
+  .iiros-intro-stage { position: relative; display: flex; flex-direction: column; align-items: center; gap: 1.75rem; padding-inline: 1.25rem; }
+  .iiros-intro-lockup { display: grid; place-items: center; min-height: clamp(4.5rem, 17vw, 10.5rem); }
+  .iiros-intro-acronym, .iiros-intro-phrase { grid-area: 1 / 1; margin: 0; text-shadow: 0 0.06em 0.4em rgb(5 1 1 / 0.6); }
+  .iiros-intro-acronym { display: flex; font-size: clamp(4rem, 16vw, 10rem); font-weight: 600; line-height: 1; letter-spacing: -0.04em; }
+  .iiros-intro-acronym span { display: inline-block; }
+  .iiros-intro-phrase {
     display: flex; flex-wrap: wrap; justify-content: center; gap: 0.05em 0.32em; max-width: 100%;
     font-size: clamp(1.6rem, 5.4vw, 3.75rem); font-weight: 600; line-height: 1.08; letter-spacing: -0.025em;
   }
-  .iisor-intro-mask { display: inline-block; overflow: hidden; padding-block: 0.06em 0.14em; margin-block: -0.06em -0.14em; }
-  .iisor-intro-word { display: inline-block; opacity: 0; transform: translateY(115%); }
-  .iisor-intro-mask:last-child .iisor-intro-word { color: var(--color-accent); }
-  .iisor-intro-rule { width: min(19rem, 56vw); height: 2px; border-radius: 2px; background: var(--color-accent); opacity: 0; transform: scaleX(0); }
-  .iisor-intro-hint { min-height: 1.5rem; margin: 0; color: var(--color-ink); font-size: 0.9375rem; text-align: center; text-shadow: 0 1px 0.6rem rgb(5 1 1 / 0.8); }
-  .iisor-intro-skip {
+  .iiros-intro-mask { display: inline-block; overflow: hidden; padding-block: 0.06em 0.14em; margin-block: -0.06em -0.14em; }
+  .iiros-intro-word { display: inline-block; opacity: 0; transform: translateY(115%); }
+  .iiros-intro-mask:last-child .iiros-intro-word { color: var(--color-accent); }
+  .iiros-intro-rule { width: min(19rem, 56vw); height: 2px; border-radius: 2px; background: var(--color-accent); opacity: 0; transform: scaleX(0); }
+  .iiros-intro-hint { min-height: 1.5rem; margin: 0; color: var(--color-ink); font-size: 0.9375rem; text-align: center; text-shadow: 0 1px 0.6rem rgb(5 1 1 / 0.8); }
+  .iiros-intro-skip {
     position: absolute; right: clamp(0.75rem, 3vw, 2rem); bottom: clamp(0.75rem, 3vw, 1.75rem);
     display: inline-flex; align-items: center; min-height: 2.75rem; padding-inline: 1rem; border-radius: 0.875rem;
     color: var(--color-ink); background: rgb(10 2 4 / 0.42);
   }
-  .iisor-intro-skip:hover { background: rgb(255 228 232 / 0.14); }
+  .iiros-intro-skip:hover { background: rgb(255 228 232 / 0.14); }
 
   .mode-banner {
     position: sticky; top: 0; z-index: 10; display: flex; flex-wrap: wrap; gap: 0 2rem;
@@ -471,12 +471,12 @@
 
 @media (prefers-reduced-motion: reduce) {
   /* The intro is motion and sound, so it is skipped rather than shown still. */
-  .iisor-intro { display: none; }
+  .iiros-intro { display: none; }
 }
 
 /* Without scripts there is no film, no sound and no way to skip, so the curtain stays out of the way. */
 @media (scripting: none) {
-  .iisor-intro { display: none; }
+  .iiros-intro { display: none; }
 }
 
 @media (prefers-reduced-transparency: reduce) {
@@ -485,26 +485,26 @@
 
 /* Content is fully visible without any of this. Motion is off for reduced motion and print. */
 @media screen and (prefers-reduced-motion: no-preference) {
-  .iisor-intro-acronym span {
-    animation: iisor-letter 520ms cubic-bezier(0.16, 1, 0.3, 1) backwards; animation-delay: calc(var(--i) * 60ms);
+  .iiros-intro-acronym span {
+    animation: iiros-letter 520ms cubic-bezier(0.16, 1, 0.3, 1) backwards; animation-delay: calc(var(--i) * 60ms);
     transition: transform 680ms cubic-bezier(0.16, 1, 0.3, 1), opacity 460ms ease 140ms, filter 460ms ease 140ms;
   }
   /* The acronym pushes its letters outward from the middle while the question takes its place. */
-  .iisor-intro[data-phase="expand"] .iisor-intro-acronym span,
-  .iisor-intro[data-phase="exit"] .iisor-intro-acronym span {
+  .iiros-intro[data-phase="expand"] .iiros-intro-acronym span,
+  .iiros-intro[data-phase="exit"] .iiros-intro-acronym span {
     opacity: 0; filter: blur(6px);
     transform: translateX(calc((var(--i) - 2) * 0.9em)) scale(1.18);
   }
-  .iisor-intro[data-phase="expand"] .iisor-intro-word {
-    animation: iisor-word 680ms cubic-bezier(0.16, 1, 0.3, 1) both; animation-delay: calc(190ms + var(--i) * 95ms);
+  .iiros-intro[data-phase="expand"] .iiros-intro-word {
+    animation: iiros-word 680ms cubic-bezier(0.16, 1, 0.3, 1) both; animation-delay: calc(190ms + var(--i) * 95ms);
   }
-  .iisor-intro[data-phase="expand"] .iisor-intro-rule { animation: iisor-rule 640ms cubic-bezier(0.16, 1, 0.3, 1) 520ms both; }
-  .iisor-intro-hint { animation: iisor-hint 2.2s ease-in-out infinite; }
-  .iisor-intro-skip { transition: background-color 150ms, color 150ms; }
+  .iiros-intro[data-phase="expand"] .iiros-intro-rule { animation: iiros-rule 640ms cubic-bezier(0.16, 1, 0.3, 1) 520ms both; }
+  .iiros-intro-hint { animation: iiros-hint 2.2s ease-in-out infinite; }
+  .iiros-intro-skip { transition: background-color 150ms, color 150ms; }
   /* The curtain lifts to show the page underneath. */
-  .iisor-intro[data-phase="exit"] { animation: iisor-lift 580ms cubic-bezier(0.65, 0, 0.35, 1) forwards; }
-  .iisor-intro[data-phase="exit"] .iisor-intro-stage,
-  .iisor-intro[data-phase="exit"] .iisor-intro-skip { animation: iisor-drift 580ms cubic-bezier(0.65, 0, 0.35, 1) forwards; }
+  .iiros-intro[data-phase="exit"] { animation: iiros-lift 580ms cubic-bezier(0.65, 0, 0.35, 1) forwards; }
+  .iiros-intro[data-phase="exit"] .iiros-intro-stage,
+  .iiros-intro[data-phase="exit"] .iiros-intro-skip { animation: iiros-drift 580ms cubic-bezier(0.65, 0, 0.35, 1) forwards; }
 
   .button, .source-link, .finding-row { transition: background-color 150ms, border-color 150ms, color 150ms; }
   .button:active { transform: scale(0.98); }
@@ -528,7 +528,7 @@
   html[data-intro-done] .ch-btile { animation: ch-pop 700ms cubic-bezier(0.3, 1.6, 0.5, 1) 1000ms backwards; }
   html[data-intro-done] .ch-crowd { animation: ch-fade 1200ms ease 400ms backwards; }
   .ch-caret { animation: ch-blink 1s steps(1) infinite; }
-  .sandbox[data-stage="scanning"] .sandbox-dot { animation: iisor-hint 1.4s ease-in-out infinite; }
+  .sandbox[data-stage="scanning"] .sandbox-dot { animation: iiros-hint 1.4s ease-in-out infinite; }
   .ch-img { transition: filter 450ms, transform 500ms cubic-bezier(0.3, 1.6, 0.5, 1); }
   .ch-ok { transition: transform 450ms cubic-bezier(0.3, 1.7, 0.5, 1); }
   .crowd-hero[data-still] *, .crowd-hero[data-still] { animation: none; transition: none; }
@@ -607,12 +607,12 @@
   }
 }
 
-@keyframes iisor-letter { from { opacity: 0; transform: translateY(0.3em); filter: blur(8px); } }
-@keyframes iisor-word { from { opacity: 0; transform: translateY(115%); } to { opacity: 1; transform: none; } }
-@keyframes iisor-rule { from { transform: scaleX(0); opacity: 0.9; } to { transform: scaleX(1); opacity: 0.9; } }
-@keyframes iisor-hint { 50% { opacity: 0.55; } }
-@keyframes iisor-lift { from { clip-path: inset(0); } to { clip-path: inset(0 0 100% 0); } }
-@keyframes iisor-drift { to { opacity: 0; transform: translateY(-1.5rem); } }
+@keyframes iiros-letter { from { opacity: 0; transform: translateY(0.3em); filter: blur(8px); } }
+@keyframes iiros-word { from { opacity: 0; transform: translateY(115%); } to { opacity: 1; transform: none; } }
+@keyframes iiros-rule { from { transform: scaleX(0); opacity: 0.9; } to { transform: scaleX(1); opacity: 0.9; } }
+@keyframes iiros-hint { 50% { opacity: 0.55; } }
+@keyframes iiros-lift { from { clip-path: inset(0); } to { clip-path: inset(0 0 100% 0); } }
+@keyframes iiros-drift { to { opacity: 0; transform: translateY(-1.5rem); } }
 /* Keyframes adapted from Animotion (T02, T06, BT02, BT03, BT08, F02, F03, F08, MI03, E40). */
 @keyframes anim-shimmer-text { from { background-position: 200% center; } to { background-position: -200% center; } }
 @keyframes anim-pink-glow { 50% { filter: drop-shadow(0 0 1.6rem rgb(255 170 200 / 0.7)); } }

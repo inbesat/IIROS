@@ -49,7 +49,7 @@ test("the form names the supported tools, and lists the files on request", async
 test("an unsupported repository gets an explanation and no result", async ({ page }) => {
   await fail(page);
   await expect(help(page).getByRole("heading", { name: "We couldn't find a supported dependency file." })).toBeVisible();
-  await expect(help(page)).toContainText("IISOR checks npm and Python dependency files in the repository root. " +
+  await expect(help(page)).toContainText("IIROS checks npm and Python dependency files in the repository root. " +
     "This project may use another ecosystem, keep its files in a subfolder, or restrict access.");
   await expect(page.getByRole("region", { name: "Scan status" }).getByRole("status")).toHaveText(repositoryProblems.none + " No report was produced.");
   await expect(page.locator("#report-title, .receipt")).toHaveCount(0);

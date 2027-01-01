@@ -25,7 +25,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ s
       <Brand className="ch-brand" />
       <HeroHeading>See what ACTUALLY changed!</HeroHeading>
       <p className="ch-lead">
-        Paste a GitHub repo. IISOR checks its packages for known security problems, compares releases with earlier ones and shows the evidence.
+        Paste a GitHub repo. IIROS checks its packages for known security problems, compares releases with earlier ones and shows the evidence.
       </p>
       <p className="ch-links">
         <Link href="/?sample=mixed" className="ch-samples">Sample reports</Link>

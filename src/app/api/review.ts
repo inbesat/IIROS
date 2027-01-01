@@ -145,7 +145,7 @@ export function createReviewStore(settings: Settings) {
       const previewId = randomUUID();
       const expires = Math.min(scan.expires, time() + 120000);
       const name = (p.name + " " + (p.currentVersion ?? "unresolved")).replace(/[^\w./+ -]/g, "_").slice(0, 256);
-      const message = "IISOR review · " + p.ecosystem + " " + name + " · " + verdictLabel(p);
+      const message = "IIROS review · " + p.ecosystem + " " + name + " · " + verdictLabel(p);
       previews.set(previewId, Object.freeze({ session, scanId: action.scanId, key: action.packageKey,
         destination, message, expires }));
       return json({ previewOnly: !settings.fakeSender, previewId, message, expiresAt: new Date(expires).toISOString() });

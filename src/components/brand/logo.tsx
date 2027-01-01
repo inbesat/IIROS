@@ -12,7 +12,7 @@ export function Brand({ className = "" }: { className?: string }) {
   return (
     <p className={"brand " + className} title="Is It Really Opensource?">
       <LogoMark />
-      IISOR
+      IIROS
     </p>
   );
 }

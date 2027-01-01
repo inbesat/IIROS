@@ -5,11 +5,11 @@ test.use({ reducedMotion: "no-preference", launchOptions: { args: ["--disable-3d
 test("the intro can be skipped with the button or Escape and the page works after it", async ({ page }) => {
   for (const skip of [() => page.getByRole("button", { name: "Skip intro" }).click(), () => page.keyboard.press("Escape")]) {
     await page.goto("/");
-    await expect(page.locator(".iisor-intro")).toBeVisible();
-    await expect(page.locator("html")).toHaveClass(/iisor-intro-open/);
+    await expect(page.locator(".iiros-intro")).toBeVisible();
+    await expect(page.locator("html")).toHaveClass(/iiros-intro-open/);
     await skip();
-    await expect(page.locator(".iisor-intro")).toHaveCount(0);
-    await expect(page.locator("html")).not.toHaveClass(/iisor-intro-open/);
+    await expect(page.locator(".iiros-intro")).toHaveCount(0);
+    await expect(page.locator("html")).not.toHaveClass(/iiros-intro-open/);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     await page.getByLabel("Repository address").fill("https://github.com/a/b");
   }
@@ -17,8 +17,8 @@ test("the intro can be skipped with the button or Escape and the page works afte
 
 test("a click starts the intro when sound is blocked and it ends by itself", async ({ page }) => {
   await page.goto("/?sample=mixed");
-  await page.locator(".iisor-intro").click({ position: { x: 40, y: 40 } });
-  await expect(page.locator(".iisor-intro")).toHaveCount(0, { timeout: 8000 });
+  await page.locator(".iiros-intro").click({ position: { x: 40, y: 40 } });
+  await expect(page.locator(".iiros-intro")).toHaveCount(0, { timeout: 8000 });
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 });
 

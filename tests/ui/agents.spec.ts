@@ -5,7 +5,7 @@ test.describe.configure({ mode: "parallel" });
 test.use({ launchOptions: { args: ["--disable-3d-apis"] } });
 
 const section = (page: Page) => page.getByRole("region", { name: "Use it from your coding agent" });
-const command = (base: string) => `claude mcp add --transport http iisor ${base}/api/mcp`;
+const command = (base: string) => `claude mcp add --transport http iiros ${base}/api/mcp`;
 
 test("the hero link opens the coding agent section from the keyboard", async ({ page }) => {
   await page.goto("/");
@@ -100,7 +100,7 @@ test("a refusal stays until the next copy, and a success then replaces it", asyn
 });
 test("the copied texts hold no login details", async ({ page }) => {
   await page.goto("/");
-  const plain = /^(?:claude mcp add --transport http iisor )?http:\/\/[\w.:-]+\/api\/mcp$/;
+  const plain = /^(?:claude mcp add --transport http iiros )?http:\/\/[\w.:-]+\/api\/mcp$/;
   await expect(section(page).locator(".copy code")).toHaveText([plain, plain]);
 });
 
