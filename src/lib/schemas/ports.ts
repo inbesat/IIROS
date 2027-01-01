@@ -37,6 +37,8 @@ export type Failure = {
   message: string;
   /** A fixed phrase that says more than reason, for example "provider error, HTTP 502". Never provider text. */
   detail?: string;
+  /** Optional ISO UTC timestamp when a rate-limited quota resets. */
+  resetAt?: string;
 };
 export type Result<T> = { ok: true; data: T } | Failure;
 export type ApiFailure = { status: number; body: ApiError };

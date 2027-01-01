@@ -46,6 +46,7 @@ export const DiscoverySummary = z.strictObject({
   defaultBranch: text.nullable().optional(),
   truncated: z.boolean().optional(),
   rateLimited: z.boolean().optional(),
+  rateLimitResetAt: text.nullable().optional(),
   detectedLanguages: strings,
   manifestPaths: strings,
   unsupportedManifests: strings.optional(),

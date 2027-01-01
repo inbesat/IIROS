@@ -10,7 +10,7 @@ import { CrowdHero } from "../hero/crowd-hero.tsx";
 import { Plain } from "../findings/parts.tsx";
 import { ReportView } from "../findings/report-view.tsx";
 import { About, useAbout } from "./about.tsx";
-import { problemFrom } from "../../lib/report/repository-problem.ts";
+import { problemFrom, resetAtFrom } from "../../lib/report/repository-problem.ts";
 import { ProgressiveFluxLoader } from "../ui/progressive-flux-loader.tsx";
 import { SandboxStatus } from "./sandbox-status.tsx";
 import { Activity } from "./activity.tsx";
@@ -129,7 +129,7 @@ export function Scanner({ children, below }: { children: ReactNode; below?: Reac
             <ScanBar state={state} onStop={scanner.stop} onReset={reset} onRetry={() => scanner.start(state.input!)} />
             {state.report ? <ReportView key={state.run} sample={false} report={state.report} events={state.events} reviews={state.reviews} about={about} /> : (
               <>
-                {problem && <RepositoryHelp problem={problem} onChoose={leaveFor}
+                {problem && <RepositoryHelp problem={problem} resetAt={resetAtFrom(state.message)} onChoose={leaveFor}
                   preset={!(state.input?.inputType === "preset" && state.input.presetId === "preset-live-repo")} />}
                 {about}
                 <div className="progress">

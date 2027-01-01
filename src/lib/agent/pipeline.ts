@@ -8,7 +8,7 @@ import { markerOf } from "../parsers/marker.ts";
 import type { MergeNote } from "../parsers/reconcile.ts";
 import { UnreadableRepository, type ParsedRepository } from "../parsers/index.ts";
 import { INVESTIGATION_CALLS, investigate } from "./prompts.ts";
-import { repositoryProblems } from "../report/repository-problem.ts";
+import { formatRepositoryProblem, repositoryProblems } from "../report/repository-problem.ts";
 import { outcomeHeadline, outcomeNotes } from "../report/outcome.ts";
 
 type Scope = ReturnType<typeof createContext>;
@@ -173,7 +173,10 @@ export async function scan(input: ScanRequest, scope: Scope, ports: Detection): 
     const { dependencies, skipped, unreadable = [], merge, notes: inputNotes = [], warnings = [], discovery: parsedDiscovery } = await ports.parseInput(input, ctx).catch((error: unknown) => {
       ctx.signal.throwIfAborted();
       throw new UnreadableInput(source.inputType === "github_url"
-        ? repositoryProblems[error instanceof UnreadableRepository ? error.problem : "unclear"] : "The manifest could not be read.");
+        ? (error instanceof UnreadableRepository
+          ? formatRepositoryProblem(error.problem, error.resetAt)
+          : repositoryProblems.unclear)
+        : "The manifest could not be read.");
     });
     discovery = parsedDiscovery;
     ({ unsupported, invalid, truncated } = skipped);

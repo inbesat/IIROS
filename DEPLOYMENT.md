@@ -31,6 +31,7 @@ Set these at the host. Never commit them.
 | Variable | Value | Without it |
 | --- | --- | --- |
 | `PRODUCK_API_KEY` | Secret | Live scans finish, but every entry is incomplete |
+| `GITHUB_TOKEN` | Optional fine-grained read-only PAT (public repo metadata only) | Recursive tree discovery uses unauthenticated `api.github.com` (60 req/hr shared per IP) instead of 5,000 req/hr; falls back to root manifests on rate limit |
 | `GROQ_API_KEY` | Secret, optional | Explanations follow fixed rules |
 | `OPENAI_API_KEY` | Optional alternative if Groq is unset | No OpenAI calls |
 | `MODEL_ID` | Provider model ID, e.g. `openai/gpt-oss-20b` on Groq | Explanations follow fixed rules |
@@ -72,7 +73,7 @@ The app never logs the password or puts it in a response or trace.
 2. The Axios replay shows REPLAY, 1 suspicious release and 1 incomplete.
 3. The Old npm stack preset streams progress before the report. Confirm OSV execution in the trace or document any outage.
 4. Investigate further on lodash finishes. "Explanation uses signal rules" means Groq was not used.
-5. Scan `https://github.com/gelenmedya/rustyfiles`. It has no supported file, so the page says "We couldn't find a supported dependency file." **Upload a dependency file** opens the upload, and no report appears.
+5. Scan `https://github.com/gelenmedya/rustyfiles`. Scanner v2 reads its root `Cargo.toml` (including during an `api.github.com` rate-limit fallback via `raw.githubusercontent.com`) and reports honest Rust comparison gaps.
 6. Preview Discord message is unavailable when disabled. When enabled, confirm preview only with no send action.
 7. Stop ends a running scan, and Download trace saves a file.
 8. The page works on a phone.
