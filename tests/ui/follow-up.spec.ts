@@ -8,7 +8,7 @@ test.use({ actionTimeout: 5000, launchOptions: { args: ["--disable-3d-apis"] } }
 
 type Body = Record<string, string>;
 type Reply = { status?: number; json: unknown };
-const message = "IISOR review · npm sample-threshold 1.0.0 · TEST exact  message";
+const message = "IIROS review · npm sample-threshold 1.0.0 · TEST exact  message";
 const investigation = { innocentExplanation: "TEST planned migration", notFound: ["TEST no issue page"],
   webStatus: "leads",
   webReports: [{ publisher: "socket.dev", url: "https://socket.dev/test", text: "No malware found in phantom-demo 1.0.0",

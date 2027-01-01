@@ -227,7 +227,7 @@ test("a preview names the verdict in the same words as the report", async () => 
     const response = await store.discord(request({ action: "preview", scanId: report.scanId,
       packageKey: packageKey({ ...p, version: p.currentVersion }) }, "phantomsbom_session=test"));
     const { message } = await response.json();
-    assert.equal(message, "IISOR review · npm " + p.name + " " + p.currentVersion + " · " + words);
+    assert.equal(message, "IIROS review · npm " + p.name + " " + p.currentVersion + " · " + words);
   }
 });
 

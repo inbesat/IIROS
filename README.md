@@ -1,12 +1,12 @@
-<img src="src/app/icon.svg" alt="IISOR logo" width="72">
+<img src="src/app/icon.svg" alt="IIROS logo" width="72">
 
-# IISOR
+# IIROS
 
 **See what changed in a dependency release before you upgrade.**
 
 An advisory describes a problem someone has already found. A compromised release can be installed before that happens. On 31 March 2026, two compromised axios versions were published to npm and later removed. Their release metadata had already changed: a different publishing method, and a new dependency only hours old with an install script.
 
-IISOR (short for "Is It Really Opensource?") reviews npm and Python releases for changes like these. It looks up published advisories through [Produck](https://agentic.tryproduck.com), compares each release with earlier ones, and shows the evidence next to a list of what it could not check.
+IIROS (short for "Is It Really Opensource?") reviews npm and Python releases for changes like these. It looks up published advisories through [Produck](https://agentic.tryproduck.com), compares each release with earlier ones, and shows the evidence next to a list of what it could not check.
 
 ![Report for the Old npm stack preset: four packages need review](demo/screenshots/desktop-findings.png)
 
@@ -120,7 +120,7 @@ The team has deployed the app on Render. It redeploys when `main` changes, and i
 The app is also an MCP server, at `/api/mcp`. The homepage has a section with the right command for the address you opened, and a Copy button. For Claude Code, against a local server:
 
 ```sh
-claude mcp add --transport http iisor http://localhost:3000/api/mcp
+claude mcp add --transport http iiros http://localhost:3000/api/mcp
 ```
 
 For protected servers use your client’s secret store for HTTP Basic authentication as `demo`. Keep credentials out of commands, URLs and recordings.
@@ -215,7 +215,7 @@ The [latest saved scan](traces/submission-stack.json) of four old npm packages f
 
 The [latest repository scan](traces/submission-repository.json), of `surikov/webaudiofont`, covered 18 packages in 20 releases, in 18 seconds. Two packages have known advisories, in two releases each. One more package has a suspicious release, and five are incomplete. One Produck call looked up the advisories of all 20 releases. The [probe notes](produck-check.md) list every service we tried.
 
-IISOR dynamically discovers and validates available services within an approved set of defensive capabilities. The server asks Produck at runtime which service and route fit a goal, and whether we have access. The goals and the routes it may accept are a fixed list, so it cannot invent a new operation. If OSV is unavailable, the scan can look for a match in GitHub's advisories, but that alone never counts as a complete check.
+IIROS dynamically discovers and validates available services within an approved set of defensive capabilities. The server asks Produck at runtime which service and route fit a goal, and whether we have access. The goals and the routes it may accept are a fixed list, so it cannot invent a new operation. If OSV is unavailable, the scan can look for a match in GitHub's advisories, but that alone never counts as a complete check.
 
 A failed GitHub read names its cause, such as "account connection required", "access refused, HTTP 403" or "provider error, HTTP 502". A read that fails with 502, 503 or 504 is retried once. After two repositories in a row fail this way, the scan asks for no others, and the report says so. An answer it already has still reaches every package from the same repository. The report counts a recovery only if the retry worked. No live scan has had one so far.
 
@@ -322,7 +322,7 @@ Distinct Python conditions stay separate. We count declarations after deduplicat
 
 ## Limitations and missing data
 
-- **Only npm and Python files in the repository root are read.** The supported files are listed [above](#iisor). For other projects the page explains this and offers an upload or an example instead. GitHub answers 404 for a missing file, a missing repository and a private one, so those cases share one message. An outage, a refusal, a timeout and a damaged or oversized file each have their own.
+- **Only npm and Python files in the repository root are read.** The supported files are listed [above](#iiros). For other projects the page explains this and offers an upload or an example instead. GitHub answers 404 for a missing file, a missing repository and a private one, so those cases share one message. An outage, a refusal, a timeout and a damaged or oversized file each have their own.
 - **GitHub is not connected in Produck.** Tags, releases and global advisories are unavailable. A release without a recorded source commit gets a gap instead of a source check.
 - **Archived status is often unknown.** The scan looks it up last, for 5 seconds at most, and only with calls it can spare. Missing or renamed repository identities leave status unknown. Check the evidence gaps.
 - **Python distribution uncertainty.** Upload proofs and available wheels or sources describe published files. We do not know which file an installer will pick, and we do not read build code. We check whether a release relies more on building from source than the previous one did. If it does, or if we cannot tell, the result is incomplete unless a known advisory takes priority. A change inside existing build code is not seen.

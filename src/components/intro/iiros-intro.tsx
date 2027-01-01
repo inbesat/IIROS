@@ -6,9 +6,9 @@ import { markIntroDone } from "./intro-state.ts";
 
 type Phase = "enter" | "expand" | "exit";
 
-const ACRONYM = "IISOR".split("");
+const ACRONYM = "IIROS".split("");
 const WORDS = ["Is", "It", "Really", "Opensource?"];
-const SOUND = "/audio/iisor-intro-beep.mp3";
+const SOUND = "/audio/iiros-intro-beep.mp3";
 // Offsets in ms from the moment playback starts.
 const EXPAND_AT = 820;
 const EXIT_AT = 2650;
@@ -24,12 +24,12 @@ type Control = {
 };
 
 /**
- * Brand curtain shown once per full page load over the supplied gradient film: "IISOR" unfolds into
+ * Brand curtain shown once per full page load over the supplied gradient film: "IIROS" unfolds into
  * "Is It Really Opensource?". Browsers block sound before the first interaction, so when autoplay is
  * refused the film keeps looping and the curtain waits for a click or key press that starts the beep.
  * Reduced motion skips it entirely.
  */
-export function IisorIntro() {
+export function IirosIntro() {
   // Rendered from the first paint; CSS hides it under reduced motion and when scripting is off.
   const [active, setActive] = useState(true);
   const [phase, setPhase] = useState<Phase>("enter");
@@ -44,8 +44,8 @@ export function IisorIntro() {
       ctrl.timers = [];
       ctrl.sound.pause();
     }
-    document.documentElement.classList.remove("iisor-intro-open");
-    document.documentElement.style.removeProperty("--iisor-gutter");
+    document.documentElement.classList.remove("iiros-intro-open");
+    document.documentElement.style.removeProperty("--iiros-gutter");
     markIntroDone();
     setActive(false);
   }, []);
@@ -101,7 +101,7 @@ export function IisorIntro() {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") { skip(); return; }
       if (event.key === "Tab" || event.metaKey || event.ctrlKey || event.altKey) return;
-      if (event.target instanceof Element && event.target.closest(".iisor-intro-skip")) return;
+      if (event.target instanceof Element && event.target.closest(".iiros-intro-skip")) return;
       if (ctrl.started) skip(); else start();
     };
 
@@ -114,8 +114,8 @@ export function IisorIntro() {
     document.body.appendChild(probe);
     const gutter = Math.max(0, window.innerWidth - probe.getBoundingClientRect().width);
     probe.remove();
-    root.style.setProperty("--iisor-gutter", `${gutter}px`);
-    root.classList.add("iisor-intro-open");
+    root.style.setProperty("--iiros-gutter", `${gutter}px`);
+    root.classList.add("iiros-intro-open");
     // The film is muted, so it can loop from the first paint even when sound waits for a gesture.
     if (video) {
       video.muted = true;
@@ -130,8 +130,8 @@ export function IisorIntro() {
       ctrl.timers.forEach(id => window.clearTimeout(id));
       sound.pause();
       video?.pause();
-      root.classList.remove("iisor-intro-open");
-      root.style.removeProperty("--iisor-gutter");
+      root.classList.remove("iiros-intro-open");
+      root.style.removeProperty("--iiros-gutter");
       if (control.current === ctrl) control.current = null;
     };
   }, [finish, skip]);
@@ -139,7 +139,7 @@ export function IisorIntro() {
   function onPointerDown(event: ReactPointerEvent<HTMLDivElement>) {
     const ctrl = control.current;
     if (!ctrl || ctrl.exiting) return;
-    if (event.target instanceof Element && event.target.closest(".iisor-intro-skip")) return;
+    if (event.target instanceof Element && event.target.closest(".iiros-intro-skip")) return;
     if (!ctrl.started) ctrl.start();
     else skip();
   }
@@ -147,34 +147,34 @@ export function IisorIntro() {
   if (!active) return null;
 
   return (
-    <div className="iisor-intro" data-phase={phase} onPointerDown={onPointerDown}>
-      <div className="iisor-intro-backdrop" aria-hidden="true">
-        <video ref={videoRef} className="iisor-intro-video" poster="/video/iisor-intro-waves-poster.jpg"
+    <div className="iiros-intro" data-phase={phase} onPointerDown={onPointerDown}>
+      <div className="iiros-intro-backdrop" aria-hidden="true">
+        <video ref={videoRef} className="iiros-intro-video" poster="/video/iiros-intro-waves-poster.jpg"
           preload="none" muted loop playsInline tabIndex={-1} disablePictureInPicture>
-          <source src="/video/iisor-intro-waves.mp4" type="video/mp4" />
+          <source src="/video/iiros-intro-waves.mp4" type="video/mp4" />
         </video>
       </div>
-      <div className="iisor-intro-stage">
-        <div className="iisor-intro-lockup" aria-hidden="true">
-          <p className="iisor-intro-acronym">
+      <div className="iiros-intro-stage">
+        <div className="iiros-intro-lockup" aria-hidden="true">
+          <p className="iiros-intro-acronym">
             {ACRONYM.map((letter, i) => (
               <span key={i} style={{ "--i": i } as CSSProperties}>{letter}</span>
             ))}
           </p>
-          <p className="iisor-intro-phrase">
+          <p className="iiros-intro-phrase">
             {WORDS.map((word, i) => (
-              <span key={word} className="iisor-intro-mask">
-                <span className="iisor-intro-word" style={{ "--i": i } as CSSProperties}>{word}</span>
+              <span key={word} className="iiros-intro-mask">
+                <span className="iiros-intro-word" style={{ "--i": i } as CSSProperties}>{word}</span>
               </span>
             ))}
           </p>
         </div>
-        <span className="iisor-intro-rule" aria-hidden="true" />
-        <p className="iisor-intro-hint" role="status">
+        <span className="iiros-intro-rule" aria-hidden="true" />
+        <p className="iiros-intro-hint" role="status">
           {waiting && phase !== "exit" ? "Click or press any key to play" : ""}
         </p>
       </div>
-      <button type="button" className="iisor-intro-skip" onClick={skip}>Skip intro</button>
+      <button type="button" className="iiros-intro-skip" onClick={skip}>Skip intro</button>
     </div>
   );
 }

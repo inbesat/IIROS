@@ -1,4 +1,4 @@
-# IISOR UI plan
+# IIROS UI plan
 
 P3 frontend, Phase 1. Based on main at `fff9dc5` and the 1.2 contracts. Phase 2 built the findings page. Phase 3 built the inputs, scan states, activity and trace download. Phase 4 built the investigation and Discord sections.
 
@@ -49,7 +49,7 @@ The check receipt is stamped "Needs review", "Changes noticed", "No signals foun
 
 ```text
 +--------------------------------------------------------------------+
-| IISOR           [ SAMPLE: invented data ] or [ REPLAY: cutoff ... ]|
+| IIROS           [ SAMPLE: invented data ] or [ REPLAY: cutoff ... ]|
 | Input: Repository URL | Manifest | Preset             Scan / Stop  |
 +--------------------------------------------------------------------+
 | Target, scan time, status, brief                                   |
@@ -211,7 +211,7 @@ the packages are safe.
 
 ## Trace export
 
-The download stays disabled until `trace_ready` arrives with the report's scan ID. It saves the validated trace unchanged as `iisor-trace-<scanId>.json`, or `iisor-replay-trace-<scanId>.json`. Stopped, fatal and broken scans show "No trace available". Later investigation calls are not in this file, and the UI says so.
+The download stays disabled until `trace_ready` arrives with the report's scan ID. It saves the validated trace unchanged as `iiros-trace-<scanId>.json`, or `iiros-replay-trace-<scanId>.json`. Stopped, fatal and broken scans show "No trace available". Later investigation calls are not in this file, and the UI says so.
 
 ## Investigate further
 

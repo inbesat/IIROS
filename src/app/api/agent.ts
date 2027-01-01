@@ -123,7 +123,7 @@ function answer(report: DependencyRiskReport, source: Selection) {
 async function scanned(input: ScanRequest, { scan }: Settings, signal: AbortSignal) {
   const response = await scan(new Request("http://localhost/api/scan", { method: "POST", signal,
     headers: { "Content-Type": "application/json" }, body: JSON.stringify(input) }));
-  if (response.status === 429) throw new Refused("IISOR is busy. Try again in a minute.");
+  if (response.status === 429) throw new Refused("IIROS is busy. Try again in a minute.");
   if (!response.ok) throw new Refused("The input was refused.");
   const events = ScanTranscript.safeParse((await response.text()).split("\n\n").filter(Boolean).map(frame => JSON.parse(frame.slice(6)))).data;
   const report = events?.find(e => e.type === "final_report");

@@ -2,7 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 
-const EVENT = "iisor:intro-done";
+const EVENT = "iiros:intro-done";
 
 /** Marks the intro curtain as lifting or gone, once per page load. */
 export function markIntroDone() {

@@ -6,7 +6,7 @@ import { LogoMark } from "../brand/logo.tsx";
 /**
  * Landing hero: the heading, the scan form as the composer, and a crowd of walkers below it. Every few seconds a
  * walker is picked, a package label appears over them, a scan beam travels from the beacon under the form and the
- * label flips to a result. Adapted from the Floo "crowd hero" pattern to IISOR's content and palette.
+ * label flips to a result. Adapted from the Floo "crowd hero" pattern to IIROS's content and palette.
  *
  * Everything animated is decorative and aria-hidden. Reduced motion (and automated browsers) get one still frame.
  */
@@ -407,9 +407,9 @@ export function CrowdHero({ children, composer, paused = false }: { children: Re
   return (
     <section ref={root} className="crowd-hero">
       <div className="ch-bg" aria-hidden="true">
-        <video ref={film} className="ch-video" poster="/video/iisor-hero-waves-poster.jpg" preload="none"
+        <video ref={film} className="ch-video" poster="/video/iiros-hero-waves-poster.jpg" preload="none"
           muted loop playsInline tabIndex={-1} disablePictureInPicture>
-          <source src="/video/iisor-hero-waves.mp4" type="video/mp4" />
+          <source src="/video/iiros-hero-waves.mp4" type="video/mp4" />
         </video>
         <div className="ch-dome" />
         <svg className="ch-grain">
