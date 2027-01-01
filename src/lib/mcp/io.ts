@@ -74,6 +74,11 @@ export async function readText(message: Request | Response, limit: number, signa
 /** The Failure message for a repository file that does not exist, as opposed to one that could not be read. */
 export const NOT_FOUND = "File not found";
 export class Missing extends Error {}
+/** GitHub answered a file request with an error. The number is kept, so that a refusal is not taken for an outage. */
+export class Refused extends Error {
+  readonly status: number;
+  constructor(status: number) { super(); this.status = status; }
+}
 
 /** The most MiB one read may return. npm records of popular packages are large, and are trimmed while they arrive. */
 export const LIMITS = { "raw.githubusercontent.com": 1, "npm registry": 48, PyPI: 4 };
@@ -89,7 +94,8 @@ export async function readDirect(input: MetadataRequest, signal: AbortSignal, ge
   const mime = response.headers.get("content-type")?.split(";")[0].trim().toLowerCase();
   if (response.status !== 200 || !(mime === (raw ? "application/json" : json) || (raw && mime === "text/plain"))) {
     await response.body?.cancel();
-    throw raw && response.status === 404 ? new Missing() : Error();
+    if (raw && response.status !== 200) throw response.status === 404 ? new Missing() : new Refused(response.status);
+    throw Error();
   }
   const limit = LIMITS[input.source] * 1048576;
   if (input.source === "npm registry") {

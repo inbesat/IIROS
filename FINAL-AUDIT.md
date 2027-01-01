@@ -1,8 +1,38 @@
 # Final audit
 
+## Final cleanup, 1 January 2027
+
+On `fix/final-cleanup`, from `4650a50`, the merged `main`. Nothing here is on the deployed site until this branch is merged.
+
+| Check | At `4650a50` | Now |
+| --- | --- | --- |
+| Type check and lint | Pass | Pass |
+| Main tests, `npm test` | 555 of 555 | 573 of 573 |
+| Evaluation tests | 17 of 17 | 17 of 17 |
+| Browser tests, Chromium, normal concurrency | 69 of 69, and 68 of 69 in an outside audit | 95 of 95 |
+| The findings and repository tests, three times in a row | Not run | 111 of 111 |
+| Production build | Pass | Pass |
+| Rescore of saved evaluation cases, offline | 100 of 100 | 100 of 100 |
+| All of the above except the three repeats, after `npm ci` in a new folder, without keys | Pass | Pass |
+
+The 100 cases are five runs of the same 20 releases, not 100 releases.
+
+| Finding | Status | What changed | Proof |
+| --- | --- | --- | --- |
+| A package listed after two GitHub outages lost an answer that the scan already had for its repository | VERIFIED | The scan still asks for nothing new, but goes through the remaining packages and reuses known answers | `tests/integration/archived-status.test.ts` |
+| A repository without a supported file ended with one unexplained sentence | VERIFIED | The form names the supported tools and files. The result explains the cause and leads to another repository, the upload or an example | `tests/ui/repository-help.spec.ts` |
+| An outage, a refusal, a timeout and a damaged file all gave the same message as an unsupported project | VERIFIED | Each has its own message. GitHub answers 404 for missing and private repositories alike, so those stay together | `tests/integration/repository-problems.test.ts` |
+| One browser test covered eight widths, six reports and 80 evidence panels, and ran out of time on a busy computer | VERIFIED | Sixteen independent tests with the same checks. Each panel has to close before the next one opens | `tests/ui/findings.spec.ts` |
+| A copy button test failed once in the fresh install, because it pressed a key before the page was ready | VERIFIED | The test waits until the button is enabled. With slowed scripts, the old order fails and the new one passes. The app did not change | `tests/ui/agents.spec.ts` |
+| The browser test command was reported to end slowly | Not reproduced | It ended within one second of the last test, with exit code 0 and no server left on its ports | Timed run |
+| GitHub answers 401, 403, 404, 429, 502, 503, 504, redirects, empty and malformed records, a missing connection | VERIFIED, no defect found | More cases are tested. None retries more than once or reports a false recovery | `tests/integration/failures.test.ts` |
+| Scans, MCP and reports on the deployed site | BLOCKED | The site needs a login, which a person has to enter | HTTP 401 on `/`, `/api/scan` and `/api/mcp` |
+
+Scores, weights, thresholds and verdict rules did not change.
+
 ## Submission pass, 1 January 2027
 
-On `fix/submission-final`, from `3a1dd46`, the merged `main`. Nothing here is on the deployed site until this branch is merged.
+On `fix/submission-final`, merged as pull request 32. It starts from `3a1dd46`. The counts below were true for that pass.
 
 | Check | At `3a1dd46` | Now |
 | --- | --- | --- |

@@ -78,9 +78,8 @@ test("focused controls stay clear of the sticky header", async ({ page }) => {
   }
 });
 
-test("no width causes sideways scroll or small touch targets", async ({ page }) => {
-  test.setTimeout(90000);
-  for (const width of [320, 375, 600, 704, 895, 896, 1104, 1920]) {
+for (const width of [320, 375, 600, 704, 895, 896, 1104, 1920]) {
+  test(`findings layout and touch targets at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });
     for (const sample of samples) {
       await open(page, sample);
@@ -91,14 +90,24 @@ test("no width causes sideways scroll or small touch targets", async ({ page }) 
           .filter(e => e.getBoundingClientRect().height < 43.9).map(e => e.textContent),
       })), sample + " at " + width).toEqual({ overflow: 0, clipped: 0, small: [] });
     }
+  });
+
+  test(`every evidence dialog fits at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
     await open(page, "mixed");
+    await expect(evidence(page)).toHaveCount(10);
     for (const button of await evidence(page).all()) {
       await button.click();
-      expect(await page.getByRole("dialog").evaluate(d => d.scrollWidth - d.clientWidth)).toBe(0);
+      const dialog = page.getByRole("dialog");
+      await expect(dialog).toBeVisible();
+      expect(await dialog.evaluate(d => d.scrollWidth - d.clientWidth)).toBe(0);
       await page.keyboard.press("Escape");
+      // The next one opens only after this one has closed and given the focus back.
+      await expect(dialog).toBeHidden();
+      await expect(button).toBeFocused();
     }
-  }
-});
+  });
+}
 
 test("untrusted report text never becomes markup", async ({ page }) => {
   let dialogs = 0;

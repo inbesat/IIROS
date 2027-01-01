@@ -43,6 +43,7 @@ GitHub tags, releases and global advisories need an account connection in Produc
 - **One job.** It reviews dependency releases, with seven rules about how packages are published.
 - **Evidence first.** Each signal shows its before and after values, and each gap is listed next to them.
 - **Honest failures.** A missing check makes a result incomplete. It never counts as a pass. One set of rules writes the headline for the page, the receipt and the agent, so a small change or a gap is never reported as nothing found. A failed GitHub read is listed as missing extra evidence, and does not make a finished advisory lookup look unfinished.
+- **Clear limits.** It reads npm and Python files in the repository root. A project it cannot read gets an explanation and a way to continue, never an empty result that looks like a pass. An outage is not described as an unsupported project.
 - **A person decides.** The tool changes nothing in your project. It suggests a step to review.
 
 ## Results

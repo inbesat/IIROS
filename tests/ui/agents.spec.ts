@@ -41,6 +41,8 @@ for (const width of [390, 1280]) test(`only the last copied control says so, and
   await page.setViewportSize({ width, height: 844 });
   await page.goto("/");
   const [one, two] = ["Copy command", "Copy address"].map(name => section(page).getByRole("button", { name }));
+  // A key press does not wait for a disabled button, and this one is disabled until the page is ready.
+  await expect(one).toBeEnabled();
   await one.press("Enter");
   await expect(said(page, "Copied")).toHaveCount(1);
   await two.click();

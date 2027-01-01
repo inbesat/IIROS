@@ -10,12 +10,14 @@ import { CrowdHero } from "../hero/crowd-hero.tsx";
 import { Plain } from "../findings/parts.tsx";
 import { ReportView } from "../findings/report-view.tsx";
 import { About, useAbout } from "./about.tsx";
+import { problemFrom } from "../../lib/report/repository-problem.ts";
 import { ProgressiveFluxLoader } from "../ui/progressive-flux-loader.tsx";
 import { SandboxStatus } from "./sandbox-status.tsx";
 import { Activity } from "./activity.tsx";
 import { progressOf, scanPhases } from "./progress.ts";
-import { inputLabel, isReplay } from "./request.ts";
-import { ScanForm } from "./scan-form.tsx";
+import { inputLabel, isReplay, type Fields, type InputMode } from "./request.ts";
+import { RepositoryHelp } from "./repository-help.tsx";
+import { ScanForm, type ScanFormHandle } from "./scan-form.tsx";
 import { createScanner, idle, isActive, type ScanState } from "./scanner-store.ts";
 import { statusText, traceFilename } from "./status.ts";
 
@@ -83,6 +85,7 @@ export function Scanner({ children, below }: { children: ReactNode; below?: Reac
   const state = useSyncExternalStore(scanner.subscribe, scanner.getState, () => idle);
   const [replayChosen, setReplayChosen] = useState(false);
   const main = useRef<HTMLElement>(null);
+  const form = useRef<ScanFormHandle>(null);
   const started = state.status !== "idle" && state.status !== "rejected";
   useEffect(() => scanner.stop, [scanner]);
   const githubUrl = started && state.input?.inputType === "github_url" ? state.input.githubUrl : null;
@@ -94,6 +97,12 @@ export function Scanner({ children, below }: { children: ReactNode; below?: Reac
     // Wait until the form is visible again before moving focus into it.
     requestAnimationFrame(() => main.current?.querySelector<HTMLElement>(".segments input:checked")?.focus());
   }
+
+  function leaveFor(mode: InputMode, patch?: Partial<Fields>) {
+    scanner.reset();
+    requestAnimationFrame(() => form.current?.show(mode, patch));
+  }
+  const problem = state.status === "fatal" ? problemFrom(state.message) : undefined;
 
   return (
     <>
@@ -108,7 +117,7 @@ export function Scanner({ children, below }: { children: ReactNode; below?: Reac
       <main ref={main} className="page-width pb-16">
         <div hidden={started} className="landing">
           <CrowdHero paused={started} composer={
-            <ScanForm rejection={state.status === "rejected" ? state.message || "The scanner refused this input." : ""}
+            <ScanForm ref={form} rejection={state.status === "rejected" ? state.message || "The scanner refused this input." : ""}
               onScan={scanner.start} onReplay={setReplayChosen} />
           }>
             {children}
@@ -120,6 +129,8 @@ export function Scanner({ children, below }: { children: ReactNode; below?: Reac
             <ScanBar state={state} onStop={scanner.stop} onReset={reset} onRetry={() => scanner.start(state.input!)} />
             {state.report ? <ReportView key={state.run} sample={false} report={state.report} events={state.events} reviews={state.reviews} about={about} /> : (
               <>
+                {problem && <RepositoryHelp problem={problem} onChoose={leaveFor}
+                  preset={!(state.input?.inputType === "preset" && state.input.presetId === "preset-live-repo")} />}
                 {about}
                 <div className="progress">
                   {isActive(state) && (

@@ -6,8 +6,9 @@ import { now, type createContext } from "../mcp/context.ts";
 import { githubGap, repositoryStatus } from "./repository.ts";
 import { markerOf } from "../parsers/marker.ts";
 import type { MergeNote } from "../parsers/reconcile.ts";
-import type { ParsedRepository } from "../parsers/index.ts";
+import { UnreadableRepository, type ParsedRepository } from "../parsers/index.ts";
 import { INVESTIGATION_CALLS, investigate } from "./prompts.ts";
+import { repositoryProblems } from "../report/repository-problem.ts";
 import { outcomeHeadline, outcomeNotes } from "../report/outcome.ts";
 
 type Scope = ReturnType<typeof createContext>;
@@ -97,7 +98,8 @@ async function markArchived(packages: PackageFinding[], scope: Scope, maxInvesti
       if (!url) continue;
       const [owner, repo] = new URL(url).pathname.slice(1).split("/");
       const key = (owner + "/" + repo).toLowerCase();
-      if (!known.has(key) && failed >= REPOSITORY_FAILURES) break;
+      // Ask nothing new, but keep going, since a later package can share an earlier answer.
+      if (!known.has(key) && failed >= REPOSITORY_FAILURES) continue;
       if (!known.has(key)) {
         const result = await scope.ctx.callDiscovered({ goal: "repository", owner, repo });
         failed = !result.ok && serviceDown(result) ? failed + 1 : 0;
@@ -159,10 +161,10 @@ export async function scan(input: ScanRequest, scope: Scope, ports: Detection): 
       label = "Old npm stack";
       notes.push("Scope: npm dependencies.");
     }
-    const { dependencies, skipped, unreadable = [], merge, notes: inputNotes = [], warnings = [] } = await ports.parseInput(input, ctx).catch(() => {
+    const { dependencies, skipped, unreadable = [], merge, notes: inputNotes = [], warnings = [] } = await ports.parseInput(input, ctx).catch((error: unknown) => {
       ctx.signal.throwIfAborted();
       throw new UnreadableInput(source.inputType === "github_url"
-        ? "No supported manifest could be read from this repository." : "The manifest could not be read.");
+        ? repositoryProblems[error instanceof UnreadableRepository ? error.problem : "unclear"] : "The manifest could not be read.");
     });
     ({ unsupported, invalid, truncated } = skipped);
     discovered = dependencies.length + unsupported + invalid + truncated;

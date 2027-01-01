@@ -1,7 +1,8 @@
 import { LIVE_REPO_URL, loadPreset } from "../agent/presets.ts";
 import { NOT_FOUND } from "../mcp/io.ts";
+import { problemOf, type RepositoryProblem } from "../report/repository-problem.ts";
 import { packageKey } from "../schemas/ports.ts";
-import type { Dependency, ParsedInput, ScanContext } from "../schemas/ports.ts";
+import type { Dependency, Failure, ParsedInput, ScanContext } from "../schemas/ports.ts";
 import type { ScanRequest } from "../schemas/scan.ts";
 import { Collector, entriesOf, isObject, NPM_EXACT, pythonName, readJson, REGISTRY, resolveAlias, text,
   type Collected, type Filename, type Json } from "./collector.ts";
@@ -13,6 +14,17 @@ import { parsePipfileLock, parsePnpmLock, parsePoetryLock, parseUvLock, parseYar
 export type ParsedRepository = ParsedInput & { unreadable?: string[]; merge?: MergeNotes;
   /** How the input was read. Warnings make the result incomplete, and notes do not. */
   notes?: string[]; warnings?: string[] };
+
+/** No dependency file of a repository could be used. The problem is one of our own fixed reasons. */
+export class UnreadableRepository extends Error {
+  readonly problem: RepositoryProblem;
+  constructor(problem: RepositoryProblem) {
+    super("No supported manifest could be read from the repository");
+    this.problem = problem;
+  }
+}
+const causeOf = ({ reason, message, detail }: Failure): RepositoryProblem => / exceeds \d+ MiB$/.test(message) ? "oversized" :
+  detail?.startsWith("access refused") ? "refused" : reason === "unavailable" || reason === "timeout" || reason === "budget" ? reason : "unclear";
 
 const ENTRY_LIMIT = 500;
 
@@ -190,6 +202,7 @@ function parseText(filename: Filename, content: string): ParsedRepository {
 
 async function parseRepository(url: string, ctx: ScanContext): Promise<ParsedRepository> {
   const unreadable: string[] = [];
+  const causes: RepositoryProblem[] = [];
   const [, owner, name] = new URL(url).pathname.split("/");
   /** Undefined means that the file does not exist, and null that it could not be used. */
   const read = async (filename: Filename): Promise<Collected | null | undefined> => {
@@ -198,6 +211,7 @@ async function parseRepository(url: string, ctx: ScanContext): Promise<ParsedRep
     ctx.signal.throwIfAborted();
     if (!result.ok && result.message === NOT_FOUND) return undefined;
     try { if (result.ok && typeof result.data === "string") return parsers[filename](result.data); } catch { /* Listed as unreadable. */ }
+    causes.push(result.ok ? "malformed" : causeOf(result));
     return null;
   };
   // Every lockfile is read, so that a competing one is never dropped silently.
@@ -222,7 +236,7 @@ async function parseRepository(url: string, ctx: ScanContext): Promise<ParsedRep
     if (choice.lock && manifest) reconcile(choice.lock, manifest, merge);
     found.push(...[choice.lock, manifest].filter(part => !!part));
   }
-  if (!found.length) throw new Error("No supported manifest could be read from the repository");
+  if (!found.length) throw new UnreadableRepository(problemOf(causes));
   return { ...finish(...found), unreadable: unreadable.sort(), merge, notes, warnings };
 }
 
