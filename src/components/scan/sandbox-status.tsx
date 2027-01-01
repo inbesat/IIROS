@@ -3,7 +3,7 @@ import { Plain } from "../findings/parts.tsx";
 export type SandboxStage = "ready" | "scanning" | "done";
 
 const detail: Record<SandboxStage, string> = {
-  ready: "IISOR reads a few files over the GitHub API. The repository is not uploaded, cloned or run in a sandbox.",
+  ready: "IISOR reads a few public files from GitHub. The repository is not uploaded, cloned or run in a sandbox.",
   scanning: "Reading manifest files from GitHub. Nothing is being uploaded to a sandbox.",
   done: "The repository was not uploaded, cloned or run.",
 };

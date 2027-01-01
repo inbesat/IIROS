@@ -9,7 +9,7 @@ import { PackageBlocks } from "./package-blocks.tsx";
 import { Diff, Plain, ReportNotes } from "./parts.tsx";
 import { Receipt } from "./receipt.tsx";
 import { SimpleReport } from "./simple-report.tsx";
-import { outcomeNotes } from "../../lib/report/outcome.ts";
+import { countsOf, outcomeNotes } from "../../lib/report/outcome.ts";
 import { countsText, groups, headline, modeLabel, reasonText, summaryText, utc } from "./view.ts";
 
 type View = "simple" | "developer";
@@ -48,11 +48,13 @@ export function ReportView(props: ReportProps) {
 
 export function DeveloperReport({ report: r, sample, events, reviews = "Off for sample reports.", about }: ReportProps) {
   const total = r.target.totalDependenciesScanned;
+  const c = countsOf(r);
   const counts: [string, number, string?][] = [
     ["Known advisory", r.summary.knownAdvisoryPackages, "RED_KNOWN_ADVISORY"],
     ["Suspicious release", r.summary.suspiciousReleases, "ORANGE_SUSPICIOUS_RELEASE"],
     ["Incomplete", r.summary.incompletePackages],
-    ["Below threshold", r.summary.noSignalPackages],
+    ["Below threshold", c.changedEntries],
+    ["No signals", c.quietEntries],
   ];
   return (
     <article aria-labelledby="report-title">
@@ -80,6 +82,7 @@ export function DeveloperReport({ report: r, sample, events, reviews = "Off for 
               </div>
             ))}
           </dl>
+          <p className="mt-3 text-sm text-muted">Each dependency entry counts once, by its verdict. An entry with an alert can also have unfinished checks.</p>
           <section id="findings" tabIndex={-1} aria-labelledby="findings-title" className="mt-8">
             <h2 id="findings-title" className="text-xl font-semibold">Findings</h2>
             <p className="mb-3 text-muted">
@@ -110,6 +113,8 @@ export function DeveloperReport({ report: r, sample, events, reviews = "Off for 
             }).map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
             <div><dt>Release history compared</dt><dd>{r.target.deepInspectedCount}</dd></div>
             <div><dt>Release history not compared</dt><dd>{r.target.notChecked}</dd></div>
+            <div><dt>Unique packages with unfinished checks</dt><dd>{c.coreGapPackages}</dd></div>
+            {c.supplementaryGapPackages > 0 && <div><dt>Unique packages missing extra evidence</dt><dd>{c.supplementaryGapPackages}</dd></div>}
           </dl>
           {r.target.notes?.map(note => <p key={note} className="mt-3 text-muted"><Plain>{note}</Plain></p>)}
           {r.incompleteReasons.length > 0 && (

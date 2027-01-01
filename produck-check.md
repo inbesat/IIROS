@@ -49,9 +49,25 @@ Both commands passed. Exit zero includes discovery-only and connection-required 
 
 P2 can use the observed OSV shape and direct registry metadata as implementation guidance. P3 should show unavailable checks explicitly and distinguish direct calls from Produck. No schema or shared contract changed. Phase 2 requires the separate baseline prompt. P2 and P3 implementation waits for the merged baseline and its commit hash.
 
-## Final live check, 31 December 2026 at 22:02 UTC
+## Live check, 1 January 2027 at 00:25 UTC
 
-This is 1 January 2027 in India. From a local production build of `fix/iisor-final`. These are the newest results.
+From a local production build of `fix/submission-final`. These are the newest results.
+
+| Service | Result | Evidence |
+| --- | --- | --- |
+| Produck search | Worked | [Scan](traces/submission-stack.json) |
+| OSV | Every lookup answered, for 4 releases and then for 20 | [Repository scan](traces/submission-repository.json) |
+| Exa | Answered in the investigation and the repository scan | [Investigation](traces/submission-investigation.jsonl) |
+| GitHub issues | HTTP 200 in the investigation, HTTP 301 in the repository scan | The same two files |
+| GitHub repository record | HTTP 502, or no answer within five seconds | The same files |
+| GitHub releases and tags | Need an account connection, which we have not made | Listed as gaps |
+| MCP server of this app | Both tools answered | [Package](demo/submission-mcp-example.json), [manifest](demo/submission-mcp-manifest.json) |
+
+The scan now stops asking for repository records after two repositories in a row fail. The remaining packages say "GitHub repository not checked". No scan recorded a recovery.
+
+## Live check, 31 December 2026 at 22:02 UTC
+
+This is 1 January 2027 in India. From a local production build of `fix/iisor-final`. This is an older record.
 
 | Service | Result | Evidence |
 | --- | --- | --- |

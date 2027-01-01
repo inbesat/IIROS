@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import type { Investigation, PackageFinding } from "../../lib/schemas/scan.ts";
+import { supplementaryGaps } from "../../lib/report/outcome.ts";
 import { Change, Diff, Plain, SourceLink } from "./parts.tsx";
 import { actionNames, coverageLabel, gapList, publisherNames, scoreLabel, signalsByWeight, splitChecks, utc, verdictLabel, versionLabel } from "./view.ts";
 
@@ -68,6 +69,7 @@ export function Evidence({ finding: p, titleId, investigation, alert }: {
   const score = scoreLabel(p);
   const repo = p.repoMetadata;
   const checks = splitChecks(p.checksRun);
+  const extra = supplementaryGaps(p).map(gap => gap.text);
   const context: [string, string][] = [
     ["Previous release", repo.lastReleaseDate ? utc(repo.lastReleaseDate) : "Unknown"],
     ["Gap before release", repo.dormancyGapDays === null ? "Unknown" : `${repo.dormancyGapDays} days`],
@@ -131,6 +133,13 @@ export function Evidence({ finding: p, titleId, investigation, alert }: {
         )}
         <h4 className="mt-4 font-semibold">Could not check</h4>
         <TextList items={gapList(p)} empty="No gaps recorded" />
+        {extra.length > 0 && (
+          <>
+            <h4 className="mt-4 font-semibold">Extra evidence not retrieved</h4>
+            <p className="text-muted">This does not change the verdict or score.</p>
+            <TextList items={extra} empty="" />
+          </>
+        )}
         <h4 className="mt-4 font-semibold">Checks run</h4>
         <TextList items={checks.completed} empty="None recorded" />
         {checks.sources.length > 0 && <EvidenceList title="Replay sources" items={checks.sources} />}
@@ -153,7 +162,6 @@ export function Evidence({ finding: p, titleId, investigation, alert }: {
         <dl className="context-list">
           {context.map(([label, value]) => <div key={label}><dt className="text-muted">{label}</dt><dd><Plain>{value}</Plain></dd></div>)}
         </dl>
-        {repo.repositoryGap && <p><Plain>{repo.repositoryGap}</Plain></p>}
         <SourceLink url={repo.repoUrl} />
       </Section>
     </div>

@@ -4,6 +4,7 @@ import { packageKey } from "../../lib/schemas/ports.ts";
 import type { PackageFinding } from "../../lib/schemas/scan.ts";
 import type { Reviews } from "../scan/review-store.ts";
 import { useEvidenceDrawer } from "./evidence-drawer.tsx";
+import { supplementaryGaps } from "../../lib/report/outcome.ts";
 import { Change, Plain } from "./parts.tsx";
 import { coverageLabel, groups, mainGap, noKnownAdvisories, scoreLabel, topSignal, verdictLabel, versionLabel, visibleText } from "./view.ts";
 
@@ -59,6 +60,7 @@ export function FindingsTable({ packages, mode, reviews }: {
                 <td role="cell"><MainChange finding={p} /></td>
                 <td role="cell">
                   <p>{coverageLabel(p)}</p>
+                  {supplementaryGaps(p).map(gap => <p key={gap.text} className="text-sm text-muted"><Plain>{gap.text.replace(/, because .+$/, ".")}</Plain></p>)}
                   <button type="button" className="button mt-2" aria-haspopup="dialog"
                     aria-label={visibleText(`View evidence for ${p.name} ${versionLabel(p)}`)}
                     onClick={event => open(p, event.currentTarget)}>

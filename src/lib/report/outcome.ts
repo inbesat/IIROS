@@ -40,17 +40,42 @@ export function advisoriesChecked(p: PackageFinding): boolean {
 const notACheck = /^(?:REPLAY cutoff |Advisory checks disabled$)| · https?:\/\//;
 const anyCheck = (p: PackageFinding) => p.currentVersion !== null && p.checkCoverage !== "failed" && p.checksRun.some(c => !notACheck.test(c));
 
+export type SupplementaryGap = { code: "REPOSITORY_STATUS" | "GITHUB_RELEASES" | "GITHUB_ISSUES" | "WEB_SEARCH"; text: string };
+/** Extra evidence that a live scan could not read. It is context only, so it never makes a verdict incomplete. */
+export function supplementaryGaps(p: PackageFinding): SupplementaryGap[] {
+  const gaps: SupplementaryGap[] = [];
+  if (p.repoMetadata.repositoryGap) gaps.push({ code: "REPOSITORY_STATUS", text: p.repoMetadata.repositoryGap });
+  for (const text of p.investigation?.notFound ?? []) {
+    const source = /^(GitHub releases|GitHub issues|Web search) (?:unavailable|not checked)\b/.exec(text)?.[1];
+    if (source) gaps.push({ code: source === "Web search" ? "WEB_SEARCH" : source === "GitHub issues" ? "GITHUB_ISSUES" : "GITHUB_RELEASES", text });
+  }
+  return gaps;
+}
+/** A replay leaves advisories out on purpose, which is not a failed check. */
+export const advisoriesDisabled = (p: PackageFinding) => p.checksRun.includes("Advisory checks disabled");
+
 /** An entry is one line of the result. One release can have several entries, and one package several releases. */
 export function countsOf(r: DependencyRiskReport) {
   const resolved = r.packages.filter(p => p.currentVersion !== null);
   const affected = r.packages.filter(isFlagged);
+  const unfinished = r.packages.filter(p => p.checkCoverage !== "full");
+  const unfinishedIds = new Set(unfinished.map(packageId));
+  const undecided = uniquePackages(r.packages.filter(p => p.verdict === "GREY_INCOMPLETE"));
+  const quiet = r.packages.filter(p => p.verdict === "GREEN_NO_SIGNALS" && !hasChanges(p)).length;
   return {
     entries: r.packages.length, uniquePackages: uniquePackages(r.packages), resolvedReleases: distinct(resolved, releaseId),
     unresolvedEntries: r.packages.length - resolved.length, unsupportedEntries: r.target.coverage?.unsupported ?? 0,
     checkedReleases: distinct(resolved.filter(advisoriesChecked), releaseId),
     comparedReleases: distinct(resolved.filter(p => p.checksRun.includes("Release comparison")), releaseId),
     affectedReleases: distinct(affected, releaseId), affectedPackages: uniquePackages(affected),
-    incompletePackages: uniquePackages(r.packages.filter(p => p.verdict === "GREY_INCOMPLETE")),
+    // These groups overlap. A package can need review and also have unfinished checks. incompletePackages is the older name.
+    incompletePackages: undecided, undecidedPackages: undecided,
+    coreGapPackages: unfinishedIds.size, affectedCoreGapPackages: uniquePackages(affected.filter(p => unfinishedIds.has(packageId(p)))),
+    coreCheckedPackages: uniquePackages(r.packages) - unfinishedIds.size,
+    supplementaryGapPackages: uniquePackages(r.packages.filter(p => supplementaryGaps(p).length)),
+    disabledCheckPackages: uniquePackages(r.packages.filter(advisoriesDisabled)),
+    advisoryMatches: new Set(r.packages.flatMap(p => p.vulnerabilities.map(v => releaseId(p) + " " + v.id))).size,
+    changedEntries: r.packages.filter(p => p.verdict === "GREEN_NO_SIGNALS").length - quiet, quietEntries: quiet,
   };
 }
 
@@ -101,8 +126,19 @@ export function hasOpenGaps(r: DependencyRiskReport, o = outcomeOf(r)): boolean 
   return o.leftOut || r.incompleteReasons.length > 0 || r.target.notChecked > 0 || r.packages.some(p => p.checkCoverage !== "full");
 }
 
+/** Which packages have gaps, in numbers. The receipt shows the same numbers as rows. */
+function gapNotes(r: DependencyRiskReport): string[] {
+  const { affectedCoreGapPackages: both, supplementaryGapPackages: extra } = countsOf(r);
+  return [
+    both && `${plural(both, "package")} that ${both === 1 ? "needs review also has" : "need review also have"} unfinished checks.`,
+    extra && `Extra evidence could not be retrieved for ${plural(extra, "package")}. This does not change any verdict.`,
+  ].filter(note => typeof note === "string");
+}
+
 /** What the headline does not say. Show these beside it, whatever the headline is. */
-export function outcomeNotes(r: DependencyRiskReport): string[] {
+export const outcomeNotes = (r: DependencyRiskReport): string[] => [...coverageNotes(r), ...gapNotes(r)];
+
+export function coverageNotes(r: DependencyRiskReport): string[] {
   const o = outcomeOf(r);
   const notes: string[] = [];
   if (o.belowThreshold && (o.state === "known_advisories" || o.state === "suspicious_changes"))

@@ -10,10 +10,10 @@ import { countsOf, uniquePackages } from "../../lib/report/outcome.ts";
 import { Plain, ReportNotes } from "./parts.tsx";
 import { Receipt } from "./receipt.tsx";
 import { simpleCard, simpleGap, simpleGroups, simpleHeadline, simpleLabel, simpleNotes } from "./simple.ts";
-import { groups, modeLabel, plural, reasonText, utc, visibleText } from "./view.ts";
+import { contradicted, groups, modeLabel, plural, reasonText, utc, visibleText } from "./view.ts";
 
 const keyOf = (p: PackageFinding) => packageKey({ ...p, version: p.currentVersion });
-const version = (p: PackageFinding) => p.currentVersion ?? "no exact version";
+const version = (p: PackageFinding) => (p.currentVersion ?? "no exact version") + (contradicted(p) ? " (asked for, but another version is locked)" : "");
 
 function Card({ finding: p, open }: { finding: PackageFinding; open: OpenEvidence }) {
   const { found, why, action } = simpleCard(p);
@@ -95,7 +95,7 @@ export function SimpleReport({ report: r, sample, reviews = "Off for sample repo
         {(incomplete > 0 || missing > 0 || reasons.length > 0) && (
           <section className="simple-item" aria-labelledby="unfinished-title">
             <h2 id="unfinished-title" className="text-xl font-semibold">
-              {incomplete ? `We could not fully check ${plural(incomplete, "package")}` : "What this scan left out"}
+              {incomplete ? `We could not reach a result for ${plural(incomplete, "package")}` : "What this scan left out"}
             </h2>
             {incomplete > 0 && <p className="mt-1">That does not mean something is wrong. It means we cannot tell.</p>}
             {missing > 0 && <p className="mt-1">{missing} more {missing === 1 ? "package is" : "packages are"} not listed in this report.</p>}

@@ -1,6 +1,38 @@
 # Final audit
 
-Final pass, 1 January 2027 in India, on `fix/iisor-final`. It starts from `e70c301`, the merged `main`. Earlier passes are in this file's Git history.
+## Submission pass, 1 January 2027
+
+On `fix/submission-final`, from `3a1dd46`, the merged `main`. Nothing here is on the deployed site until this branch is merged.
+
+| Check | At `3a1dd46` | Now |
+| --- | --- | --- |
+| Type check and lint | Pass | Pass |
+| Main tests, `npm test` | 537 of 537 | 555 of 555 |
+| Evaluation tests | 17 of 17 | 17 of 17 |
+| Browser tests, Chromium | 56 of 57 in an outside audit | 69 of 69 |
+| Production build | Pass | Pass |
+| Rescore of saved evaluation cases, offline | 100 of 100 | 100 of 100 |
+| All of the above after `npm ci` in a new folder, without keys | Not run | Pass |
+
+The 100 cases are five runs of the same 20 releases, not 100 releases.
+
+| Finding | Status | What changed | Proof |
+| --- | --- | --- | --- |
+| P0. A package could need review, have unfinished checks, and the report said "Incomplete: 0" | VERIFIED | Review, no final verdict, unfinished checks, missing extra evidence, finished checks and disabled checks are counted apart, and can overlap | `tests/ui/evidence-gaps.test.ts` |
+| P0. "Checks completed" appeared while a GitHub read had failed | VERIFIED | It now says "Core checks completed", and the missing extra evidence is listed next to it, in both views, the receipt, the summary and the MCP reply | The same file, `tests/integration/archived-status.test.ts` |
+| P0. Two copy buttons could both say "Copied", and the message never left | VERIFIED | One shared result. The latest click wins, and the message leaves after two seconds | `tests/ui/agents.spec.ts`, run five times in a row |
+| P1. A lockfile chosen for its coverage was said to come first in the order | VERIFIED | The reason gives the real cause and the coverage of each file | `lock-choice.test.ts` |
+| P1. A declared version that conflicts with the lockfile looked like a second install | VERIFIED | It is marked as declared and not in the lockfile | `lock-choice.test.ts`, `tests/ui/evidence-gaps.test.ts` |
+| P1. "Below threshold" also counted packages without any signal | VERIFIED | Two separate counts, with their unit | `tests/ui/evidence-gaps.test.ts`, `tests/ui/widths.spec.ts` |
+| P1. Every package repeated a GitHub request that kept failing | VERIFIED | The scan stops after two repositories in a row fail, and says so | `tests/integration/archived-status.test.ts` |
+| P2. Main views at 360, 390, 768, 1024, 1280 and 1440 px | VERIFIED | No sideways scrolling | `tests/ui/widths.spec.ts` |
+| Scans, MCP and reports on the deployed site | BLOCKED | The site answers, and refuses every page and API route without the login. A person must log in to check the rest | HTTP 401 on `/`, `/api/scan` and `/api/mcp` |
+
+Scores, weights, thresholds and verdict rules did not change. [Live results](traces/README.md) are from a local production build.
+
+## Earlier pass
+
+1 January 2027 in India, on `fix/iisor-final`, merged as pull request 31. It starts from `e70c301`, the merged `main`. Older passes are in this file's Git history. The test counts, results and open items below were true for that pass.
 
 **VERIFIED** means a test, a check or a live run confirmed it in this pass. **BLOCKED** means something outside this repository prevents it. **DEFERRED** means it was left for later on purpose.
 

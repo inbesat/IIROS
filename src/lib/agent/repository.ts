@@ -1,6 +1,7 @@
 import type { Failure } from "../schemas/ports.ts";
 
 export const githubGap = (what: string, failure?: Failure) => {
+  if (failure?.reason === "budget") return "GitHub " + what + " not checked, because the scan had no calls or time left.";
   const cause = failure?.detail ?? (failure?.reason === "unavailable" ? null : failure?.reason);
   return "GitHub " + what + " unavailable" + (cause ? " (" + cause + ")." : ".");
 };

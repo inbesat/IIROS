@@ -72,7 +72,7 @@ test("only packages with something to say get a card, and the rest are counted",
   assert.deepEqual(new Set(small), new Set([f.below]));
   assert.deepEqual(new Set(quiet), new Set([f.clean, f.pypi]));
   const page = text(simple(report(all, 42, 34)));
-  assert.match(page, /We could not fully check 3 packages/);
+  assert.match(page, /We could not reach a result for 3 packages/);
   assert.match(page, /No warning signs in the checks we finished for 2 packages\. This is not a guarantee/);
   assert.match(page, /We noticed small changes in 1 package.*did not reach our alert level/);
   assert.match(page, /1 of them had gaps in smaller checks/);

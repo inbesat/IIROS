@@ -170,7 +170,7 @@ export async function investigate(p: PackageFinding, scope: ReturnType<typeof cr
         ? "Compare the matching release with the registry provenance and install hooks."
         : "Verify the exact tag and publishing workflow with maintainers. The returned evidence is insufficient.";
     result.stopReason = allowance.remaining ? "Completed the bounded release, issue and web review." : "Investigation allowance exhausted.";
-    if (result.notFound.some(item => item.includes("(budget)"))) result.stopReason = "Scan or investigation budget exhausted.";
+    if (result.notFound.some(item => /\(budget\)|no calls or time left/.test(item))) result.stopReason = "Scan or investigation budget exhausted.";
     await explain(p, result, scope);
     if (!requested) return result;
     // Last, so a busy investigation gives up this context before the release, the issues or the explanation.

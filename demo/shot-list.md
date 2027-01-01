@@ -29,7 +29,7 @@ The limit is three minutes. Rehearse on the final build before recording.
 6. Use a browser window of 1440 x 900 or larger. Hide bookmarks, notifications and other tabs.
 7. Before recording the browser part, run the Old npm stack scan and a scan of `https://github.com/surikov/webaudiofont` in two tabs. Leave both reports open. A review session lasts 15 minutes, so record shot 6 within that time.
 8. Open [eval/README.md](../eval/README.md) on GitHub in another tab, scrolled to "Results".
-9. In rehearsal, a package check and the Old npm stack scan each took under 10 seconds, and the repository scan about 21. If you trim a wait, add the caption "Wait trimmed".
+9. In rehearsal, a package check and the Old npm stack scan each took about 10 seconds, and the repository scan about 21. If you trim a wait, add the caption "Wait trimmed".
 
 The agent's check and the browser scans are separate scans with separate IDs. Never say that the browser shows the agent's scan.
 
@@ -65,7 +65,7 @@ The agent's check and the browser scans are separate scans with separate IDs. Ne
 - **On screen:** the `check_package` call, then `stop_and_review` and the advisory IDs
 - **Caption:** Live call through MCP. Nothing is installed.
 - **Say:** "Here an agent wants to add an old lodash. Before it installs anything, it calls our tool, check package. The answer is stop and review. There are four published advisories, and the publisher changed since the previous release."
-- **If it fails:** run `node demo/mcp.mjs` in a clean terminal instead. It makes the same call. If the live services are down, show [the saved reply](iisor-mcp-example.json) with the caption "Saved reply".
+- **If it fails:** run `node demo/mcp.mjs` in a clean terminal instead. It makes the same call. If the live services are down, show [the saved reply](submission-mcp-example.json) with the caption "Saved reply".
 
 ### 3. What Produck did (0:40 to 1:05)
 
@@ -74,7 +74,7 @@ The agent's check and the browser scans are separate scans with separate IDs. Ne
 - **On screen:** the goal, the candidates, the selected service "osv", "Completed HTTP 200", and the counts
 - **Caption:** A separate live scan in the dashboard
 - **Say:** "This is a separate scan in the dashboard, so you can see the steps. We give Produck a goal, known vulnerabilities for a version. It finds OSV. We check the route against an approved list, and only then call it. npm data comes straight from npm, and it's labeled direct. Calls that failed are counted too."
-- **If it fails:** if OSV is down, the entries say "Incomplete". Show that and say so, or show [iisor-final-stack.json](../traces/iisor-final-stack.json) as a saved trace.
+- **If it fails:** if OSV is down, the entries say "Incomplete". Show that and say so, or show [submission-stack.json](../traces/submission-stack.json) as a saved trace.
 
 ### 4. REPLAY: axios, offline (1:05 to 1:30)
 
@@ -89,7 +89,7 @@ The agent's check and the browser scans are separate scans with separate IDs. Ne
 
 - **Preparation:** the finished `surikov/webaudiofont` report is open, with "Developer" chosen.
 - **Action:** hold on the headline and receipt, scroll to "About this project" and hold, then scroll to the counts and "Findings".
-- **On screen:** the headline and receipt, "Written by AI from available repository information", "Unverified project links", the four verdict counts
+- **On screen:** the headline and receipt, "Written by AI from available repository information", "Unverified project links", the five verdict counts
 - **Caption:** Live scan of a public repository
 - **Say:** "You can also scan a whole repository. A model writes a short summary of the project, and it can't touch a verdict. Fixed rules score every package. Here some have published advisories, and some are incomplete because a check couldn't finish."
 - **If it fails:** if the summary is missing, skip its sentence. If the counts differ from rehearsal, describe what is on screen. As a last resort show [the saved screenshot](screenshots/repository.png) and call it saved.
@@ -110,7 +110,7 @@ The agent's check and the browser scans are separate scans with separate IDs. Ne
 - **On screen:** `"humanReview": "stop_before_install"` and `"notChecked"`
 - **Caption:** A person decides
 - **Say:** "Back to the agent. The answer also lists what was not checked, and it says that a person should review this before installing. The suggested version isn't verified either, and it tells you that."
-- **If it fails:** use [the saved reply](iisor-mcp-example.json) with the caption from shot 2.
+- **If it fails:** use [the saved reply](submission-mcp-example.json) with the caption from shot 2.
 
 ### 8. Evaluation and trace (2:30 to 2:40)
 

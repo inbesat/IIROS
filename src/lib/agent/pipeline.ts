@@ -1,5 +1,5 @@
 import "server-only";
-import { metadataKey, type AdvisoryCheck, type Dependency, type DetectionPorts,
+import { metadataKey, type AdvisoryCheck, type Dependency, type DetectionPorts, type Failure,
   type ReleaseEvidence, type ScoreResult } from "../schemas/ports.ts";
 import { ManifestFilename, type DependencyRiskReport, type PackageFinding, type ScanRequest } from "../schemas/scan.ts";
 import { now, type createContext } from "../mcp/context.ts";
@@ -21,6 +21,11 @@ export class UnreadableInput extends Error {}
 const COMPARISONS = 6;
 /** Comparisons stop here, so that flagged packages still get their evidence review. */
 const COMPARISON_SHARE = 0.75;
+/** A service that fails for two repositories in a row is probably down, so the others are not tried. */
+const REPOSITORY_FAILURES = 2;
+/** A missing or renamed repository says nothing about the next one. */
+const serviceDown = ({ reason, detail }: Failure) => reason === "timeout" || reason === "unavailable" &&
+  (!detail || /^(?:provider error|rate limited)/.test(detail));
 const unique = (items: string[]) => [...new Set(items)];
 
 export function verdict(exact: string | null, check: AdvisoryCheck | null, result: ScoreResult,
@@ -83,16 +88,19 @@ async function markArchived(packages: PackageFinding[], scope: Scope, maxInvesti
   const slots = Math.max(0, maxInvestigations - (packages.length - open));
   const spare = scope.budget.remaining - INVESTIGATION_CALLS * Math.min(slots, open);
   // The first answer takes two calls, a route search and the lookup itself.
-  if (!scope.hasProvider() || spare < 2) return;
-  await scope.optional(spare, 5000, async () => {
+  const provider = scope.hasProvider();
+  let failed = 0;
+  if (provider && spare >= 2) await scope.optional(spare, 5000, async () => {
     const known = new Map<string, ReturnType<typeof repositoryStatus>>();
     for (const p of packages) {
       const url = p.repoMetadata.repoUrl;
       if (!url) continue;
       const [owner, repo] = new URL(url).pathname.slice(1).split("/");
       const key = (owner + "/" + repo).toLowerCase();
+      if (!known.has(key) && failed >= REPOSITORY_FAILURES) break;
       if (!known.has(key)) {
         const result = await scope.ctx.callDiscovered({ goal: "repository", owner, repo });
+        failed = !result.ok && serviceDown(result) ? failed + 1 : 0;
         known.set(key, result.ok ? repositoryStatus(result.data, key) :
           { archived: null, gap: githubGap("repository", result) });
       }
@@ -100,6 +108,10 @@ async function markArchived(packages: PackageFinding[], scope: Scope, maxInvesti
       p.repoMetadata = { ...p.repoMetadata, isArchived: archived, ...(gap && { repositoryGap: gap }) };
     }
   });
+  const reason = !provider ? "Produck is not connected" : failed >= REPOSITORY_FAILURES ? "earlier repository lookups in this scan failed"
+    : "the scan had no calls or time left";
+  for (const p of packages) if (p.repoMetadata.repoUrl && p.repoMetadata.isArchived === null && !p.repoMetadata.repositoryGap)
+    p.repoMetadata = { ...p.repoMetadata, repositoryGap: `GitHub repository not checked, because ${reason}.` };
 }
 
 export async function scan(input: ScanRequest, scope: Scope, ports: Detection): Promise<DependencyRiskReport> {
@@ -251,7 +263,7 @@ export async function scan(input: ScanRequest, scope: Scope, ports: Detection): 
     summary: { knownAdvisoryPackages: count("RED_KNOWN_ADVISORY"), suspiciousReleases: count("ORANGE_SUSPICIOUS_RELEASE"),
       noSignalPackages: count("GREEN_NO_SIGNALS"), incompletePackages: incomplete,
       brief: (replay ? "REPLAY · Advisory checks disabled. " : "Live metadata review. ") +
-        (packages.length ? packages.length + " entries, " + incomplete + " incomplete. " +
+        (packages.length ? packages.length + " entries, " + incomplete + " without a final verdict. " +
           "Review signals and evidence gaps before changing versions."
           : "No supported dependencies found. No safety conclusion is possible.") },
     packages, combinedPatchDiff: packages.map(p => p.remediation.patchDiff).join(""),

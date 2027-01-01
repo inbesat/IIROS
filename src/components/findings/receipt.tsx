@@ -1,8 +1,8 @@
 import type { DependencyRiskReport, PackageFinding } from "../../lib/schemas/scan.ts";
 import { type ReceiptItem, ReceiptPrinter, type ReceiptVerdict } from "../ui/receipt-printer.tsx";
 import { Plain } from "./parts.tsx";
-import { countsOf, hasChanges, isFlagged, outcomeNotes, outcomeOf, uniquePackages } from "../../lib/report/outcome.ts";
-import { simpleHeadline, simpleLabel, simpleNotes } from "./simple.ts";
+import { countsOf, coverageNotes, hasChanges, isFlagged, outcomeOf, uniquePackages } from "../../lib/report/outcome.ts";
+import { simpleCoverageNotes, simpleHeadline, simpleLabel } from "./simple.ts";
 import { groups, headline, mainGap, reasonText, signalNames, topSignal, utc, versionLabel } from "./view.ts";
 
 const SHOWN = 5;
@@ -31,7 +31,7 @@ const tone = (p: PackageFinding): ReceiptItem["tone"] =>
 export function receiptOf(r: DependencyRiskReport, simple: boolean): { verdict: ReceiptVerdict; stamp: string; message: string; listed: PackageFinding[] } {
   const o = outcomeOf(r);
   const title = simple ? simpleHeadline(r) : headline(r);
-  const say = (first: string) => [first, ...(simple ? simpleNotes(r) : outcomeNotes(r))].join(" ");
+  const say = (first: string) => [first, ...(simple ? simpleCoverageNotes(r) : coverageNotes(r))].join(" ");
   const open = r.packages.filter(p => p.verdict === "GREY_INCOMPLETE");
   const changed = r.packages.filter(p => !isFlagged(p) && hasChanges(p));
   switch (o.state) {
@@ -70,7 +70,8 @@ export function Receipt({ report: r, simple = false }: { report: DependencyRiskR
       totals={[
         ["Unique packages", counts.uniquePackages],
         ["Needs review", counts.affectedPackages],
-        [simple ? "Not fully checked" : "Incomplete", counts.incompletePackages],
+        [simple ? "Not fully checked" : "Unfinished checks", counts.coreGapPackages],
+        ...(counts.supplementaryGapPackages ? [[simple ? "Extra details missing" : "Extra evidence missing", counts.supplementaryGapPackages] as [string, number]] : []),
       ]}
       footer="These are clues, not proof." />
   );
