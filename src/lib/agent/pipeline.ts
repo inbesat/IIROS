@@ -74,6 +74,12 @@ export function finding(ports: Detection, evidence: ReleaseEvidence, check: Advi
     comparisonCoverage: !evidence.release ? "failed" : result.missingChecks.length || evidence.couldNotCheck.length ? "limited" : "full",
     name: d.name, ecosystem: d.ecosystem, currentVersion: d.version, ...(d.declaration && { declaration: d.declaration }), declaredRange: d.declaredRange,
     versionSource: d.versionSource, verdict: status, takeoverRiskScore: result.score,
+    ...(d.confidence && { confidence: d.confidence }),
+    ...(d.discoveryMethod && { discoveryMethod: d.discoveryMethod }),
+    ...(d.sourcePath && { sourcePath: d.sourcePath }),
+    ...(d.sourceLine !== undefined && { sourceLine: d.sourceLine }),
+    ...(d.evidence && { evidence: d.evidence }),
+    isDirect: d.isDirect,
     behavioralSignals: result.signals, vulnerabilities: advisories,
     repoMetadata: { ...evidence.repoMetadata, latestAuthor: publicName(evidence.repoMetadata.latestAuthor) },
     remediation, checksRun, couldNotCheck: unique(gaps),
@@ -131,6 +137,7 @@ export async function scan(input: ScanRequest, scope: Scope, ports: Detection): 
   let truncated = 0;
   let checked = 0;
   let cutoff: string | null = null;
+  let discovery: DependencyRiskReport["target"]["discovery"];
   let label = input.inputType === "manifest_text" ? input.manifestFilename : "Public repository";
   const source = input.inputType === "preset" && input.presetId === "preset-live-repo"
     ? ports.loadPreset(input.presetId) : input;
@@ -163,11 +170,12 @@ export async function scan(input: ScanRequest, scope: Scope, ports: Detection): 
       label = "Old npm stack";
       notes.push("Scope: npm dependencies.");
     }
-    const { dependencies, skipped, unreadable = [], merge, notes: inputNotes = [], warnings = [] } = await ports.parseInput(input, ctx).catch((error: unknown) => {
+    const { dependencies, skipped, unreadable = [], merge, notes: inputNotes = [], warnings = [], discovery: parsedDiscovery } = await ports.parseInput(input, ctx).catch((error: unknown) => {
       ctx.signal.throwIfAborted();
       throw new UnreadableInput(source.inputType === "github_url"
         ? repositoryProblems[error instanceof UnreadableRepository ? error.problem : "unclear"] : "The manifest could not be read.");
     });
+    discovery = parsedDiscovery;
     ({ unsupported, invalid, truncated } = skipped);
     discovered = dependencies.length + unsupported + invalid + truncated;
     for (const [kind, count] of Object.entries(skipped)) if (count) reasons.push(kind + " entries: " + count);
@@ -209,7 +217,8 @@ export async function scan(input: ScanRequest, scope: Scope, ports: Detection): 
     };
     const remaining = Math.max(0, scope.budget.remaining - Math.min(INVESTIGATION_CALLS, reviewReserve));
     // The parser lists direct dependencies first, so a limit leaves out indirect ones.
-    const queue = lookups.filter(d => d.version).slice(0, limit);
+    // Release-history comparison is currently implemented for npm and PyPI only.
+    const queue = lookups.filter(d => d.version && (d.ecosystem === "npm" || d.ecosystem === "PyPI")).slice(0, limit);
     const compare = async () => {
       for (let d = queue.shift(); d && !scope.budgetExhausted(); d = queue.shift()) {
         ctx.signal.throwIfAborted();
@@ -236,8 +245,14 @@ export async function scan(input: ScanRequest, scope: Scope, ports: Detection): 
           evidence = { ...compared, dependency: d };
           if (evidence.release) checksRun.push("Release comparison");
         } else {
-          evidence = unavailable(d, !d.version ? "Exact version unknown" :
-            stopped ? "Scan budget exhausted" : "Deep review limit reached");
+          const gap = !d.version
+            ? (d.versionSource === "inferred" || d.versionSource === "unresolved"
+              ? "Exact version unknown (discovered via static analysis)"
+              : "Exact version unknown")
+            : (d.ecosystem !== "npm" && d.ecosystem !== "PyPI")
+              ? `Release-history comparison is not yet implemented for ${d.ecosystem}`
+              : stopped ? "Scan budget exhausted" : "Deep review limit reached";
+          evidence = unavailable(d, gap);
         }
         packages.push(finding(ports, evidence, check, checksRun, merge?.get(d)));
       }
@@ -260,6 +275,7 @@ export async function scan(input: ScanRequest, scope: Scope, ports: Detection): 
     scanId: crypto.randomUUID(), scannedAt: now(), isReplay: replay, replayCutoff: cutoff,
     target: { label, sourceType: input.inputType, ecosystems: [...new Set(packages.map(p => p.ecosystem))],
       totalDependenciesScanned: packages.length, deepInspectedCount: deep, notChecked: packages.length - deep, ...(notes.length && { notes }),
+      ...(discovery && { discovery }),
       coverage: { discovered: replay ? packages.length : discovered, parsed: packages.length + truncated,
         exact: packages.filter(p => p.currentVersion !== null).length, advisoryCompleted: checked,
         partial: packages.filter(p => p.checkCoverage === "limited").length,

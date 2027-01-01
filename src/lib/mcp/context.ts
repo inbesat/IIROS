@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { Failure, ScanContext } from "../schemas/ports.ts";
 import { ProduckTraceExport, TraceEvent, type SSEStreamEvent } from "../schemas/scan.ts";
 import { createSession, endpoint, type Session } from "./client.ts";
-import { LIMITS, metadataURL, Missing, NOT_FOUND, readDirect, Oversized, Refused } from "./io.ts";
+import { LIMITS, metadataURL, Missing, NOT_FOUND, readDirect, readRepositoryTree, Oversized, Refused } from "./io.ts";
 import { approved, discovery, execution, executeTemplate, groupExecution, groupTemplate, plan, searchTemplate, validBody,
   type Plan } from "./routes.ts";
 
@@ -290,6 +290,29 @@ export function createContext(signal: AbortSignal, send: (event: SSEStreamEvent)
       } finally {
         record({ type: "direct_call", payload: {
           id: crypto.randomUUID(), service: input.source, purpose: "Read public metadata",
+          durationMs: duration(started), via: "direct", status: ok ? "success" : "failed",
+        } });
+      }
+    },
+    async listRepositoryTree(owner, repo) {
+      lifetime.throwIfAborted();
+      if (offline) return failure("denied");
+      if (!reserve()) { skippedBudget++; return failure("budget"); }
+      const started = performance.now();
+      const deadline = AbortSignal.any([lifetime, AbortSignal.timeout(8000)]);
+      let ok = false;
+      try {
+        const tree = await readRepositoryTree(owner, repo, deadline, deps.get ?? fetch);
+        ok = true;
+        return { ok: true, data: tree };
+      } catch (error) {
+        if (error instanceof Missing) return { ...failure("unavailable"), message: NOT_FOUND };
+        if (error instanceof Refused) return failure("unavailable", statusFailure(error.status).detail);
+        if (error instanceof Oversized) return failure("unavailable", "repository tree too large");
+        return failure(deadline.aborted ? "timeout" : "unavailable");
+      } finally {
+        record({ type: "direct_call", payload: {
+          id: crypto.randomUUID(), service: "raw.githubusercontent.com", purpose: "List repository tree",
           durationMs: duration(started), via: "direct", status: ok ? "success" : "failed",
         } });
       }

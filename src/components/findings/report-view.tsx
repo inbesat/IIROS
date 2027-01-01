@@ -3,6 +3,7 @@
 import { type ReactNode, useSyncExternalStore } from "react";
 import type { DependencyRiskReport, SSEStreamEvent } from "../../lib/schemas/scan.ts";
 import { Activity, ServicesUsed } from "../scan/activity.tsx";
+import { DiscoverySummary } from "../scan/discovery-summary.tsx";
 import type { Reviews } from "../scan/review-store.ts";
 import { FindingsTable } from "./findings-table.tsx";
 import { PackageBlocks } from "./package-blocks.tsx";
@@ -71,6 +72,7 @@ export function DeveloperReport({ report: r, sample, events, reviews = "Off for 
         </div>
       </div>
       {about}
+      <DiscoverySummary discovery={r.target.discovery} />
 
       <div className="report-grid">
         <div className="min-w-0">

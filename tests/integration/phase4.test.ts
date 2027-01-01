@@ -424,7 +424,9 @@ test("the live preset scans surikov/webaudiofont and names it in the report", as
   }) as typeof fetch });
   const { report } = await transcript(await post(request({ inputType: "preset", presetId: "preset-live-repo" })));
   assert.equal(report.target.label, "github.com/surikov/webaudiofont");
-  assert.ok(urls.every(u => u.startsWith("https://raw.githubusercontent.com/surikov/webaudiofont/HEAD/")));
+  assert.ok(urls.every(u =>
+    u.startsWith("https://raw.githubusercontent.com/surikov/webaudiofont/HEAD/") ||
+    u.startsWith("https://api.github.com/repos/surikov/webaudiofont")));
 });
 
 test("an interrupted investigation can be repeated without a new slot or a new allowance", async () => {

@@ -33,8 +33,30 @@ export const ScanRequest = z.discriminatedUnion("inputType", [
 ]);
 export type ScanRequest = z.infer<typeof ScanRequest>;
 
-export const Ecosystem = z.enum(["npm", "PyPI"]);
-export const VersionSource = z.enum(["lock", "exact", "range", "replay"]);
+export const Ecosystem = z.enum(["npm", "PyPI", "crates.io", "Go", "Maven", "NuGet", "Packagist", "RubyGems"]);
+export const VersionSource = z.enum(["lock", "exact", "range", "replay", "inferred", "unresolved"]);
+export const Confidence = z.enum(["verified", "declared", "inferred", "unresolved"]);
+export type Confidence = z.infer<typeof Confidence>;
+export const DiscoveryMethod = z.enum([
+  "lockfile", "manifest", "python_static_import", "js_static_import", "config_reference", "shell_reference", "replay",
+]);
+export type DiscoveryMethod = z.infer<typeof DiscoveryMethod>;
+export const DiscoverySummary = z.strictObject({
+  mode: z.enum(["manifest", "static_inference", "hybrid", "replay"]),
+  defaultBranch: text.nullable().optional(),
+  truncated: z.boolean().optional(),
+  rateLimited: z.boolean().optional(),
+  detectedLanguages: strings,
+  manifestPaths: strings,
+  unsupportedManifests: strings.optional(),
+  counts: z.strictObject({
+    verified: count,
+    declared: count,
+    inferred: count,
+    unresolved: count,
+  }),
+});
+export type DiscoverySummary = z.infer<typeof DiscoverySummary>;
 export const Verdict = z.enum([
   "RED_KNOWN_ADVISORY", "ORANGE_SUSPICIOUS_RELEASE", "GREEN_NO_SIGNALS", "GREY_INCOMPLETE",
 ]);
@@ -87,10 +109,16 @@ export const PackageFinding = z.strictObject({
   name: text, ecosystem: Ecosystem, currentVersion: text.nullable(), declaration: text.max(512).optional(), declaredRange: text.nullable(),
   sourceFiles: z.array(ManifestFilename).optional(), advisoryCoverage: Coverage.optional(), comparisonCoverage: Coverage.optional(),
   versionSource: VersionSource, verdict: Verdict, takeoverRiskScore: count.max(100),
+  confidence: Confidence.optional(),
+  discoveryMethod: DiscoveryMethod.optional(),
+  sourcePath: z.string().max(512).optional(),
+  sourceLine: z.int().min(1).optional(),
+  evidence: z.string().max(300).optional(),
+  isDirect: z.boolean().optional(),
   vulnerabilities: z.array(Advisory), behavioralSignals: z.array(Signal),
   repoMetadata: RepoMetadata, remediation: Remediation, checkCoverage: Coverage,
   couldNotCheck: strings, investigation: Investigation.optional(), checksRun: strings,
-}).refine(p => (p.currentVersion === null) === (p.versionSource === "range"), "Inconsistent version source")
+}).refine(p => (p.currentVersion === null) === (p.versionSource === "range" || p.versionSource === "inferred" || p.versionSource === "unresolved"), "Inconsistent version source")
   .refine(p => p.currentVersion !== null || (p.verdict === "GREY_INCOMPLETE" &&
     !p.vulnerabilities.length && !p.behavioralSignals.length && !p.takeoverRiskScore &&
     !p.remediation.recommendedVersion), "An unresolved range cannot support release claims")
@@ -119,6 +147,7 @@ export const DependencyRiskReport = z.strictObject({
     notChecked: count,
     /** What the scan covers and how it read the input. Unlike incompleteReasons, a note is not a gap. */
     notes: strings.optional(),
+    discovery: DiscoverySummary.optional(),
     coverage: z.strictObject({
       discovered: count, parsed: count, exact: count, advisoryCompleted: count,
       partial: count, failed: count, unsupported: count, invalid: count, truncated: count,

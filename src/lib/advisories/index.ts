@@ -162,8 +162,9 @@ async function lookUp(dependency: Dependency, ctx: ScanContext, first?: unknown)
     if (!data) {
       const reason = "Advisory lookup unavailable" + (result.ok || result.reason === "unavailable" ? "" : ` (${result.reason})`);
       if (page === 1) {
-        // OSV is the only complete lookup. A positive GitHub match can still guide review.
-        if (!result.ok && (result.reason === "denied" || result.reason === "unavailable")) {
+        // OSV is the only complete lookup. GitHub fallback covers npm and PyPI only.
+        if ((dependency.ecosystem === "npm" || dependency.ecosystem === "PyPI") &&
+            !result.ok && (result.reason === "denied" || result.reason === "unavailable")) {
           fallback = true;
           gaps.push(reason + ". GitHub results alone give partial coverage.");
           break;
@@ -184,7 +185,8 @@ async function lookUp(dependency: Dependency, ctx: ScanContext, first?: unknown)
   }
 
   let advisories = merge(records);
-  if (fallback || advisories.some(a => a.severity === "UNKNOWN" && !a.id.startsWith("MAL-"))) {
+  const supportsGitHubFallback = dependency.ecosystem === "npm" || dependency.ecosystem === "PyPI";
+  if (supportsGitHubFallback && (fallback || advisories.some(a => a.severity === "UNKNOWN" && !a.id.startsWith("MAL-")))) {
     for (const filter of ["reviewed", "malware"] as const) {
       const result = await call({ filter });
       if (result.ok && Array.isArray(result.data)) collect(result.data, fromGitHub);

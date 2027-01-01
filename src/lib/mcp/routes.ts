@@ -2,12 +2,17 @@ import "server-only";
 import { z } from "zod";
 import type { DiscoveryRequest } from "../schemas/ports.ts";
 import { Ecosystem, VersionSource } from "../schemas/scan.ts";
-import { packageName, segment, version } from "./io.ts";
+import { anyPackageName, packageName, segment, version } from "./io.ts";
 
 const dependency = z.strictObject({
-  ecosystem: Ecosystem, name: packageName, version: version.nullable(),
+  ecosystem: Ecosystem, name: anyPackageName, version: version.nullable(),
   declaration: z.string().max(512).optional(), declaredRange: z.string().max(512).nullable(), sourceFile: z.string().max(512),
   isDirect: z.boolean(), versionSource: VersionSource,
+  confidence: z.enum(["verified", "declared", "inferred", "unresolved"]).optional(),
+  discoveryMethod: z.enum(["lockfile", "manifest", "python_static_import", "js_static_import", "config_reference", "shell_reference", "replay"]).optional(),
+  sourcePath: z.string().max(512).optional(),
+  sourceLine: z.int().min(1).optional(),
+  evidence: z.string().max(300).optional(),
 });
 const request = z.discriminatedUnion("goal", [
   z.strictObject({ goal: z.literal("advisories"), dependency,
@@ -43,12 +48,16 @@ export function plan(input: DiscoveryRequest): Plan {
   if (r.goal === "advisories") {
     const { ecosystem, name, version: exact, versionSource } = r.dependency;
     if (!exact || versionSource === "range" || (r.filter && r.pageToken)) throw Error();
+    if (ecosystem === "npm" || ecosystem === "PyPI") packageName.parse(name);
     if (ecosystem === "PyPI") segment.parse(name);
-    if (r.filter) return {
-      goal: "list global security advisories affecting a package version",
-      provider: "github", route: "github:get:/advisories",
-      args: { query: { type: r.filter, ecosystem: ecosystem === "PyPI" ? "pip" : "npm", affects: name + "@" + exact } },
-    };
+    if (r.filter) {
+      if (ecosystem !== "npm" && ecosystem !== "PyPI") throw Error();
+      return {
+        goal: "list global security advisories affecting a package version",
+        provider: "github", route: "github:get:/advisories",
+        args: { query: { type: r.filter, ecosystem: ecosystem === "PyPI" ? "pip" : "npm", affects: name + "@" + exact } },
+      };
+    }
     return {
       goal: "known vulnerabilities for a package version", provider: "osv", route: "osv:post:/v1/query",
       args: { body: { package: { ecosystem, name }, version: exact,
