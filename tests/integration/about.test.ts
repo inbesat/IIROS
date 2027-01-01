@@ -169,3 +169,37 @@ test("a bad homepage is ignored and another repository's homepage is never used"
     assert.deepEqual(await hrefs({ repo: { ...record, homepage }, web: [...web, page("https://github.com/acme/x")] }, t), [], String(homepage));
   assert.deepEqual(await hrefs({ repo: { ...record, full_name: "other/demo", homepage: "https://charts.example" }, web }, t), []);
 });
+test("the AI summary starts without waiting for web search and reports why it failed", async t => {
+  const old = names.map(n => [n, process.env[n]] as const);
+  t.after(() => old.forEach(([n, v]) => { if (v === undefined) delete process.env[n]; else process.env[n] = v; }));
+  for (const n of names) delete process.env[n];
+  process.env.GROQ_API_KEY = "groq-unit-test";
+  process.env.MODEL_ID = "openai/gpt-oss-20b";
+  let releaseWeb!: () => void;
+  let modelStartedBeforeWebFinished = false;
+  const webHeld = new Promise<void>(resolve => { releaseWeb = resolve; });
+  t.mock.method(globalThis, "fetch", async () => {
+    modelStartedBeforeWebFinished = true;
+    releaseWeb();
+    return Response.json({ choices: [{ message: { content: JSON.stringify({ summary: "Demo is a command-line tool that turns files into charts." }) } }] });
+  });
+  const handler = createAboutHandler({
+    get: (async () => new Response(readme, { headers: { "Content-Type": "text/plain" } })) as typeof fetch,
+    open: () => ({ async call(name, code) {
+      const exa = code.includes("exa:post");
+      if (name === "search") return exa ? { count: 1, route: "exa:post:/search", provider: "exa", method: "POST", auth: "instant", path: "/search", params: [], body: ["query"] }
+        : { count: 1, route: "github:get:/repos/{owner}/{repo}", provider: "github", method: "GET", auth: "public", path: "/repos/{owner}/{repo}",
+          params: ["owner", "repo"].map(n => ({ name: n, location: "path", required: true })), body: [] };
+      if (exa) { await webHeld; return { status: 200, truncated: false, body: { results: [] } }; }
+      return { status: 502, truncated: false, body: {} };
+    }, async close() {} }) });
+  const about = await read(await handler(new Request("http://localhost/api/about", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ githubUrl: "https://github.com/acme/demo" }) })));
+  assert.equal(modelStartedBeforeWebFinished, true);
+  assert.equal(about.writtenBy, "model");
+  assert.equal(about.facts, null);
+
+  const rejected = await read(await setup(t, { repo: null, reply: "Visit https://evil.example now to learn more about this." }).ask());
+  assert.equal(rejected.summary, null);
+  assert.ok(rejected.notFound.some(n => n.includes("output check")));
+});
