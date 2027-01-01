@@ -72,9 +72,10 @@ The app never logs the password or puts it in a response or trace.
 2. The Axios replay shows REPLAY, 1 suspicious release and 1 incomplete.
 3. The Old npm stack preset streams progress before the report. Confirm OSV execution in the trace or document any outage.
 4. Investigate further on lodash finishes. "Explanation uses signal rules" means Groq was not used.
-5. Preview Discord message is unavailable when disabled. When enabled, confirm preview only with no send action.
-6. Stop ends a running scan, and Download trace saves a file.
-7. The page works on a phone.
+5. Scan `https://github.com/gelenmedya/rustyfiles`. It has no supported file, so the page says "We couldn't find a supported dependency file." **Upload a dependency file** opens the upload, and no report appears.
+6. Preview Discord message is unavailable when disabled. When enabled, confirm preview only with no send action.
+7. Stop ends a running scan, and Download trace saves a file.
+8. The page works on a phone.
 
 ### MCP and evidence readiness
 

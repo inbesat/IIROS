@@ -217,7 +217,7 @@ The [latest repository scan](traces/submission-repository.json), of `surikov/web
 
 IISOR dynamically discovers and validates available services within an approved set of defensive capabilities. The server asks Produck at runtime which service and route fit a goal, and whether we have access. The goals and the routes it may accept are a fixed list, so it cannot invent a new operation. If OSV is unavailable, the scan can look for a match in GitHub's advisories, but that alone never counts as a complete check.
 
-A failed GitHub read names its cause, such as "account connection required", "access refused, HTTP 403" or "provider error, HTTP 502". A read that fails with 502, 503 or 504 is retried once. After two repositories in a row fail this way, the scan does not try the others, and the report says so. The report counts a recovery only if the retry worked. No live scan has had one so far.
+A failed GitHub read names its cause, such as "account connection required", "access refused, HTTP 403" or "provider error, HTTP 502". A read that fails with 502, 503 or 504 is retried once. After two repositories in a row fail this way, the scan asks for no others, and the report says so. An answer it already has still reaches every package from the same repository. The report counts a recovery only if the retry worked. No live scan has had one so far.
 
 ### Direct routes
 
@@ -322,6 +322,7 @@ Distinct Python conditions stay separate. We count declarations after deduplicat
 
 ## Limitations and missing data
 
+- **Only npm and Python files in the repository root are read.** The supported files are listed [above](#iisor). For other projects the page explains this and offers an upload or an example instead. GitHub answers 404 for a missing file, a missing repository and a private one, so those cases share one message. An outage, a refusal, a timeout and a damaged or oversized file each have their own.
 - **GitHub is not connected in Produck.** Tags, releases and global advisories are unavailable. A release without a recorded source commit gets a gap instead of a source check.
 - **Archived status is often unknown.** The scan looks it up last, for 5 seconds at most, and only with calls it can spare. Missing or renamed repository identities leave status unknown. Check the evidence gaps.
 - **Python distribution uncertainty.** Upload proofs and available wheels or sources describe published files. We do not know which file an installer will pick, and we do not read build code. We check whether a release relies more on building from source than the previous one did. If it does, or if we cannot tell, the result is incomplete unless a known advisory takes priority. A change inside existing build code is not seen.

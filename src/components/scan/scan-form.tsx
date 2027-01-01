@@ -1,17 +1,24 @@
 "use client";
 
-import { type FormEvent, useEffect, useId, useRef, useState } from "react";
+import { type FormEvent, type Ref, useEffect, useId, useImperativeHandle, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import type { ScanRequest } from "../../lib/schemas/scan.ts";
 import { names, readManifest } from "./upload.ts";
 import { buildRequest, filenames, inputLabel, presets, type Fields, type InputMode } from "./request.ts";
 import { SandboxStatus } from "./sandbox-status.tsx";
+import { SupportedFiles } from "./repository-help.tsx";
 
 const modes: { id: InputMode; label: string }[] = [
   { id: "github_url", label: "Repository" }, { id: "manifest_text", label: "Upload a file" }, { id: "preset", label: "Preset" },
 ];
 
-export function ScanForm({ rejection, onScan, onReplay }: {
-  rejection: string; onScan: (input: ScanRequest) => void; onReplay: (replay: boolean) => void;
+const MAIN = "[data-main]:not([type=radio]), [data-main]:checked";
+
+/** Shows one way to start a scan and puts the focus on its control. What was typed elsewhere stays. */
+export type ScanFormHandle = { show: (mode: InputMode, patch?: Partial<Fields>) => void };
+
+export function ScanForm({ ref, rejection, onScan, onReplay }: {
+  ref?: Ref<ScanFormHandle>; rejection: string; onScan: (input: ScanRequest) => void; onReplay: (replay: boolean) => void;
 }) {
   const [mode, setMode] = useState<InputMode>("github_url");
   const [fields, setFields] = useState<Fields>({ url: "", filename: "package-lock.json", content: "", preset: "preset-axios-replay" });
@@ -25,7 +32,7 @@ export function ScanForm({ rejection, onScan, onReplay }: {
   const error = problem || rejection;
 
   // The server can refuse input that looked valid here, after the form was hidden.
-  useEffect(() => { if (rejection) form.current?.querySelector<HTMLElement>("[data-main]:not([type=radio]), [data-main]:checked")?.focus(); }, [rejection]);
+  useEffect(() => { if (rejection) form.current?.querySelector<HTMLElement>(MAIN)?.focus(); }, [rejection]);
 
   function update(patch: Partial<Fields>, next = mode) {
     const changed = { ...fields, ...patch };
@@ -34,6 +41,11 @@ export function ScanForm({ rejection, onScan, onReplay }: {
     setProblem("");
     onReplay(next === "preset" && changed.preset === "preset-axios-replay");
   }
+  useImperativeHandle(ref, () => ({ show(next, patch = {}) {
+    // The control has to exist before it can take the focus.
+    flushSync(() => { if (next === "manifest_text") setPasting(false); update(patch, next); });
+    form.current?.querySelector<HTMLElement>(MAIN)?.focus();
+  } }));
   async function upload(file: File) {
     const turn = ++reading.current;
     const result = await readManifest(file);
@@ -72,8 +84,17 @@ export function ScanForm({ rejection, onScan, onReplay }: {
         <div className="mt-5">
           <label htmlFor={id + "url"} className="field-label">Repository address</label>
           <input id={id + "url"} type="url" inputMode="url" autoComplete="off" spellCheck={false} className="field"
-            placeholder="https://github.com/owner/repo" value={fields.url} onChange={e => update({ url: e.target.value })} {...described} />
+            placeholder="https://github.com/owner/repo" value={fields.url} onChange={e => update({ url: e.target.value })} {...described}
+            aria-describedby={[error && id + "error", id + "supported"].filter(Boolean).join(" ")} />
           {fields.url.trim() && <SandboxStatus repo={repo} stage="ready" />}
+        </div>
+      )}
+      {mode === "github_url" && (
+        <div className="supported-hint">
+          <p id={id + "supported"} className="text-sm text-muted">
+            Supports JavaScript, TypeScript and Python projects using npm, Yarn, pnpm, pip, Poetry, uv or Pipenv.
+          </p>
+          <SupportedFiles label="Supported files" />
         </div>
       )}
       {mode === "manifest_text" && !pasting && (

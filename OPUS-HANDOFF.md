@@ -1,30 +1,27 @@
-# Handoff · submission pass
+# Handoff · final cleanup
 
 Working notes for whoever continues this branch. No secrets.
 
-- **Branch:** `fix/submission-final`, started from `origin/main` at `3a1dd46`. Local only. Not pushed.
-- **Baseline:** 554 of 554 tests, 100 of 100 saved evaluation cases, 56 of 57 browser tests in an outside audit.
+- **Branch:** `fix/final-cleanup`, started from `origin/main` at `4650a50`. Pull requests 31 and 32 are merged.
+- **Baseline:** 555 of 555 main tests, 17 of 17 evaluation tests, 69 of 69 browser tests, 100 of 100 saved evaluation cases.
 
 | Phase | State | Main files |
 | --- | --- | --- |
-| 1. Review, core checks and extra evidence counted apart | Done, tested | `src/lib/report/outcome.ts`, `src/components/findings/`, `src/app/api/agent.ts` |
-| 2. Copy buttons | Done, tested | `src/components/agents/copy-commands.tsx`, `tests/ui/agents.spec.ts` |
-| 3. Lockfile reasons and version conflicts | Done, tested | `src/lib/parsers/lock-choice.ts`, `src/lib/parsers/reconcile.ts` |
-| 4. Counts and units | Done, tested | `src/lib/report/outcome.ts`, `src/components/findings/report-view.tsx` |
-| 5. Repeated GitHub failures | Done, tested | `src/lib/agent/pipeline.ts`, `src/lib/agent/repository.ts` |
-| 6. Live checks | Done from a local production build. The deployed site needs a login | `traces/submission-*`, `demo/submission-mcp-*`, `produck-check.md` |
-| 7. Six widths | Done | `tests/ui/widths.spec.ts` |
-| 8 and 10. Documents and submission material | Done | README, write-up, shot list, checklist, deployment guide |
-| 9. Fresh install and all checks | Done, all exit codes 0 | See [FINAL-AUDIT.md](FINAL-AUDIT.md) |
+| 1. Repository answers reused after the lookups stop | Done, tested | `src/lib/agent/pipeline.ts`, `tests/integration/archived-status.test.ts` |
+| 2. Repositories that cannot be scanned | Done, tested | `src/lib/report/repository-problem.ts`, `src/lib/parsers/index.ts`, `src/components/scan/repository-help.tsx` |
+| 3. Findings browser test split by width | Done, tested three times | `tests/ui/findings.spec.ts` |
+| 4. GitHub failure types | No defect found, more cases tested | `tests/integration/failures.test.ts` |
+| 5. Fresh install and all checks | Done, all exit codes 0 | See [FINAL-AUDIT.md](FINAL-AUDIT.md) |
+| 6. Deployed site | Blocked by the login | |
 
 ## Results
 
-555 of 555 main tests, 17 of 17 evaluation tests, 69 of 69 browser tests, 100 of 100 saved evaluation cases. Types, lint and the build pass. The same results came from a new folder after `npm ci`.
+573 of 573 main tests, 17 of 17 evaluation tests, 95 of 95 browser tests, 100 of 100 saved evaluation cases. Types, lint and the build pass. The same results came from a new folder after `npm ci`.
 
 ## Blocked or left for a person
 
-- The deployed site asks for a login, so its scans, replay and MCP tools were not checked. It still runs `main` without this branch.
-- Produck returns HTTP 502 for the GitHub repository record. Archived status stays unknown.
+- The deployed site asks for a login, so its scans, replay and MCP tools were not checked.
+- Produck returned HTTP 502 for the GitHub repository record on 1 January 2027. Archived status stays unknown.
 - GitHub releases and tags need an account connection in Produck, which the team chose not to make.
 - Two real email addresses are in old commits of `fixtures/axios-replay.ts`. Decide before going public.
 - Two Discord pictures show the old name.

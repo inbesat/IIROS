@@ -131,6 +131,8 @@ test("a lookup that fails or times out changes nothing else in the report", asyn
     "an odd answer": repo => ({ ...metadata(repo), body: { full_name: "acme/" + repo, archived: "yes" } }),
     "renamed": () => metadata("renamed"),
     "wrong owner": () => ({ status: 200, truncated: false, body: { full_name: "other/a", archived: true } }),
+    "no metadata": () => ({ status: 200, truncated: false, body: {} }),
+    "an empty body": () => ({ status: 200, truncated: false, body: null }),
     "missing identity": () => ({ status: 200, truncated: false, body: { archived: false } }),
     "no answer": hang,
   })) {
@@ -189,4 +191,74 @@ test("a package without a repository link has no repository gap", async () => {
 test("without Produck the report says that the repository was not checked", async () => {
   const { report } = await run(["a"], { open: undefined });
   assert.match(report.packages[0].repoMetadata.repositoryGap!, /Produck is not connected/);
+});
+
+const later = "GitHub repository not checked, because earlier repository lookups in this scan failed.";
+/** acme/b and acme/c are down, which ends the lookups. The others answer with the given status. */
+const partlyDown = (archived: boolean): Reply => (repo, signal) => repo === "b" || repo === "c" ? down(repo, signal) :
+  { status: 200, truncated: false, body: { full_name: "acme/" + repo, archived } };
+const gapsOf = (report: DependencyRiskReport) => report.packages.map(p => p.repoMetadata.repositoryGap);
+
+for (const answer of [true, false]) {
+  test(`a repository that answered archived=${answer} is reused after the lookups stop`, async () => {
+    const { report, archived, lookups, trace } = await run(["a", "b", "c", "d", "e"],
+      { repos: { a: "mono", e: "mono" }, reply: partlyDown(answer) });
+    assert.deepEqual(archived, [answer, null, null, null, answer]);
+    const gaps = gapsOf(report);
+    assert.deepEqual([gaps[0], gaps[3], gaps[4]], [undefined, later, undefined]);
+    for (const gap of gaps.slice(1, 3)) assert.match(gap!, /HTTP 502/);
+    // One call for acme/mono and two for each failing repository. Nothing is sent for d or e.
+    assert.equal(lookups, 5);
+    assert.equal(trace.filter(e => e.type === "mcp_execute" && e.payload.purpose.includes("metadata")).length, 5);
+    assert.equal(countsOf(report).supplementaryGapPackages, 3);
+    assert.deepEqual(report.incompleteReasons, []);
+    const expected = await run(["a", "b", "c", "d", "e"], { repos: { a: "mono", e: "mono" } });
+    assert.deepEqual(withoutStatus(report), withoutStatus(expected.report));
+  });
+}
+test("every later package shares the earlier answer, whatever its capitalization", async () => {
+  const { report, archived, lookups } = await run(["a", "b", "c", "d", "e", "f", "g"],
+    { repos: { a: "mono", e: "Mono", f: "MONO", g: "mono" }, reply: partlyDown(true) });
+  assert.deepEqual(archived, [true, null, null, null, true, true, true]);
+  assert.equal(gapsOf(report)[3], later);
+  assert.equal(lookups, 5);
+});
+test("packages that share a failed repository repeat its real cause, not the general one", async () => {
+  const { report, lookups } = await run(["a", "b", "c", "d", "e"], { repos: { d: "a", e: "B" }, reply: down });
+  const gaps = gapsOf(report);
+  assert.equal(lookups, 4);
+  assert.match(gaps[0]!, /HTTP 502/);
+  assert.deepEqual([gaps[3], gaps[4]], [gaps[0], gaps[1]]);
+  assert.equal(gaps[2], later);
+});
+test("an answer that arrived before the time limit still reaches every package that shares it", async t => {
+  shortenCap(t);
+  const { report, archived, lookups } = await run(["a", "b", "c", "d"], { repos: { a: "mono", d: "mono" },
+    reply: (repo, signal) => repo === "mono" ? metadata(repo) : hang(repo, signal) });
+  assert.deepEqual(archived, [true, null, null, true]);
+  assert.match(gapsOf(report)[1]!, /timeout/);
+  assert.match(gapsOf(report)[2]!, /no calls or time left/);
+  assert.equal(lookups, 2);
+});
+test("an answer is shared after the spare calls run out", async () => {
+  const names = ["a", "b", "c", "d"];
+  // Four packages use 1 OSV search, 4 OSV calls and 4 registry reads, and keep 10 calls each. Two calls are spare.
+  const { report, archived, left } = await run(names, { repos: { a: "mono", d: "mono" }, budget: { remaining: 9 + 40 + 2 } });
+  assert.deepEqual(archived, [true, null, null, true]);
+  for (const gap of gapsOf(report).slice(1, 3)) assert.match(gap!, /no calls or time left/);
+  assert.equal(left, 40);
+});
+test("a package without a repository link is not counted as a failed lookup after the lookups stop", async () => {
+  const { report, archived } = await run(["a", "b", "c", "d", "e"], { repos: { a: "mono", e: "mono" }, reply: partlyDown(true),
+    ports: { async inspectRelease(d, ctx) {
+      const evidence = await detection.inspectRelease(d, ctx);
+      return d.name === "d" ? { ...evidence, repoMetadata: { ...evidence.repoMetadata, repoUrl: null } } : evidence;
+    } } });
+  assert.deepEqual(archived, [true, null, null, null, true]);
+  assert.equal(gapsOf(report)[3], undefined);
+  assert.equal(countsOf(report).supplementaryGapPackages, 2);
+});
+test("an empty package list looks nothing up", async () => {
+  const { report, log } = await run([]);
+  assert.deepEqual([report.packages, log, report.incompleteReasons], [[], [], []]);
 });

@@ -26,7 +26,7 @@ Real output from production builds on 2026-12-31 and 2027-01-01. Only a final li
 | `missing-produck-key.json` | Old npm stack preset on a server without a Produck key, at `389d346` | Four incomplete. No Produck call was made or counted |
 | `replay-axios.json` | Axios replay, offline, at `389d346` | One suspicious release, one incomplete. No network call |
 
-The [screenshots](../demo/screenshots) were retaken on `fix/submission-final`, except the landing page. The two Discord preview pictures are older, from `be4c148`, because alerts stayed off this time. Their message begins with the old name, and it now begins with IISOR. The replay image is offline.
+The [screenshots](../demo/screenshots) were retaken on `fix/submission-final`. The landing page was retaken on `fix/final-cleanup`. The two Discord preview pictures are older, from `be4c148`, because alerts stayed off this time. Their message begins with the old name, and it now begins with IISOR. The replay image is offline.
 
 Replies from the MCP server are separate scans with their own IDs. They are saved as [package](../demo/submission-mcp-example.json) and [manifest](../demo/submission-mcp-manifest.json) examples, not as traces. [One more](../demo/iisor-mcp-outage.json) was made while Produck was down. The other two `iisor-mcp-` files are from the day before. The two `latest-mcp-` files are older and have no `outcome` or `totals`.
 
