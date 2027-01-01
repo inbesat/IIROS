@@ -23,9 +23,11 @@ export type ParsedRepository = ParsedInput & { unreadable?: string[]; merge?: Me
 /** No dependency file of a repository could be used. The problem is one of our own fixed reasons. */
 export class UnreadableRepository extends Error {
   readonly problem: RepositoryProblem;
-  constructor(problem: RepositoryProblem) {
+  readonly resetAt: string | null;
+  constructor(problem: RepositoryProblem, resetAt: string | null = null) {
     super("No supported manifest could be read from the repository");
     this.problem = problem;
+    this.resetAt = resetAt;
   }
 }
 const causeOf = ({ reason, message, detail }: Failure): RepositoryProblem => / exceeds \d+ MiB$/.test(message) ? "oversized" :
@@ -288,8 +290,25 @@ function parseText(filename: Filename, content: string): ParsedRepository {
   return { ...finish(part), notes: manifestNotes(part) };
 }
 
+const EXTRA_ROOT_MANIFESTS: { path: string; kind: ManifestKind; ecosystem: "PyPI" | "crates.io" | "Go" | "Maven" | "Packagist" | "RubyGems"; isLock: boolean }[] = [
+  { path: "pyproject.toml", kind: "pyproject.toml", ecosystem: "PyPI", isLock: false },
+  { path: "Pipfile", kind: "Pipfile", ecosystem: "PyPI", isLock: false },
+  { path: "setup.cfg", kind: "setup.cfg", ecosystem: "PyPI", isLock: false },
+  { path: "Cargo.toml", kind: "Cargo.toml", ecosystem: "crates.io", isLock: false },
+  { path: "Cargo.lock", kind: "Cargo.lock", ecosystem: "crates.io", isLock: true },
+  { path: "go.mod", kind: "go.mod", ecosystem: "Go", isLock: false },
+  { path: "go.sum", kind: "go.sum", ecosystem: "Go", isLock: true },
+  { path: "pom.xml", kind: "pom.xml", ecosystem: "Maven", isLock: false },
+  { path: "build.gradle", kind: "build.gradle", ecosystem: "Maven", isLock: false },
+  { path: "build.gradle.kts", kind: "build.gradle.kts", ecosystem: "Maven", isLock: false },
+  { path: "composer.json", kind: "composer.json", ecosystem: "Packagist", isLock: false },
+  { path: "composer.lock", kind: "composer.lock", ecosystem: "Packagist", isLock: true },
+  { path: "Gemfile", kind: "Gemfile", ecosystem: "RubyGems", isLock: false },
+  { path: "Gemfile.lock", kind: "Gemfile.lock", ecosystem: "RubyGems", isLock: true },
+];
+
 async function parseRootManifests(owner: string, repo: string, ref: string, ctx: ScanContext,
-  extra: { rateLimited?: boolean; defaultBranch?: string | null } = {}): Promise<ParsedRepository> {
+  extra: { rateLimited?: boolean; rateLimitResetAt?: string | null; defaultBranch?: string | null } = {}): Promise<ParsedRepository> {
   const unreadable: string[] = [];
   const causes: RepositoryProblem[] = [];
   /** Undefined means that the file does not exist, and null that it could not be used. */
@@ -326,15 +345,61 @@ async function parseRootManifests(owner: string, repo: string, ref: string, ctx:
     if (choice.lock && manifest) reconcile(choice.lock, manifest, merge);
     found.push(...[choice.lock, manifest].filter(part => !!part));
   }
+
+  // When GitHub REST tree discovery is rate-limited, also check non-npm/Python root manifests
+  // directly via raw.githubusercontent.com (does not consume the REST API quota).
+  if (extra.rateLimited) {
+    const extraLoaded = await mapBounded(EXTRA_ROOT_MANIFESTS, READ_CONCURRENCY, async m => {
+      const result = await ctx.readMetadata({ source: "raw.githubusercontent.com", owner, repo, ref, path: m.path });
+      ctx.signal.throwIfAborted();
+      if (!result.ok && result.message === NOT_FOUND) return null;
+      if (result.ok && typeof result.data === "string") {
+        try { return { meta: m, part: parseManifestByKind(m.kind, result.data, m.path) }; } catch {
+          causes.push("malformed");
+          unreadable.push(m.path);
+          return null;
+        }
+      }
+      causes.push(result.ok ? "malformed" : causeOf(result));
+      unreadable.push(m.path);
+      return null;
+    });
+    const present = extraLoaded.filter((item): item is NonNullable<typeof item> => item !== null);
+    for (const eco of ["PyPI", "crates.io", "Go", "Maven", "Packagist", "RubyGems"] as const) {
+      const ecoItems = present.filter(i => i.meta.ecosystem === eco);
+      if (!ecoItems.length) continue;
+      for (const i of ecoItems) manifestPaths.push(i.meta.path);
+      const ecoLocks = ecoItems.filter(i => i.meta.isLock);
+      const ecoManifests = ecoItems.filter(i => !i.meta.isLock);
+      if (ecoLocks.length && ecoManifests.length) {
+        const directNames = new Set(ecoManifests.flatMap(m => m.part.dependencies.map(d => d.name)));
+        for (const l of ecoLocks) {
+          for (const d of l.part.dependencies) if (directNames.has(d.name)) d.isDirect = true;
+          found.push(l.part);
+        }
+        const lockedNames = new Set(ecoLocks.flatMap(l => l.part.dependencies.map(d => d.name)));
+        for (const m of ecoManifests) {
+          const extras = m.part.dependencies.filter(d => !lockedNames.has(d.name));
+          if (extras.length) found.push({ ...m.part, dependencies: extras });
+        }
+      } else {
+        for (const i of ecoItems) found.push(i.part);
+      }
+    }
+    const resetSuffix = extra.rateLimitResetAt ? ` (resets at ${extra.rateLimitResetAt})` : "";
+    warnings.push(`GitHub API rate limit reached${resetSuffix}; inspected root manifests only.`);
+  }
+
   if (!found.length) {
-    if (extra.rateLimited && causes.length === 0) throw new UnreadableRepository("rate_limited");
-    throw new UnreadableRepository(problemOf(causes));
+    if (extra.rateLimited && !causes.some(c => c !== "rate_limited")) throw new UnreadableRepository("rate_limited", extra.rateLimitResetAt ?? null);
+    throw new UnreadableRepository(problemOf(causes), extra.rateLimitResetAt ?? null);
   }
   const finished = finish(...found);
   const discovery: DiscoverySummary = {
     mode: "manifest",
     defaultBranch: extra.defaultBranch ?? null,
     ...(extra.rateLimited && { rateLimited: true }),
+    ...(extra.rateLimitResetAt && { rateLimitResetAt: extra.rateLimitResetAt }),
     detectedLanguages: [],
     manifestPaths: [...new Set(manifestPaths)].sort(),
     counts: discoveryCounts(finished.dependencies),
@@ -351,7 +416,7 @@ async function parseRepository(url: string, ctx: ScanContext): Promise<ParsedRep
   ctx.signal.throwIfAborted();
   if (!treeResult.ok) {
     const rateLimited = treeResult.detail?.startsWith("rate limited") ?? false;
-    return parseRootManifests(owner, repo, "HEAD", ctx, { rateLimited });
+    return parseRootManifests(owner, repo, "HEAD", ctx, { rateLimited, rateLimitResetAt: treeResult.resetAt ?? null });
   }
   const tree = treeResult.data;
   if (!tree.entries.length) throw new UnreadableRepository("empty");

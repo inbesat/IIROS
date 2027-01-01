@@ -25,5 +25,17 @@ export function problemOf(causes: RepositoryProblem[]): RepositoryProblem {
   return kinds.every(k => k === "timeout" || k === "unavailable") ? "unavailable" : "unclear";
 }
 
-export const problemFrom = (message: string) =>
-  (Object.keys(repositoryProblems) as RepositoryProblem[]).find(k => repositoryProblems[k] === message);
+export const formatRepositoryProblem = (problem: RepositoryProblem, resetAt?: string | null): string => {
+  if (problem === "rate_limited" && resetAt) {
+    return `GitHub API rate limit reached while inspecting this repository. Quota resets at ${resetAt}.`;
+  }
+  return repositoryProblems[problem];
+};
+
+export const resetAtFrom = (message: string): string | null =>
+  /Quota resets at (\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z)\.$/.exec(message)?.[1] ?? null;
+
+export const problemFrom = (message: string): RepositoryProblem | undefined => {
+  if (message.startsWith("GitHub API rate limit reached while inspecting this repository.")) return "rate_limited";
+  return (Object.keys(repositoryProblems) as RepositoryProblem[]).find(k => repositoryProblems[k] === message);
+};

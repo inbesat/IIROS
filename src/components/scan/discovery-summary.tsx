@@ -31,7 +31,11 @@ export function DiscoverySummary({ discovery: d }: { discovery?: DiscoveryData }
             <p className="mt-1"><span className="text-muted">Languages:</span> <Plain>{d.detectedLanguages.join(", ")}</Plain></p>
           )}
           {d.truncated && <p className="mt-1 text-muted">GitHub truncated the repository tree; some nested files were not inspected.</p>}
-          {d.rateLimited && <p className="mt-1 text-muted">GitHub API rate limit reached; fell back to root manifest discovery.</p>}
+          {d.rateLimited && (
+            <p className="mt-1 text-muted">
+              GitHub API rate limit reached{d.rateLimitResetAt ? ` (resets at ${d.rateLimitResetAt})` : ""}; fell back to root manifest discovery.
+            </p>
+          )}
           {d.manifestPaths.length > 0 && (
             <details className="mt-2">
               <summary className="cursor-pointer">Discovered manifests ({d.manifestPaths.length})</summary>

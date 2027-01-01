@@ -35,13 +35,16 @@ export function SupportedFiles({ label }: { label: string }) {
 }
 
 /** Shown instead of a report when no dependency file of a repository could be read. */
-export function RepositoryHelp({ problem, preset, onChoose }: {
-  problem: RepositoryProblem; preset: boolean; onChoose: (mode: InputMode, patch?: Partial<Fields>) => void;
+export function RepositoryHelp({ problem, preset, resetAt, onChoose }: {
+  problem: RepositoryProblem; preset: boolean; resetAt?: string | null; onChoose: (mode: InputMode, patch?: Partial<Fields>) => void;
 }) {
   return (
     <section className="repository-help" aria-labelledby="repository-help-title">
       <h2 id="repository-help-title" className="text-xl font-semibold">{help[problem].title}</h2>
-      <p className="mt-2">{help[problem].text}</p>
+      <p className="mt-2">
+        {help[problem].text}
+        {problem === "rate_limited" && resetAt && <> Quota resets at <span className="font-mono">{resetAt}</span>.</>}
+      </p>
       <div className="mt-4 flex flex-wrap gap-3">
         <button type="button" className="button" onClick={() => onChoose("github_url")}>Try another repository</button>
         <button type="button" className="button" onClick={() => onChoose("manifest_text")}>Upload a dependency file</button>

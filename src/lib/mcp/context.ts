@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { Failure, ScanContext } from "../schemas/ports.ts";
 import { ProduckTraceExport, TraceEvent, type SSEStreamEvent } from "../schemas/scan.ts";
 import { createSession, endpoint, type Session } from "./client.ts";
-import { LIMITS, metadataURL, Missing, NOT_FOUND, readDirect, readRepositoryTree, Oversized, Refused } from "./io.ts";
+import { GitHubRateLimited, LIMITS, metadataURL, Missing, NOT_FOUND, readDirect, readRepositoryTree, Oversized, Refused } from "./io.ts";
 import { approved, discovery, execution, executeTemplate, groupExecution, groupTemplate, plan, searchTemplate, validBody,
   type Plan } from "./routes.ts";
 
@@ -302,11 +302,18 @@ export function createContext(signal: AbortSignal, send: (event: SSEStreamEvent)
       const deadline = AbortSignal.any([lifetime, AbortSignal.timeout(8000)]);
       let ok = false;
       try {
-        const tree = await readRepositoryTree(owner, repo, deadline, deps.get ?? fetch);
+        // Use process-level tree cache & concurrent dedup only against the real GitHub API, never mock test fetch.
+        const tree = await readRepositoryTree(owner, repo, deadline, deps.get ?? fetch, { useCache: !deps.get });
         ok = true;
         return { ok: true, data: tree };
       } catch (error) {
         if (error instanceof Missing) return { ...failure("unavailable"), message: NOT_FOUND };
+        if (error instanceof GitHubRateLimited) {
+          return {
+            ...failure("unavailable", statusFailure(429).detail),
+            ...(error.resetAt && { resetAt: error.resetAt }),
+          };
+        }
         if (error instanceof Refused) return failure("unavailable", statusFailure(error.status).detail);
         if (error instanceof Oversized) return failure("unavailable", "repository tree too large");
         return failure(deadline.aborted ? "timeout" : "unavailable");
