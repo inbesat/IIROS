@@ -139,7 +139,7 @@ node demo/mcp.mjs
 node demo/mcp.mjs --manifest
 ```
 
-The requests and complete captured replies are in [package example](demo/iisor-mcp-example.json) and [manifest example](demo/iisor-mcp-manifest.json). [A third reply](demo/iisor-mcp-outage.json) shows what an agent gets when Produck is down: `incomplete`, never a pass. The demo prints the result and never installs anything.
+The requests and complete captured replies are in [package example](demo/submission-mcp-example.json) and [manifest example](demo/submission-mcp-manifest.json). [A third reply](demo/iisor-mcp-outage.json) shows what an agent gets when Produck is down: `incomplete`, never a pass. The demo prints the result and never installs anything.
 
 ```json
 {"name":"check_package","arguments":{"ecosystem":"npm","name":"lodash","version":"4.17.20"}}
@@ -149,7 +149,7 @@ The requests and complete captured replies are in [package example](demo/iisor-m
 {"name":"check_manifest","arguments":{"filename":"requirements.txt","content":"requests>=2; os_name==\"posix\""}}
 ```
 
-Part of the real reply for lodash 4.17.20, from a local production server on 31 December 2026:
+Part of the real reply for lodash 4.17.20, from a local production server on 1 January 2027:
 
 ```json
 {
@@ -158,13 +158,14 @@ Part of the real reply for lodash 4.17.20, from a local production server on 31 
   "suggestedVersion": "4.18.0", "suggestedVersionVerified": false,
   "humanReview": "stop_before_install",
   "signals": [{ "id": "PUBLISHER_CHANGED", "weight": 25 }],
-  "notChecked": ["REPOSITORY_IDENTITY_OR_STATUS"]
+  "notChecked": ["REPOSITORY_IDENTITY_OR_STATUS"],
+  "supplementaryGaps": ["REPOSITORY_STATUS"]
 }
 ```
 
 The full reply also lists four advisories. OSV answered through Produck, and both GitHub calls failed. The manifest example is incomplete on purpose. It has a range and a condition, so nothing was looked up.
 
-A decision can be `stop_and_review`, `incomplete` or `no_alert`. A `no_alert` entry can still list signals below the threshold. `outcome` gives the headline, coverage and notes for the whole answer, and `totals` gives the counts. Each listed entry includes version source, conditional status, coverage, advisory IDs, signal weights and a human review step. Headline prose stays out. The response separates unverified links from advisories. No suggested version or installation is verified. Without an explicit version, a registry selection may differ from the local resolver. An unavailable selection has no established release.
+A decision can be `stop_and_review`, `incomplete` or `no_alert`. A `no_alert` entry can still list signals below the threshold. `outcome` gives the headline, coverage and notes for the whole answer, and `totals` gives the counts. `coverage` describes the core checks. `supplementaryGaps` lists extra evidence that could not be read, such as the GitHub repository record, and never changes a decision. Each listed entry includes version source, conditional status, coverage, advisory IDs, signal weights and a human review step. Headline prose stays out. The response separates unverified links from advisories. No suggested version or installation is verified. Without an explicit version, a registry selection may differ from the local resolver. An unavailable selection has no established release.
 
 Manifest output lists up to 50 review entries. Check `unlisted` and `truncation`, then open the file in the dashboard to review all retained entries. The 500-entry parser limit is separate. The same response includes scan activity. Browser scans have different IDs and review sessions.
 
@@ -182,9 +183,9 @@ All six lockfiles are tried, and at most one per language is used. Lockfiles are
 
 1. If `package.json` has a valid `packageManager`, such as `pnpm@9.1.0`, that manager's lockfile is used when it lists packages.
 2. Otherwise, among the lockfiles that list packages, the one that covers most of the declared packages is used.
-3. If that is a tie, the fixed order decides: npm, Yarn, pnpm, and uv, Poetry, Pipfile.
+3. If that is a tie, or no declared packages are available to compare, the fixed order decides: npm, Yarn, pnpm, and uv, Poetry, Pipfile.
 
-An empty or broken lockfile never hides one that works, or the packages declared in `package.json` or `requirements.txt`. With several lockfiles, the report names the one it used, the others and the reason. If two could apply and nothing says which, the report calls the result partial. A name that any lockfile takes from a private registry is never looked up.
+An empty or broken lockfile never hides one that works, or the packages declared in `package.json` or `requirements.txt`. With several lockfiles, the report names the one it used, the others and the reason, such as "it covers 2 of 2 packages declared in package.json. yarn.lock covers 1 of 2". If a declared version conflicts with the lockfile, both are listed, and the declared one is marked as not in the lockfile. If two could apply and nothing says which, the report calls the result partial. A name that any lockfile takes from a private registry is never looked up.
 
 As in npm, an entry in `optionalDependencies` replaces an entry of the same name in `dependencies`. Workspaces are covered through the root lockfile. Without one, their own files are not read, and the report says so.
 
@@ -210,13 +211,13 @@ When a scan needs a kind of data for the first time, the server searches Produck
 | Exa web search | Security reports in investigations, and project pages | Works. May use paid credits |
 | GitHub releases, tags, global advisories | Matching releases and source tags, second advisory source | Refused. Need a GitHub account connected in Produck |
 
-The [latest saved scan](traces/iisor-final-stack.json) of four old npm packages found known advisories in all four in 9.5 seconds. It used 2 Produck searches, 7 Produck calls and 4 direct npm reads. OSV answered every lookup. All three GitHub calls failed, two of them with HTTP 502. An [earlier scan](traces/final-stack.json) did get one GitHub answer, so expect it to vary.
+The [latest saved scan](traces/submission-stack.json) of four old npm packages found known advisories in all four in 11.1 seconds. It used 2 Produck searches, 7 Produck calls and 4 direct npm reads. OSV answered every lookup. All three GitHub calls failed, two of them with HTTP 502. An [earlier scan](traces/final-stack.json) did get one GitHub answer, so expect it to vary.
 
-The [latest repository scan](traces/iisor-final-repository.json), of `surikov/webaudiofont`, covered 18 packages in 20 releases, in 17.9 seconds. Two packages have known advisories, in two releases each. One more package has a suspicious release, and five are incomplete. One Produck call looked up the advisories of all 20 releases. The [probe notes](produck-check.md) list every service we tried.
+The [latest repository scan](traces/submission-repository.json), of `surikov/webaudiofont`, covered 18 packages in 20 releases, in 18 seconds. Two packages have known advisories, in two releases each. One more package has a suspicious release, and five are incomplete. One Produck call looked up the advisories of all 20 releases. The [probe notes](produck-check.md) list every service we tried.
 
 IISOR dynamically discovers and validates available services within an approved set of defensive capabilities. The server asks Produck at runtime which service and route fit a goal, and whether we have access. The goals and the routes it may accept are a fixed list, so it cannot invent a new operation. If OSV is unavailable, the scan can look for a match in GitHub's advisories, but that alone never counts as a complete check.
 
-A failed GitHub read names its cause, such as "account connection required", "access refused, HTTP 403" or "provider error, HTTP 502". A read that fails with 502, 503 or 504 is retried once. The report counts a recovery only if the retry worked. No live scan has had one so far.
+A failed GitHub read names its cause, such as "account connection required", "access refused, HTTP 403" or "provider error, HTTP 502". A read that fails with 502, 503 or 504 is retried once. After two repositories in a row fail this way, the scan does not try the others, and the report says so. The report counts a recovery only if the retry worked. No live scan has had one so far.
 
 ### Direct routes
 
@@ -274,6 +275,8 @@ A verdict describes one release. The headline describes the whole scan, and the 
 | "Partial results: …" | Dependencies or checks are missing |
 | "Insufficient evidence to assess this project" | No check finished |
 
+A package can need review and also have unfinished checks. The report counts both, and never uses one to hide the other.
+
 Missing coverage is repeated under every headline, including one with findings. A replay also says that advisory checks were unavailable. The Simple view says the same in plainer words.
 
 ### What the numbers count
@@ -284,7 +287,11 @@ Missing coverage is repeated under every headline, including one with findings. 
 | Resolved release | One package at one exact version |
 | Dependency entry | One line of the result. Two Python conditions, or two declared ranges, can share a release |
 
-Headlines and the receipt count unique packages. The four verdict counts and the coverage list count entries.
+| Advisory match | One advisory for one release. The same advisory in two releases counts twice |
+| Unfinished checks | Unique packages where an advisory lookup or a release check did not finish |
+| Extra evidence missing | Unique packages whose GitHub or web evidence could not be read. This never changes a verdict |
+
+Headlines and the receipt count unique packages. The five verdict counts and the coverage list count entries. An entry appears in one verdict count only, and "Below threshold" is separate from "No signals".
 
 ## Results
 

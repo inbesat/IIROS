@@ -67,7 +67,7 @@ test("without a package manager, a lockfile that misses declared packages loses 
   const { names, warnings } = await read({ "package-lock.json": npm({ old: "1.0.0" }), "pnpm-lock.yaml": pnpm({ demo: "1.2.0", other: "2.0.0" }),
     "package.json": manifest({ demo: "^1.0.0", other: "^2.0.0" }) });
   assert.deepEqual(names, ["demo@1.2.0", "other@2.0.0"]);
-  assert.match(warnings, /covers more of package\.json/);
+  assert.match(warnings, /covers 2 of 2 packages declared in package\.json\. package-lock\.json covers 0 of 2\./);
 });
 test("a named package manager wins even when its lockfile is stale, and the mismatch is reported", async () => {
   const { names, r } = await read({ "yarn.lock": yarn({ old: "1.0.0" }), "package-lock.json": npm(demo),
@@ -155,4 +155,40 @@ test("the override reconciles with the lockfile, and other locked versions stay"
   assert.deepEqual([...r.merge!.values()].filter(n => n.gap), []);
   const direct = (await pasted(lock, "package-lock.json")).dependencies.find(d => d.isDirect);
   assert.equal(direct?.declaredRange, "^2.0.0");
+});
+
+test("the reason given is the reason that decided", async () => {
+  const two = manifest({ demo: "^1.0.0", other: "^1.0.0" });
+  const [all, some] = [{ demo: "1.2.0", other: "1.0.0" }, { demo: "1.2.0" }];
+  const first = await read({ "package-lock.json": npm(all), "yarn.lock": yarn(some), "package.json": two });
+  assert.match(first.warnings, /used package-lock\.json, because it covers 2 of 2 packages declared in package\.json\. yarn\.lock covers 1 of 2\./);
+  assert.doesNotMatch(first.warnings, /fixed order/);
+  const last = await read({ "package-lock.json": npm(some), "yarn.lock": yarn(some), "pnpm-lock.yaml": pnpm(all), "package.json": two });
+  assert.match(last.warnings, /used pnpm-lock\.yaml, because it covers 2 of 2 .*package-lock\.json covers 1 of 2, yarn\.lock covers 1 of 2\./);
+  const tie = await read({ "package-lock.json": npm(some), "yarn.lock": yarn(all), "pnpm-lock.yaml": pnpm(all), "package.json": two });
+  assert.match(tie.warnings, /used yarn\.lock, because it comes first in our fixed order among those that cover 2 of 2 packages declared in package\.json\. package-lock\.json covers 1 of 2\./);
+  const equal = await read({ "package-lock.json": npm(all), "yarn.lock": yarn(all), "package.json": two });
+  assert.match(equal.warnings, /used package-lock\.json, because it comes first in our fixed order among those that cover 2 of 2/);
+  const nothing = await read({ "package-lock.json": npm(all), "yarn.lock": yarn(all), "package.json": "{}" });
+  assert.match(nothing.warnings, /because it comes first in our fixed order\. No declared packages were available to compare\./);
+});
+test("a named package manager with lower coverage still wins, and the report says what it misses", async () => {
+  const { names, notes, warnings } = await read({ "package-lock.json": npm({ demo: "1.2.0", other: "1.0.0" }), "yarn.lock": yarn({ demo: "1.1.0" }),
+    "package.json": manifest({ demo: "^1.0.0", other: "^1.0.0" }, { packageManager: "yarn@1.22.0" }) });
+  assert.deepEqual(names, ["demo@1.1.0", "other@^1.0.0"]);
+  assert.match(notes, /used yarn\.lock, because package\.json names yarn\. It covers 1 of 2 packages declared in package\.json, and package-lock\.json covers 2 of 2\./);
+  assert.equal(warnings, "");
+});
+test("Python lockfiles are explained the same way, without naming a private package", async () => {
+  const uv = (packages: string[], url = "https://pypi.org/simple") => "version = 1\n" + packages.map(name => `[[package]]\nname = "${name}"\nversion = "1.1.0"\nsource = { registry = "${url}" }\n`).join("");
+  const poetry = '[[package]]\nname = "demo"\nversion = "1.2.0"\n\n[metadata]\nlock-version = "2.0"\n';
+  const { warnings } = await read({ "uv.lock": uv(["demo", "other"]), "poetry.lock": poetry, "requirements.txt": "demo>=1.0\nother>=1.0" });
+  assert.match(warnings, /used uv\.lock, because it covers 2 of 2 packages declared in requirements\.txt\. poetry\.lock covers 1 of 2\./);
+  const hidden = await read({ "uv.lock": uv(["internal-tool", "demo"], "https://pypi.private.invalid/simple"), "poetry.lock": poetry, "requirements.txt": "demo>=1.0\ninternal-tool>=1.0" });
+  assert.doesNotMatch(hidden.warnings + hidden.notes, /internal-tool/);
+});
+test("a version that the lockfile contradicts is a declaration, not a second install", async () => {
+  const { r } = await read({ "package.json": manifest({ demo: "1.0.0" }), "package-lock.json": npm(demo) });
+  assert.deepEqual(r.dependencies.map(d => [d.version, d.versionSource]).sort(), [["1.0.0", "exact"], ["1.2.0", "lock"]]);
+  assert.match([...r.merge!.values()].map(n => n.gap).join(), /Version conflict between declaration and lockfile\. The declared version is listed, but the lockfile does not install it\./);
 });

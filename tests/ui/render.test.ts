@@ -56,7 +56,7 @@ test("counts match the summary and keep omitted deep checks separate", () => {
   assert.match(page, /Known advisory 2 /);
   assert.match(page, /Suspicious release 2 /);
   assert.match(page, /Incomplete 3 /);
-  assert.match(page, /Below threshold 3 /);
+  assert.match(page, /Below threshold 1 No signals 2 /);
   assert.match(page, /Release history not compared 34 /);
   assert.match(page, /Showing 10 of 42 dependency entries\. 9 unique packages, 9 resolved releases/);
 });

@@ -82,6 +82,17 @@ Check unauthenticated POST requests to `/api/mcp` and `/api/about` for 401 when 
 
 Check that the selected project summary shows only matched repository details, and web references are labelled unverified. Check expired reviews after a restart and rehearse the rollback below before sharing access.
 
+### When something fails
+
+| What you see | Cause | What to do |
+| --- | --- | --- |
+| HTTP 503, or a long first load | A free Render service was asleep | Wait and reload. Open the site a few minutes before a demo |
+| "Login required." | `DEMO_PASSWORD` is set | Log in as `demo` |
+| Every live entry is incomplete | `PRODUCK_API_KEY` is missing, or Produck is down | Check the key and the Produck status. The axios replay still works |
+| "GitHub repository unavailable (provider error, HTTP 502)" | A fault inside Produck. See [produck-check.md](produck-check.md) | Nothing. Verdicts do not depend on it |
+| "This scan has expired" | The app restarted, or 15 minutes passed | Scan again |
+| A scan stops or fails | Network or time limit | "Try again" repeats the same scan. "New scan" returns to the form |
+
 ### Health check
 
 The app has no health route. For a port check, use the app's port. For a full check that spends no credits, run the offline replay and look for `final_report`:

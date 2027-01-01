@@ -107,7 +107,9 @@ test("counts separate packages, releases and entries", () => {
     make(f.clean, { name: "demo-lib", currentVersion: "1.0.0" }), make(f.range, { name: "a", checksRun: [], advisoryCoverage: "failed" }),
   ], { unsupported: 2, reasons: ["unsupported entries: 2"] });
   assert.deepEqual(countsOf(r), { entries: 8, uniquePackages: 4, resolvedReleases: 5, unresolvedEntries: 1, unsupportedEntries: 2,
-    checkedReleases: 5, comparedReleases: 5, affectedReleases: 3, affectedPackages: 2, incompletePackages: 1 });
+    checkedReleases: 5, comparedReleases: 5, affectedReleases: 3, affectedPackages: 2, incompletePackages: 1,
+    undecidedPackages: 1, coreGapPackages: 1, affectedCoreGapPackages: 1, coreCheckedPackages: 3, supplementaryGapPackages: 0,
+    disabledCheckPackages: 0, advisoryMatches: 3, changedEntries: 0, quietEntries: 4 });
   assert.equal(headline(r), "2 packages need review");
   assert.equal(simpleHeadline(r), "2 packages have known security problems");
 });

@@ -4,6 +4,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { detection } from "../../src/lib/agent/detection.ts";
 import { scan, type Detection } from "../../src/lib/agent/pipeline.ts";
 import { createContext, type Dependencies } from "../../src/lib/mcp/context.ts";
+import { countsOf, outcomeOf } from "../../src/lib/report/outcome.ts";
 import type { DependencyRiskReport } from "../../src/lib/schemas/scan.ts";
 import { npmPackage } from "../../fixtures/fake-reads.ts";
 
@@ -56,7 +57,8 @@ async function run(names: string[], { reply = metadata, ports, signal = new Abor
 
 /** Everything a reader could act on, without the status itself. */
 function withoutStatus(report: DependencyRiskReport) {
-  return { ...report, scanId: "", scannedAt: "",
+  const summary = { ...report.summary, brief: report.summary.brief.replace(/ Extra evidence could not be retrieved for \d+ packages?\. This does not change any verdict\./, "") };
+  return { ...report, scanId: "", scannedAt: "", summary,
     packages: report.packages.map(p => ({ ...p, repoMetadata: { ...p.repoMetadata, isArchived: null, repositoryGap: undefined } })) };
 }
 /** The interval keeps the process alive, as an open socket would. */
@@ -134,11 +136,13 @@ test("a lookup that fails or times out changes nothing else in the report", asyn
   })) {
     const { report, archived } = await run(["a", "b"], { reply });
     assert.deepEqual(archived, [null, null], name);
+    assert.equal(countsOf(report).supplementaryGapPackages, 2, name);
+    assert.equal(outcomeOf(report).coverage, "complete", name);
     assert.deepEqual(withoutStatus(report), withoutStatus(expected.report), name);
   }
 });
 
-test("no lookup starts once the scan is out of time, and no gap is added for it", async () => {
+test("no lookup starts once the scan is out of time, and only the package says so", async () => {
   const { log, report } = await run(["a"], { softMs: 400, ports: { async inspectRelease(d, ctx) {
     const evidence = await detection.inspectRelease(d, ctx);
     await delay(450);
@@ -147,9 +151,42 @@ test("no lookup starts once the scan is out of time, and no gap is added for it"
   assert.ok(!log.includes("search repository"));
   assert.deepEqual(report.incompleteReasons, []);
   assert.equal(report.packages[0].verdict, "GREEN_NO_SIGNALS");
+  assert.match(report.packages[0].repoMetadata.repositoryGap!, /no calls or time left/);
 });
 
 test("cancelling the scan during a lookup still cancels the scan", async () => {
   const cancel = new AbortController();
   await assert.rejects(run(["a"], { signal: cancel.signal, reply: (repo, signal) => { cancel.abort(); return hang(repo, signal); } }));
+});
+
+const down: Reply = () => ({ status: 502, truncated: false, body: { error: "composio_tool_failed" } });
+test("lookups stop after two repositories fail in a row, and every package says why", async () => {
+  const { report, lookups } = await run(["a", "b", "c", "d"], { reply: down });
+  assert.equal(lookups, 4, "two repositories, each tried twice");
+  const gaps = report.packages.map(p => p.repoMetadata.repositoryGap);
+  assert.match(gaps[0]!, /HTTP 502/);
+  assert.match(gaps[1]!, /HTTP 502/);
+  for (const gap of gaps.slice(2)) assert.match(gap!, /^GitHub repository not checked, because earlier repository lookups in this scan failed\.$/);
+  assert.equal(countsOf(report).coreCheckedPackages, 4);
+  assert.deepEqual(report.incompleteReasons, []);
+});
+test("missing repositories do not stop the lookups of the others", async () => {
+  const { archived } = await run(["a", "b", "c"], { reply: repo => repo === "c" ? metadata(repo) : { status: 404, truncated: false, body: null } });
+  assert.deepEqual(archived, [null, null, true]);
+});
+test("a lookup that recovers on its retry leaves no gap", async () => {
+  let calls = 0;
+  const { report, archived } = await run(["a"], { reply: repo => calls++ ? metadata(repo) : down(repo, AbortSignal.abort()) });
+  assert.deepEqual([calls, archived[0], countsOf(report).supplementaryGapPackages], [2, true, 0]);
+});
+test("a package without a repository link has no repository gap", async () => {
+  const { report } = await run(["a"], { ports: { async inspectRelease(d, ctx) {
+    const evidence = await detection.inspectRelease(d, ctx);
+    return { ...evidence, repoMetadata: { ...evidence.repoMetadata, repoUrl: null } };
+  } }, reply: down });
+  assert.equal(countsOf(report).supplementaryGapPackages, 0);
+});
+test("without Produck the report says that the repository was not checked", async () => {
+  const { report } = await run(["a"], { open: undefined });
+  assert.match(report.packages[0].repoMetadata.repositoryGap!, /Produck is not connected/);
 });

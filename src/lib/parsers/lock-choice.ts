@@ -53,10 +53,18 @@ export function chooseLock(candidates: LockCandidate[], manifest: Collected | nu
   if (chosen && best > 0 && candidates.length > 1) {
     const others = candidates.filter(c => c.file !== chosen.file);
     const rivals = others.filter(c => rank(c.part) === best);
-    const reason = named ? `package.json names ${manager}` : !rivals.length ? "it is the only one that lists packages we can check"
-      : rivals.some(c => covers(c.part!) < most) && usable[0].file !== chosen.file ? `it covers more of ${manifestFile}` : "it comes first in our fixed order";
+    const covered = covers(chosen.part!);
+    const total = `of ${declared.size} ${declared.size === 1 ? "package" : "packages"} declared in ${manifestFile}`;
+    const list = (files: LockCandidate[]) => files.map(c => `${c.file} covers ${covers(c.part!)} of ${declared.size}`).join(", ");
+    const behind = declared.size ? rivals.filter(c => covers(c.part!) < covered) : [];
+    const ahead = rivals.filter(c => covers(c.part!) > covered);
+    const reason = named ? `package.json names ${manager}.` + (ahead.length ? ` It covers ${covered} ${total}, and ${list(ahead)}.` : "")
+      : !rivals.length ? "it is the only one that lists packages we can check."
+      : !declared.size ? "it comes first in our fixed order. No declared packages were available to compare."
+      : (behind.length === rivals.length ? `it covers ${covered} ${total}.`
+        : `it comes first in our fixed order among those that cover ${covered} ${total}.`) + (behind.length ? ` ${list(behind)}.` : "");
     const state = (c: LockCandidate) => !c.part ? " (could not be read)" : rank(c.part) === 0 ? " (lists no packages)" : rank(c.part) === 1 ? " (lists nothing we can check)" : "";
-    const text = `Several lockfiles found. This scan used ${chosen.file}, because ${reason}. Not used: ${others.map(c => c.file + state(c)).join(", ")}.`;
+    const text = `Several lockfiles found. This scan used ${chosen.file}, because ${reason} Not used: ${others.map(c => c.file + state(c)).join(", ")}.`;
     if (!named && rivals.length) warnings.push(text + " Installed versions may differ.");
     else notes.push(text);
   }

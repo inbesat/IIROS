@@ -41,6 +41,13 @@ export function simpleHeadline(r: DependencyRiskReport): string {
 
 /** The same notes as the Developer view, in plainer words. */
 export function simpleNotes(r: DependencyRiskReport): string[] {
+  const { affectedCoreGapPackages: both, supplementaryGapPackages: extra } = countsOf(r);
+  return [...simpleCoverageNotes(r),
+    ...(both ? [`${plural(both, "package")} that ${both === 1 ? "needs attention also has" : "need attention also have"} unfinished checks.`] : []),
+    ...(extra ? [`Extra details could not be fetched for ${plural(extra, "package")}. This does not change the result.`] : [])];
+}
+
+export function simpleCoverageNotes(r: DependencyRiskReport): string[] {
   const o = outcomeOf(r);
   const flagged = o.state === "known_advisories" || o.state === "suspicious_changes";
   return [

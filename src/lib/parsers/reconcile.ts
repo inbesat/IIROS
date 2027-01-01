@@ -79,7 +79,7 @@ export function reconcile(lock: Collected, manifest: Collected, notes: MergeNote
       continue;
     }
     const gap = !choices.length ? "Declaration missing from the selected lockfile. Check whether it is stale."
-      : candidates.length && !possible.length ? "Version conflict between declaration and lockfile. Review both files."
+      : candidates.length && !possible.length ? "Version conflict between declaration and lockfile. The declared version is listed, but the lockfile does not install it. Review both files."
       : !candidates.length && choices.length <= 64 ? "No locked match for this name and condition. Verify which declaration applies."
       : unresolved;
     notes.set(d, { gap });

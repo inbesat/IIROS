@@ -1,0 +1,646 @@
+{
+  "schemaVersion": "1.2",
+  "project": "PhantomSBOM",
+  "mcpServerUrl": "https://agentic.tryproduck.com/mcp",
+  "scanId": "e128de9b-5acf-4b1e-9b58-9771ea3ea6ae",
+  "timestamp": "2027-01-01T00:30:20.576Z",
+  "summaryMetrics": {
+    "activity": {
+      "selected": [
+        "osv",
+        "github",
+        "exa"
+      ],
+      "attempted": [
+        "osv",
+        "github",
+        "exa"
+      ],
+      "successful": [
+        "osv",
+        "exa"
+      ],
+      "failed": 10,
+      "recovered": 0,
+      "direct": 28,
+      "mediated": 12
+    },
+    "toolsExposed": [
+      "search",
+      "execute"
+    ],
+    "servicesDiscovered": [
+      "osv",
+      "github",
+      "exa"
+    ],
+    "searchCalls": 6,
+    "executeCalls": 6,
+    "quirksHealed": 0,
+    "tokensSavedEstimate": null,
+    "totalDurationMs": 16311
+  },
+  "events": [
+    {
+      "type": "phase_update",
+      "payload": {
+        "stage": 0,
+        "label": "Manifest",
+        "status": "running",
+        "detail": "Validating input",
+        "timestamp": "2027-01-01T00:30:04.266Z"
+      }
+    },
+    {
+      "type": "direct_call",
+      "payload": {
+        "id": "fe0625c2-29a5-4b77-ac13-0285eb9b6dca",
+        "durationMs": 67,
+        "service": "raw.githubusercontent.com",
+        "purpose": "Read public metadata",
+        "status": "success",
+        "via": "direct"
+      }
+    },
+    {
+      "type": "direct_call",
+      "payload": {
+        "id": "1500ea02-5072-4d45-ae47-89f1d6ee2d05",
+        "durationMs": 70,
+        "service": "raw.githubusercontent.com",
+        "purpose": "Read public metadata",
+        "status": "success",
+        "via": "direct"
+      }
+    },
+    {
+      "type": "direct_call",
+      "payload": {
+        "id": "8971654a-a32d-4e89-a168-f1bd0bc0b39f",
+        "durationMs": 343,
+        "service": "raw.githubusercontent.com",
+        "purpose": "Read public metadata",
+        "status": "failed",
+        "via": "direct"
+      }
+    },
+    {
+      "type": "direct_call",
+      "payload": {
+        "id": "2488610a-3c7c-4e1a-8bdd-6733aa3cdd76",
+        "durationMs": 349,
+        "service": "raw.githubusercontent.com",
+        "purpose": "Read public metadata",
+        "status": "failed",
+        "via": "direct"
+      }
+    },
+    {
+      "type": "direct_call",
+      "payload": {
+        "id": "9719d253-156d-49a6-9eb8-6776726d4d20",
+        "durationMs": 363,
+        "service": "raw.githubusercontent.com",
+        "purpose": "Read public metadata",
+        "status": "failed",
+        "via": "direct"
+      }
+    },
+    {
+      "type": "direct_call",
+      "payload": {
+        "id": "5f20e173-5f04-47c1-b5f7-16996033c28b",
+        "durationMs": 389,
+        "service": "raw.githubusercontent.com",
+        "purpose": "Read public metadata",
+        "status": "failed",
+        "via": "direct"
+      }
+    },
+    {
+      "type": "direct_call",
+      "payload": {
+        "id": "38217891-3e97-4e04-89c9-d7f0430ad6be",
+        "durationMs": 395,
+        "service": "raw.githubusercontent.com",
+        "purpose": "Read public metadata",
+        "status": "failed",
+        "via": "direct"
+      }
+    },
+    {
+      "type": "direct_call",
+      "payload": {
+        "id": "fa7d1f51-554f-4517-b284-b28f018742d4",
+        "durationMs": 400,
+        "service": "raw.githubusercontent.com",
+        "purpose": "Read public metadata",
+        "status": "failed",
+        "via": "direct"
+      }
+    },
+    {
+      "type": "phase_update",
+      "payload": {
+        "stage": 0,
+        "label": "Manifest",
+        "status": "completed",
+        "detail": "20 dependency entries",
+        "timestamp": "2027-01-01T00:30:04.671Z"
+      }
+    },
+    {
+      "type": "phase_update",
+      "payload": {
+        "stage": 1,
+        "label": "Discovery",
+        "status": "running",
+        "detail": "Discovering read routes on demand",
+        "timestamp": "2027-01-01T00:30:04.671Z"
+      }
+    },
+    {
+      "type": "phase_update",
+      "payload": {
+        "stage": 2,
+        "label": "Advisories",
+        "status": "running",
+        "detail": "Checking exact versions",
+        "timestamp": "2027-01-01T00:30:04.671Z"
+      }
+    },
+    {
+      "type": "mcp_search",
+      "payload": {
+        "id": "a1891da6-8c17-4b30-a14d-1bf7f92b2329",
+        "durationMs": 1412,
+        "discoveredServices": [
+          "osv"
+        ],
+        "routesFound": 1,
+        "quirksSurfaced": [
+          "Approved read route available for known vulnerabilities for a package version"
+        ],
+        "goal": "known vulnerabilities for a package version",
+        "selectedService": "osv",
+        "status": "success"
+      }
+    },
+    {
+      "type": "mcp_execute",
+      "payload": {
+        "id": "9def26ab-0c71-495b-bf82-0b36401d48f6",
+        "durationMs": 1990,
+        "statusCode": 200,
+        "purpose": "known vulnerabilities for 20 package versions",
+        "servicesCalled": [
+          "osv"
+        ],
+        "rawPayloadBytes": 146524,
+        "compactPayloadBytes": 40913,
+        "estimatedTokensSaved": null,
+        "status": "success",
+        "via": "produck"
+      }
+    },
+    {
+      "type": "phase_update",
+      "payload": {
+        "stage": 2,
+        "label": "Advisories",
+        "status": "completed",
+        "detail": "Advisory checks completed for 20 of 20 entries",
+        "timestamp": "2027-01-01T00:30:08.078Z"
+      }
+    },
+    {
+      "type": "phase_update",
+      "payload": {
+        "stage": 3,
+        "label": "Release metadata",
+        "status": "running",
+        "detail": "Comparing release metadata",
+        "timestamp": "2027-01-01T00:30:08.078Z"
+      }
+    },
+    {
+      "type": "direct_call",
+      "payload": {
+        "id": "a2bd83da-e955-490a-a7d8-eb03554f8734",
+        "durationMs": 79,
+        "service": "npm registry",
+        "purpose": "Read public metadata",
+        "status": "success",
+        "via": "direct"
+      }
+    },
+    {
+      "type": "direct_call",
+      "payload": {
+        "id": "857b8970-1f1f-4ec3-9d7b-39d0ff15841e",
+        "durationMs": 93,
+        "service": "npm registry",
+        "purpose": "Read public metadata",
+        "status": "success",
+        "via": "direct"
+      }
+    },
+    {
+      "type": "direct_call",
+      "payload": {
+        "id": "ea6b7843-e993-4e21-a82a-af6a710c7ef3",
+        "durationMs": 122,
+        "service": "npm registry",
+        "purpose": "Read public metadata",
+        "status": "success",
+        "via": "direct"
+      }
+    },
+    {
+      "type": "direct_call",
+      "payload": {
+        "id": "7055016d-ec65-46bf-9320-df719bcaf4b7",
+        "durationMs": 131,
+        "service": "npm registry",
+        "purpose": "Read public metadata",
+        "status": "success",
+        "via": "direct"
+      }
+    },
+    {
+      "type": "direct_call",
+      "payload": {
+        "id": "710e0dd1-e512-4df4-a061-364259e4e0cb",
+        "durationMs": 58,
+        "service": "npm registry",
+        "purpose": "Read public metadata",
+        "status": "success",
+        "via": "direct"
+      }
+    },
+    {
+      "type": "direct_call",
+      "payload": {
+        "id": "3a51b93f-b184-469c-81d2-0fb69ad702d1",
+        "durationMs": 52,
+        "service": "npm registry",
+        "purpose": "Read public metadata",
+        "status": "success",
+        "via": "direct"
+      }
+    },
+    {
+      "type": "direct_call",
+      "payload": {
+        "id": "d81967b3-7a2f-4884-a71f-b19d326afa36",
+        "durationMs": 23,
+        "service": "npm registry",
+        "purpose": "Read public metadata",
+        "status": "success",
+        "via": "direct"
+      }
+    },
+    {
+      "type": "direct_call",
+      "payload": {
+        "id": "82e4376e-03ba-4688-84c6-09f81ef5bd28",
+        "durationMs": 138,
+        "service": "npm registry",
+        "purpose": "Read public metadata",
+        "status": "success",
+        "via": "direct"
+      }
+    },
+    {
+      "type": "direct_call",
+      "payload": {
+        "id": "17f07d5a-8117-4a11-bcd2-1bd949170317",
+        "durationMs": 329,
+        "service": "npm registry",
+        "purpose": "Read public metadata",
+        "status": "success",
+        "via": "direct"
+      }
+    },
+    {
+      "type": "direct_call",
+      "payload": {
+        "id": "f74f7f47-4937-4dd6-9e69-ec856fc63abf",
+        "durationMs": 70,
+        "service": "npm registry",
+        "purpose": "Read public metadata",
+        "status": "success",
+        "via": "direct"
+      }
+    },
+    {
+      "type": "direct_call",
+      "payload": {
+        "id": "079b7eec-f5f6-4a2e-8d6b-5b3d74f4e41c",
+        "durationMs": 174,
+        "service": "npm registry",
+        "purpose": "Read public metadata",
+        "status": "success",
+        "via": "direct"
+      }
+    },
+    {
+      "type": "direct_call",
+      "payload": {
+        "id": "8e3e97bd-4eb4-4eb5-bc9a-606d53d11cd5",
+        "durationMs": 297,
+        "service": "npm registry",
+        "purpose": "Read public metadata",
+        "status": "success",
+        "via": "direct"
+      }
+    },
+    {
+      "type": "direct_call",
+      "payload": {
+        "id": "cff2e4fe-b0fd-4461-a6bd-c796019c131d",
+        "durationMs": 347,
+        "service": "npm registry",
+        "purpose": "Read public metadata",
+        "status": "success",
+        "via": "direct"
+      }
+    },
+    {
+      "type": "direct_call",
+      "payload": {
+        "id": "a4783c28-ba6e-4387-bbe7-8b29f4e5f51b",
+        "durationMs": 300,
+        "service": "npm registry",
+        "purpose": "Read public metadata",
+        "status": "success",
+        "via": "direct"
+      }
+    },
+    {
+      "type": "direct_call",
+      "payload": {
+        "id": "7ae3a550-207d-47cb-adf0-2954d5c7eb69",
+        "durationMs": 635,
+        "service": "npm registry",
+        "purpose": "Read public metadata",
+        "status": "success",
+        "via": "direct"
+      }
+    },
+    {
+      "type": "direct_call",
+      "payload": {
+        "id": "6a39b98a-2190-4546-bbff-c836b321dde1",
+        "durationMs": 627,
+        "service": "npm registry",
+        "purpose": "Read public metadata",
+        "status": "success",
+        "via": "direct"
+      }
+    },
+    {
+      "type": "direct_call",
+      "payload": {
+        "id": "2e23d246-2149-43d5-a431-4dfd066288ce",
+        "durationMs": 653,
+        "service": "npm registry",
+        "purpose": "Read public metadata",
+        "status": "success",
+        "via": "direct"
+      }
+    },
+    {
+      "type": "direct_call",
+      "payload": {
+        "id": "0e7a542c-25f7-4d7e-812a-34b4482bea15",
+        "durationMs": 132,
+        "service": "npm registry",
+        "purpose": "Read public metadata",
+        "status": "success",
+        "via": "direct"
+      }
+    },
+    {
+      "type": "mcp_search",
+      "payload": {
+        "id": "bbdd4b8d-9b64-4cb2-b6c9-f45465ea11f9",
+        "durationMs": 1073,
+        "discoveredServices": [
+          "github"
+        ],
+        "routesFound": 4,
+        "quirksSurfaced": [
+          "Account connection required for github"
+        ],
+        "goal": "list version tags of a repository",
+        "selectedService": null,
+        "status": "success"
+      }
+    },
+    {
+      "type": "direct_call",
+      "payload": {
+        "id": "6e5c599c-7761-459e-83ed-f9ba255e44b6",
+        "durationMs": 1210,
+        "service": "npm registry",
+        "purpose": "Read public metadata",
+        "status": "success",
+        "via": "direct"
+      }
+    },
+    {
+      "type": "phase_update",
+      "payload": {
+        "stage": 3,
+        "label": "Release metadata",
+        "status": "completed",
+        "detail": "Release reviews completed for 20 of 20 entries",
+        "timestamp": "2027-01-01T00:30:09.298Z"
+      }
+    },
+    {
+      "type": "phase_update",
+      "payload": {
+        "stage": 4,
+        "label": "Investigation",
+        "status": "running",
+        "detail": "Reviewing independent evidence",
+        "timestamp": "2027-01-01T00:30:09.298Z"
+      }
+    },
+    {
+      "type": "mcp_search",
+      "payload": {
+        "id": "11a8b1c4-8c3a-4c68-a472-dd0ddb210edc",
+        "durationMs": 1038,
+        "discoveredServices": [
+          "github"
+        ],
+        "routesFound": 4,
+        "quirksSurfaced": [
+          "Account connection required for github"
+        ],
+        "goal": "list software releases of a repository",
+        "selectedService": null,
+        "status": "success"
+      }
+    },
+    {
+      "type": "mcp_search",
+      "payload": {
+        "id": "67feb1aa-e28a-4e85-838f-faf879788401",
+        "durationMs": 1552,
+        "discoveredServices": [
+          "github"
+        ],
+        "routesFound": 4,
+        "quirksSurfaced": [
+          "Approved read route available for list public issues of a repository"
+        ],
+        "goal": "list public issues of a repository",
+        "selectedService": "github",
+        "status": "success"
+      }
+    },
+    {
+      "type": "mcp_execute",
+      "payload": {
+        "id": "6c56df8a-b7c3-414d-b873-782eb54468f9",
+        "durationMs": 575,
+        "statusCode": 301,
+        "purpose": "list public issues of a repository",
+        "servicesCalled": [
+          "github"
+        ],
+        "rawPayloadBytes": null,
+        "compactPayloadBytes": null,
+        "estimatedTokensSaved": null,
+        "status": "failed",
+        "via": "produck"
+      }
+    },
+    {
+      "type": "mcp_search",
+      "payload": {
+        "id": "c5cf2d01-3b19-494c-8158-90b1a076dd05",
+        "durationMs": 2817,
+        "discoveredServices": [
+          "exa"
+        ],
+        "routesFound": 4,
+        "quirksSurfaced": [
+          "Approved read route available for search the web for package evidence"
+        ],
+        "goal": "search the web for package evidence",
+        "selectedService": "exa",
+        "status": "success"
+      }
+    },
+    {
+      "type": "mcp_execute",
+      "payload": {
+        "id": "5fe7ecb5-462f-4ef0-b8d6-e8de54470f27",
+        "durationMs": 3053,
+        "statusCode": 200,
+        "purpose": "search the web for package evidence",
+        "servicesCalled": [
+          "exa"
+        ],
+        "rawPayloadBytes": null,
+        "compactPayloadBytes": null,
+        "estimatedTokensSaved": null,
+        "status": "success",
+        "via": "produck"
+      }
+    },
+    {
+      "type": "direct_call",
+      "payload": {
+        "id": "34022a66-db84-4cf8-af08-664e9a367ecb",
+        "durationMs": 395,
+        "service": "other",
+        "purpose": "Model explanation",
+        "status": "success",
+        "via": "direct"
+      }
+    },
+    {
+      "type": "mcp_search",
+      "payload": {
+        "id": "8c1c0e71-3a84-4d95-a462-4729bf62625a",
+        "durationMs": 1336,
+        "discoveredServices": [
+          "github"
+        ],
+        "routesFound": 4,
+        "quirksSurfaced": [
+          "Approved read route available for get public repository metadata"
+        ],
+        "goal": "get public repository metadata",
+        "selectedService": "github",
+        "status": "success"
+      }
+    },
+    {
+      "type": "mcp_execute",
+      "payload": {
+        "id": "41f9c7f1-06e3-45b4-839a-1e6f1df884d1",
+        "durationMs": 1525,
+        "statusCode": 502,
+        "purpose": "get public repository metadata",
+        "servicesCalled": [
+          "github"
+        ],
+        "rawPayloadBytes": null,
+        "compactPayloadBytes": null,
+        "estimatedTokensSaved": null,
+        "status": "failed",
+        "via": "produck"
+      }
+    },
+    {
+      "type": "mcp_execute",
+      "payload": {
+        "id": "4e94dc47-b2cf-4e19-9786-782c3bc3b932",
+        "durationMs": 1517,
+        "statusCode": 502,
+        "purpose": "get public repository metadata",
+        "servicesCalled": [
+          "github"
+        ],
+        "rawPayloadBytes": null,
+        "compactPayloadBytes": null,
+        "estimatedTokensSaved": null,
+        "status": "failed",
+        "via": "produck"
+      }
+    },
+    {
+      "type": "mcp_execute",
+      "payload": {
+        "id": "86c1500d-48aa-43bb-b7a5-11498c2028d4",
+        "durationMs": 624,
+        "purpose": "get public repository metadata",
+        "servicesCalled": [
+          "github"
+        ],
+        "rawPayloadBytes": null,
+        "compactPayloadBytes": null,
+        "estimatedTokensSaved": null,
+        "status": "failed",
+        "via": "produck"
+      }
+    },
+    {
+      "type": "phase_update",
+      "payload": {
+        "stage": 5,
+        "label": "Report",
+        "status": "completed",
+        "detail": "Report ready",
+        "timestamp": "2027-01-01T00:30:20.576Z"
+      }
+    }
+  ]
+}

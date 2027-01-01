@@ -1,5 +1,5 @@
 import saved from "../../../demo/latest-mcp-example.json";
-import { CopyCommand } from "./copy-command.tsx";
+import { CopyCommands } from "./copy-commands.tsx";
 
 const words = (id: string) => id[0] + id.slice(1).toLowerCase().replaceAll("_", " ");
 const [found] = saved.structuredContent.packages;
@@ -16,8 +16,10 @@ export function AgentSection({ locked }: { locked: boolean }) {
       <div className="min-w-0">
         <h2 id="agents-title">Use it from your coding agent</h2>
         <p className="mt-3 max-w-xl text-lg">Connect IISOR over MCP, and your agent can check a package before it installs it.</p>
-        <CopyCommand label="Claude Code" name="command" before="claude mcp add --transport http iisor " />
-        <CopyCommand label="Other clients, over Streamable HTTP" name="address" />
+        <CopyCommands items={[
+          { label: "Claude Code", name: "command", before: "claude mcp add --transport http iisor " },
+          { label: "Other clients, over Streamable HTTP", name: "address" },
+        ]} />
         {locked && <p className="mt-3">This site asks for a login. Add it in your client&apos;s secret store.</p>}
         <dl className="agent-tools">
           {tools.map(t => <div key={t.name}><dt>{t.name}</dt><dd>{t.text}</dd></div>)}

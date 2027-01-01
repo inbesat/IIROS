@@ -35,6 +35,73 @@ test("a refused copy selects the text instead", async ({ page, baseURL }) => {
   expect(await page.evaluate(() => getSelection()!.toString())).toBe(command(baseURL!));
 });
 
+const said = (page: Page, text: string) => section(page).getByRole("status").filter({ hasText: text });
+for (const width of [390, 1280]) test(`only the last copied control says so, and the message leaves, at ${width} px`, async ({ page, context, baseURL }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.setViewportSize({ width, height: 844 });
+  await page.goto("/");
+  const [one, two] = ["Copy command", "Copy address"].map(name => section(page).getByRole("button", { name }));
+  await one.press("Enter");
+  await expect(said(page, "Copied")).toHaveCount(1);
+  await two.click();
+  await expect(section(page).getByRole("status")).toHaveText(["", "Copied"]);
+  await one.click();
+  await one.click();
+  await expect(section(page).getByRole("status")).toHaveText(["Copied", ""]);
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(command(baseURL!));
+  await expect(said(page, "Copied")).toHaveCount(0, { timeout: 4000 });
+  await expect(one).toBeEnabled();
+});
+test("a new click restarts the time that the message stays", async ({ page }) => {
+  await page.addInitScript(() => { navigator.clipboard.writeText = () => Promise.resolve(); });
+  await page.clock.install();
+  await page.goto("/");
+  const button = section(page).getByRole("button", { name: "Copy command" });
+  await button.click();
+  await expect(said(page, "Copied")).toHaveCount(1);
+  await page.clock.runFor(1500);
+  await button.click();
+  await expect(said(page, "Copied")).toHaveCount(1);
+  await page.clock.runFor(1500);
+  await expect(said(page, "Copied")).toHaveCount(1);
+  await page.clock.runFor(600);
+  await expect(said(page, "Copied")).toHaveCount(0);
+});
+test("a slow older copy cannot replace the newer result", async ({ page }) => {
+  await page.addInitScript(() => {
+    const open: { ok: () => void; no: (e: Error) => void }[] = [];
+    Object.assign(window, { open$: open });
+    navigator.clipboard.writeText = () => new Promise((ok, no) => { open.push({ ok, no }); });
+  });
+  await page.goto("/");
+  const end = (i: number, how: "ok" | "no") => page.evaluate(([n, h]) =>
+    (window as never as { open$: Record<string, (e: Error) => void>[] }).open$[n as number][h](new Error("late")), [i, how] as const);
+  const status = section(page).getByRole("status");
+  await section(page).getByRole("button", { name: "Copy command" }).click();
+  await section(page).getByRole("button", { name: "Copy address" }).click();
+  await end(1, "ok");
+  await expect(status).toHaveText(["", "Copied"]);
+  await end(0, "no");
+  await expect(status).toHaveText(["", "Copied"]);
+  expect(await page.evaluate(() => getSelection()!.toString())).toBe("");
+});
+test("a refusal stays until the next copy, and a success then replaces it", async ({ page }) => {
+  await page.addInitScript(() => {
+    let calls = 0;
+    navigator.clipboard.writeText = () => calls++ ? Promise.resolve() : Promise.reject(new Error("refused"));
+  });
+  await page.goto("/");
+  await section(page).getByRole("button", { name: "Copy command" }).click();
+  await expect(said(page, "Press Ctrl+C")).toHaveCount(1);
+  await section(page).getByRole("button", { name: "Copy address" }).click();
+  await expect(section(page).getByRole("status")).toHaveText(["", "Copied"]);
+});
+test("the copied texts hold no login details", async ({ page }) => {
+  await page.goto("/");
+  const plain = /^(?:claude mcp add --transport http iisor )?http:\/\/[\w.:-]+\/api\/mcp$/;
+  await expect(section(page).locator(".copy code")).toHaveText([plain, plain]);
+});
+
 test("the example shows the saved reply and says that it is saved", async ({ page }) => {
   const [found] = JSON.parse(readFileSync("demo/latest-mcp-example.json", "utf8")).structuredContent.packages;
   await page.goto("/");

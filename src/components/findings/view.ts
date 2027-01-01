@@ -1,4 +1,4 @@
-import { countsOf, hasChanges, outcomeHeadline, plural } from "../../lib/report/outcome.ts";
+import { advisoriesDisabled, countsOf, hasChanges, outcomeHeadline, plural } from "../../lib/report/outcome.ts";
 import type { DependencyRiskReport, PackageFinding, Signal } from "../../lib/schemas/scan.ts";
 
 export { plural };
@@ -70,12 +70,16 @@ export function noKnownAdvisories(p: PackageFinding): boolean {
 }
 
 export function coverageLabel(p: PackageFinding): string {
-  const state = { full: "Checks completed", limited: "Partly checked", failed: "Not checked" }[p.checkCoverage];
+  const state = { full: advisoriesDisabled(p) ? "Release checks completed" : "Core checks completed", limited: "Partly checked", failed: "Not checked" }[p.checkCoverage];
   const gaps = gapList(p).length;
   return gaps ? `${state}, ${plural(gaps, "gap")}` : state;
 }
 
+/** The lockfile names another version, so this one is only what the project asks for. */
+export const contradicted = (p: PackageFinding) => p.couldNotCheck.some(gap => gap.startsWith("Version conflict"));
+
 export function versionLabel(p: PackageFinding): string {
+  if (contradicted(p)) return (p.declaration ?? p.currentVersion ?? p.declaredRange ?? "No exact version") + " (declared, not in the lockfile)";
   if (p.currentVersion && p.versionSource === "lock") {
     const declared = p.declaration ?? p.declaredRange;
     if (declared && declared !== p.currentVersion) return p.currentVersion + " (locked) · " + declared;
@@ -134,8 +138,9 @@ export function summaryText(r: DependencyRiskReport): string {
 export function countsText(r: DependencyRiskReport): string {
   const c = countsOf(r);
   const [entry, unresolved] = [(n: number) => `${n} dependency ${n === 1 ? "entry" : "entries"}`, c.unresolvedEntries];
+  const advisories = c.advisoryMatches ? `, ${c.advisoryMatches} advisory ${c.advisoryMatches === 1 ? "match" : "matches"}` : "";
   return `${plural(c.uniquePackages, "unique package")}, ${plural(c.resolvedReleases, "resolved release")}, ${entry(c.entries)}` +
-    (unresolved ? `, ${unresolved} without an exact version` : "") + ".";
+    (unresolved ? `, ${unresolved} without an exact version` : "") + advisories + ".";
 }
 
 export function reasonText(reason: string): string {

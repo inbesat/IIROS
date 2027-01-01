@@ -6,7 +6,7 @@ import { containsSecret, Oversized, packageName, readDirect, readText, version }
 import { newestRelease } from "../../lib/registry/index.ts";
 import { markerOf } from "../../lib/parsers/marker.ts";
 import { NPM_EXACT, pythonName } from "../../lib/parsers/collector.ts";
-import { countsOf, outcomeHeadline, outcomeNotes, outcomeOf } from "../../lib/report/outcome.ts";
+import { countsOf, outcomeHeadline, outcomeNotes, outcomeOf, supplementaryGaps } from "../../lib/report/outcome.ts";
 import { Coverage, DependencyRiskReport, Ecosystem, ManifestFilename, ProduckTraceExport, RepoMetadata,
   ScanTranscript, VersionSource, type PackageFinding, type ScanRequest } from "../../lib/schemas/scan.ts";
 
@@ -40,14 +40,20 @@ const Checked = z.object({
   package: z.string(), ecosystem: Ecosystem, version: z.string().nullable(), decision: Decision, triageScore: z.int(),
   advisories: z.array(z.object({ id: z.string().regex(/^[\w.:-]{1,100}$/), severity: z.string(), fixedVersion: z.string().nullable(), url: z.string() })),
   signals: z.array(z.object({ id: z.string(), weight: z.int() })), evidenceUrls: z.array(z.string()), notChecked: z.array(z.string()),
+  // Newer fields are optional, so replies saved earlier still parse.
+  supplementaryGaps: z.array(z.string()).optional(),
 });
 const Output = { packages: z.array(Checked), counts: z.object({ stop_and_review: z.int(), incomplete: z.int(), no_alert: z.int() }),
   unlisted: z.int(), truncation: z.string().nullable(), incompleteReasons: z.array(z.string()), note: z.string(),
   coverage: DependencyRiskReport.shape.target.shape.coverage,
   outcome: z.object({ state: z.string(), coverage: z.enum(["complete", "partial", "none"]),
-    advisoryChecks: z.enum(["complete", "partial", "none", "disabled"]), headline: z.string(), notes: z.array(z.string()) }).optional(),
+    advisoryChecks: z.enum(["complete", "partial", "none", "disabled"]),
+    supplementaryEvidence: z.enum(["no_gaps", "gaps"]).optional(), headline: z.string(), notes: z.array(z.string()) }).optional(),
   totals: z.object({ entries: z.int(), uniquePackages: z.int(), resolvedReleases: z.int(), unresolvedEntries: z.int(), unsupportedEntries: z.int(),
-    checkedReleases: z.int(), comparedReleases: z.int(), affectedReleases: z.int(), affectedPackages: z.int(), incompletePackages: z.int() }).optional(),
+    checkedReleases: z.int(), comparedReleases: z.int(), affectedReleases: z.int(), affectedPackages: z.int(), incompletePackages: z.int(),
+    undecidedPackages: z.int().optional(), coreGapPackages: z.int().optional(), affectedCoreGapPackages: z.int().optional(),
+    coreCheckedPackages: z.int().optional(), supplementaryGapPackages: z.int().optional(), disabledCheckPackages: z.int().optional(),
+    advisoryMatches: z.int().optional(), changedEntries: z.int().optional(), quietEntries: z.int().optional() }).optional(),
   error: z.literal("registry_release_unavailable").optional(),
   telemetry: ProduckTraceExport.shape.summaryMetrics.pick({
     servicesDiscovered: true, searchCalls: true, executeCalls: true, activity: true,
@@ -88,7 +94,7 @@ function forAgent(p: PackageFinding, index: number, source: Selection): z.infer<
         ({ publisher, url, publishedDate, scope, tone, verification })) ?? [],
       unverifiedIssueUrls: investigation?.issueLeads?.map(e => e.url) ?? [],
     },
-    notChecked: [...new Set(gaps)],
+    notChecked: [...new Set(gaps)], supplementaryGaps: supplementaryGaps(p).map(gap => gap.code),
   };
 }
 
@@ -103,8 +109,10 @@ function answer(report: DependencyRiskReport, source: Selection) {
   const telemetry = { scanId: report.scanId, registrySelectionRead: source === "registry_latest", servicesDiscovered: discovered ?? [],
     searchCalls: totalSearchCalls, executeCalls: totalExecuteCalls, activity };
   const { state, coverage, advisoryChecks } = outcomeOf(report);
-  const outcome = { state, coverage, advisoryChecks, headline: outcomeHeadline(report), notes: outcomeNotes(report) };
-  const data = { outcome, totals: countsOf(report), packages: wanted.slice(0, LISTED), counts, unlisted, coverage: report.target.coverage, telemetry,
+  const totals = countsOf(report);
+  const outcome = { state, coverage, advisoryChecks, supplementaryEvidence: totals.supplementaryGapPackages ? "gaps" as const : "no_gaps" as const,
+    headline: outcomeHeadline(report), notes: outcomeNotes(report) };
+  const data = { outcome, totals, packages: wanted.slice(0, LISTED), counts, unlisted, coverage: report.target.coverage, telemetry,
     truncation: unlisted ? "Only the first " + LISTED + " review entries are listed. Open this file in the dashboard to inspect all retained entries." : null,
     incompleteReasons: report.incompleteReasons, note: NOTE };
   const text = JSON.stringify(data);
