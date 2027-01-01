@@ -84,7 +84,7 @@ export function searchTemplate({ goal, provider, route }: Plan) {
     try { d = await produck.getRoute(route); } catch (error) { if (found) throw error; }
     if (!d) return {count:matches.length};
     return {count:matches.length, route:d.routeId, provider:d.providerId,
-      method:d.method, path:d.path, auth:d.auth_status || found?.auth_status,
+      method:d.method, path:d.path, auth:d.auth_status || found?.auth_status, authPolicy:d.auth_policy,
       params:(d.schema.parameters || []).map(p => ({name:p.name, location:p.in, required:!!p.required,
         values:p.schema?.enum})),
       body:Object.keys(d.card?.requestBody?.properties || {})};
@@ -93,7 +93,7 @@ export function searchTemplate({ goal, provider, route }: Plan) {
 
 export const discovery = z.object({
   count: z.int().nonnegative(), route: z.string().optional(), provider: z.string().optional(),
-  method: z.string().optional(), path: z.string().optional(), auth: z.string().optional(),
+  method: z.string().optional(), path: z.string().optional(), auth: z.string().optional(), authPolicy: z.string().optional(),
   params: z.array(z.object({ name: z.string(), location: z.string(), required: z.boolean(), values: z.array(z.string()).optional() })).optional(),
   body: z.array(z.string()).optional(),
 });

@@ -105,6 +105,8 @@ async function markArchived(packages: PackageFinding[], scope: Scope, maxInvesti
         failed = !result.ok && serviceDown(result) ? failed + 1 : 0;
         known.set(key, result.ok ? repositoryStatus(result.data, key) :
           { archived: null, gap: githubGap("repository", result) });
+      } else {
+        scope.recordCacheHit();
       }
       const { archived, gap } = known.get(key)!;
       p.repoMetadata = { ...p.repoMetadata, isArchived: archived, ...(gap && { repositoryGap: gap }) };
@@ -199,7 +201,7 @@ export async function scan(input: ScanRequest, scope: Scope, ports: Detection): 
     const read: typeof ctx.readMetadata = request => {
       const key = JSON.stringify(request);
       const existing = metadata.get(key);
-      if (existing) return existing;
+      if (existing) { scope.recordCacheHit(); return existing; }
       if (metadata.size >= COMPARISONS) metadata.delete(metadata.keys().next().value!);
       const pending = ctx.readMetadata(request);
       metadata.set(key, pending);

@@ -2,7 +2,7 @@ import { axiosReplay } from "../../../fixtures/axios-replay.ts";
 import type { Preset } from "../schemas/ports.ts";
 import type { PresetId } from "../schemas/scan.ts";
 
-export const LIVE_REPO_URL = "https://github.com/jsdom/jsdom";
+export const LIVE_REPO_URL = "https://github.com/surikov/webaudiofont";
 
 // Real versions with published advisories. For reading only, never for installing.
 const OLD_STACK = {

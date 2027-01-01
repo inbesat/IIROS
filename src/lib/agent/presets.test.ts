@@ -139,5 +139,5 @@ test("the old stack is a valid request with exact versions only", () => {
 });
 test("the live repository is a valid GitHub scan request", () => {
   const preset = loadPreset("preset-live-repo");
-  assert.deepEqual(ScanRequest.parse(preset), { inputType: "github_url", githubUrl: "https://github.com/jsdom/jsdom" });
+  assert.deepEqual(ScanRequest.parse(preset), { inputType: "github_url", githubUrl: "https://github.com/surikov/webaudiofont" });
 });

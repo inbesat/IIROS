@@ -1,5 +1,24 @@
 # Phase 1 · Produck probe
 
+## Live stabilization probe, 1 January 2027 (managed GitHub routes)
+
+A single read-only discovery check plus one execution call against Produck using `PRODUCK_API_KEY` from `.env.local` (no secrets printed):
+
+| Route | `auth_status` | `auth_policy` | Execution result |
+| --- | --- | --- | --- |
+| `github:get:/repos/{owner}/{repo}/tags` | `ready` | `managed` | HTTP 401 (`composio_tool_failed`), 1,113 ms |
+| `github:get:/repos/{owner}/{repo}/releases` | `ready` | `managed` | Discovery only |
+| `github:get:/repos/{owner}/{repo}/issues` | `ready` | `managed` | Discovery only |
+| `github:get:/repos/{owner}/{repo}` | `ready` | `public` | Discovery only |
+
+Produck previously reported `tags`, `releases`, and `issues` as `connect_required`, and now reports `auth_status: "ready"` with `auth_policy: "managed"`. Because IIROS only blocked `connect_required`, scans attempted those managed routes and hit HTTP 401 on each package (33 tag 401s + 1 issue 401 + 1 release 401 observed on `jsdom/jsdom` in production).
+
+IIROS now captures `authPolicy` during discovery, serializes unverified auth scopes with a single-flight probe, and suppresses subsequent calls for the rest of the scan after HTTP 401 (sharing suppression across routes with the same `provider:managed` policy while leaving `public` GitHub routes, OSV, and Exa unaffected). Suppressed calls spend zero execution budget and are counted honestly under `activity.skippedAuth`.
+
+A single live production MCP call (`check_package` for npm `lodash` `4.17.20`) on `https://iiros-cn8x.onrender.com/api/mcp` returned `stop_and_review`, score `25`, 4 advisories (`advisoryCoverage: "full"`, `comparisonCoverage: "full"`), `humanReview: "stop_before_install"`, `notChecked: ["REPOSITORY_IDENTITY_OR_STATUS"]`, and `osv` HTTP 200 in 11 s.
+
+---
+
 2026-12-30 UTC · P1 backend · `feat/backend` · planning commit `b22c677` · team 1.2
 
 **Advisory lookup worked through Produck.** OSV returned four records for npm lodash 4.17.20. **Independent evidence access was partial.** Hacker News returned a public story by ID. This tests retrieval only. No package-specific discussion was established.

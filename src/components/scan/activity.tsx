@@ -137,6 +137,9 @@ export function ServicesUsed({ telemetry: t }: { telemetry: DependencyRiskReport
           <div><dt>Failed calls</dt><dd>{t.activity.failed}</dd></div>
           <div><dt>Direct calls</dt><dd>{t.activity.direct}</dd></div>
           <div><dt>Produck calls including discovery</dt><dd>{t.activity.mediated}</dd></div>
+          {!!t.activity.skippedAuth && <div><dt>Skipped (authorization unavailable)</dt><dd>{t.activity.skippedAuth}</dd></div>}
+          {!!t.activity.skippedBudget && <div><dt>Skipped (budget or time limit)</dt><dd>{t.activity.skippedBudget}</dd></div>}
+          {!!t.activity.cached && <div><dt>Cached reads reused</dt><dd>{t.activity.cached}</dd></div>}
         </>}
         <div><dt>Produck searches</dt><dd>{t.totalSearchCalls}</dd></div>
         <div><dt>Produck calls</dt><dd>{t.totalExecuteCalls}</dd></div>

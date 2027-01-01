@@ -106,6 +106,9 @@ export type PackageFinding = z.infer<typeof PackageFinding>;
 const activityMetrics = z.strictObject({
   selected: strings, attempted: strings, successful: strings,
   failed: count, recovered: count, direct: count, mediated: count,
+  skippedAuth: count.optional(),
+  skippedBudget: count.optional(),
+  cached: count.optional(),
 });
 
 export const DependencyRiskReport = z.strictObject({

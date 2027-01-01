@@ -1,8 +1,8 @@
 # Deployment
 
-The team has deployed the app on Render, which redeploys when `main` changes. Merge only reviewed and tested changes, and repeat [the checks](#check-the-deployment) after each deploy. A redeploy restarts the app, so avoid merging during a demo. The address is not published here.
+The team has deployed the app on Render at https://iiros-cn8x.onrender.com/ (MCP endpoint: `https://iiros-cn8x.onrender.com/api/mcp`), which redeploys when `main` changes. Merge only reviewed and tested changes, and repeat [the checks](#check-the-deployment) after each deploy. A redeploy restarts the app, so avoid merging during a demo.
 
-On Render, leave the health check path empty, because the login answers 401. The manual steps under [Deploy](#deploy) are for a host you run yourself.
+The deployment currently runs without `DEMO_PASSWORD` (open access for judging). If `DEMO_PASSWORD` is enabled later, leave the Render health check path empty because the login answers 401. The manual steps under [Deploy](#deploy) are for a host you run yourself.
 
 ## Before you make it public
 
@@ -91,6 +91,7 @@ Check that the selected project summary shows only matched repository details, a
 | "Login required." | `DEMO_PASSWORD` is set | Log in as `demo` |
 | Every live entry is incomplete | `PRODUCK_API_KEY` is missing, or Produck is down | Check the key and the Produck status. The axios replay still works |
 | "GitHub repository unavailable (provider error, HTTP 502)" | A fault inside Produck. See [produck-check.md](produck-check.md) | Nothing. Verdicts do not depend on it |
+| "GitHub ... unavailable because authorization failed" | Produck reports `auth_policy: "managed"` routes as `ready`, but execution returns HTTP 401. Further equivalent calls are skipped for that scan | Connect GitHub inside Produck if needed. OSV, Exa and direct registries continue normally |
 | "This scan has expired" | The app restarted, or 15 minutes passed | Scan again |
 | A scan stops or fails | Network or time limit | "Try again" repeats the same scan. "New scan" returns to the form |
 

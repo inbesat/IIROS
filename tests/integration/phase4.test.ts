@@ -415,7 +415,7 @@ test("an unreadable manifest ends with a fixed, useful message", async () => {
     { type: "error", payload: { message: "No supported manifest could be read from this repository.", recoverable: false } });
 });
 
-test("the live preset scans jsdom/jsdom and names it in the report", async () => {
+test("the live preset scans surikov/webaudiofont and names it in the report", async () => {
   const urls: string[] = [];
   const post = createScanHandler({ detection, open: () => osvSession(), get: (async (url: unknown) => {
     urls.push(String(url));
@@ -423,8 +423,8 @@ test("the live preset scans jsdom/jsdom and names it in the report", async () =>
       { headers: { "Content-Type": "text/plain" } }) : new Response("", { status: 404 });
   }) as typeof fetch });
   const { report } = await transcript(await post(request({ inputType: "preset", presetId: "preset-live-repo" })));
-  assert.equal(report.target.label, "github.com/jsdom/jsdom");
-  assert.ok(urls.every(u => u.startsWith("https://raw.githubusercontent.com/jsdom/jsdom/HEAD/")));
+  assert.equal(report.target.label, "github.com/surikov/webaudiofont");
+  assert.ok(urls.every(u => u.startsWith("https://raw.githubusercontent.com/surikov/webaudiofont/HEAD/")));
 });
 
 test("an interrupted investigation can be repeated without a new slot or a new allowance", async () => {

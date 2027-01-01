@@ -55,8 +55,8 @@ A report opens on **Simple**, which says in plain words what was found, why it m
 You need Node.js 22.15 or newer.
 
 ```sh
-git clone https://github.com/inbesat/Phantom-.git
-cd Phantom-
+git clone https://github.com/inbesat/IIROS.git
+cd IIROS
 npm ci
 npm run dev
 ```
@@ -112,12 +112,18 @@ node --conditions=react-server --experimental-strip-types eval/run.ts --check
 <!-- P1-DEPLOYMENT-NOTES: start -->
 ## Deployment
 
-The team has deployed the app on Render. It redeploys when `main` changes, and its address is not published here. [DEPLOYMENT.md](DEPLOYMENT.md) covers what the host must provide, the settings, checks, spending limits and how to roll back.
+The team has deployed the app on Render at https://iiros-cn8x.onrender.com/ (MCP endpoint: `https://iiros-cn8x.onrender.com/api/mcp`). It redeploys when `main` changes. [DEPLOYMENT.md](DEPLOYMENT.md) covers what the host must provide, the settings, checks, spending limits and how to roll back.
 <!-- P1-DEPLOYMENT-NOTES: end -->
 
 ## Use it from a coding agent
 
-The app is also an MCP server, at `/api/mcp`. The homepage has a section with the right command for the address you opened, and a Copy button. For Claude Code, against a local server:
+The app is also an MCP server, at `/api/mcp`. The homepage has a section with the right command for the address you opened, and a Copy button. For Claude Code, against production:
+
+```sh
+claude mcp add --transport http iiros https://iiros-cn8x.onrender.com/api/mcp
+```
+
+Or against a local server:
 
 ```sh
 claude mcp add --transport http iiros http://localhost:3000/api/mcp
