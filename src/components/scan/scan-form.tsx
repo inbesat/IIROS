@@ -91,10 +91,11 @@ export function ScanForm({ ref, rejection, onScan, onReplay }: {
       )}
       {mode === "github_url" && (
         <div className="supported-hint">
-          <p id={id + "supported"} className="text-sm text-muted">
+          <p id={id + "supported"} className="text-sm text-muted max-sm:sr-only">
             Supports JavaScript, TypeScript and Python projects using npm, Yarn, pnpm, pip, Poetry, uv or Pipenv.
           </p>
           <SupportedFiles label="Supported files" />
+          <span aria-hidden="true" className="text-sm text-muted sm:hidden">JS, TS, Python</span>
         </div>
       )}
       {mode === "manifest_text" && !pasting && (
@@ -157,7 +158,7 @@ export function ScanForm({ ref, rejection, onScan, onReplay }: {
       <p id={id + "error"} role="alert" className="field-error">{error}</p>
       <button type="submit" className="primary">{mode === "preset" && fields.preset === "preset-axios-replay" ? "Start replay" : "Start scan"}</button>
       <p className="mt-4 text-sm text-muted">
-        Only scan projects you are allowed to review. Live scans send package names to public registries and advisory databases. A flagged package or a repository name is also searched on the web. Nothing is installed or changed.
+        Scan only with permission. Live scans check package names in public registries and advisory databases, and search the web for flagged packages or repo names. Nothing is installed.
       </p>
     </form>
   );

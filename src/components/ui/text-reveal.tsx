@@ -210,14 +210,14 @@ export function TextReveal({
     : { container: containerVars, item: itemVars };
 
   return (
-    <AnimatePresence mode="popLayout">
+    <AnimatePresence mode="popLayout" key={reduced && !paused ? "static" : "reveal"}>
       {trigger && (
         <MotionTag
-          animate={paused && !reduced ? "hidden" : "visible"}
+          animate={paused ? "hidden" : "visible"}
           className={cn("text-reveal", className)}
           data-text-reveal=""
           exit="exit"
-          initial={reduced ? false : "hidden"}
+          initial={paused || !reduced ? "hidden" : false}
           onAnimationComplete={onAnimationComplete}
           onAnimationStart={onAnimationStart}
           style={style}
