@@ -6,10 +6,14 @@ export const repositoryProblems = {
   none: "No supported manifest could be read from this repository.",
   unavailable: "GitHub did not return this repository's files.",
   refused: "GitHub refused access to this repository's files.",
+  rate_limited: "GitHub API rate limit reached while inspecting this repository.",
   timeout: "GitHub took too long to return this repository's files.",
   malformed: "This repository has a dependency file, but its contents could not be read.",
   oversized: "A dependency file in this repository is larger than 1 MiB.",
   budget: "The scan had no calls or time left to read this repository's files.",
+  unsupported_ecosystem: "This repository uses an ecosystem IIROS cannot analyze yet.",
+  no_dependencies: "No dependencies could be confidently identified in this repository.",
+  empty: "This repository appears to be empty.",
   unclear: "No dependency file in this repository could be used.",
 };
 export type RepositoryProblem = keyof typeof repositoryProblems;

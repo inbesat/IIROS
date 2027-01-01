@@ -84,6 +84,25 @@ export function Evidence({ finding: p, titleId, investigation, alert }: {
       <p className="mt-1 text-muted">{p.ecosystem} <span className="font-mono"><Plain>{versionLabel(p)}</Plain></span></p>
       {score && <p className="mt-3">{score}{p.takeoverRiskScore > 0 && ". A triage aid for ordering reviews."}</p>}
 
+      {(p.confidence || p.discoveryMethod || p.sourcePath || p.evidence) && (
+        <Section title="Provenance">
+          <dl className="context-list">
+            {p.confidence && <div><dt>Confidence</dt><dd>{p.confidence}</dd></div>}
+            {p.discoveryMethod && <div><dt>Discovery method</dt><dd>{p.discoveryMethod.replaceAll("_", " ")}</dd></div>}
+            {p.isDirect !== undefined && <div><dt>Relation</dt><dd>{p.isDirect ? "Direct" : "Transitive"}</dd></div>}
+            {p.sourcePath && (
+              <div>
+                <dt>Location</dt>
+                <dd className="font-mono text-sm">
+                  <Plain>{p.sourcePath + (p.sourceLine !== undefined ? `:${p.sourceLine}` : "")}</Plain>
+                </dd>
+              </div>
+            )}
+          </dl>
+          {p.evidence && <p className="mt-2 text-sm text-muted"><Plain>{p.evidence}</Plain></p>}
+        </Section>
+      )}
+
       {p.vulnerabilities.length > 0 && (
         <Section title="Published advisories">
           <ul className="space-y-4">

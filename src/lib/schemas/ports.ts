@@ -1,6 +1,6 @@
 import type {
-  Advisory, AlertApproval, AlertPreview, AlertRequest, ApiError, Coverage, InvestigationRequest,
-  InvestigationResponse, PackageFinding, PresetId, Remediation, RepoMetadata, ScanRequest,
+  Advisory, AlertApproval, AlertPreview, AlertRequest, ApiError, Confidence, Coverage, DiscoveryMethod,
+  InvestigationRequest, InvestigationResponse, PackageFinding, PresetId, Remediation, RepoMetadata, ScanRequest,
   Signal, SSEStreamEvent,
 } from "./scan.ts";
 
@@ -13,6 +13,11 @@ export type Dependency = {
   sourceFile: string;
   isDirect: boolean;
   versionSource: PackageFinding["versionSource"];
+  confidence?: Confidence;
+  discoveryMethod?: DiscoveryMethod;
+  sourcePath?: string;
+  sourceLine?: number;
+  evidence?: string;
 };
 
 export function metadataKey(d: Pick<Dependency, "ecosystem" | "name" | "version" | "declaredRange">): string {
@@ -40,10 +45,18 @@ export type ParsedInput = {
   skipped: { unsupported: number; invalid: number; truncated: number };
 };
 
+export type RepositoryTreeEntry = { path: string; type: "blob" | "tree"; size?: number };
+export type RepositoryTree = {
+  defaultBranch: string;
+  truncated: boolean;
+  entries: RepositoryTreeEntry[];
+};
+
 export type MetadataRequest =
   | { source: "npm registry" | "PyPI"; name: string; version?: string }
   | { source: "raw.githubusercontent.com"; owner: string; repo: string; ref: string;
-      filename: Extract<ScanRequest, { inputType: "manifest_text" }>["manifestFilename"] | "README.md" | "readme.md" | "README.rst" };
+      filename?: Extract<ScanRequest, { inputType: "manifest_text" }>["manifestFilename"] | "README.md" | "readme.md" | "README.rst";
+      path?: string };
 export type DiscoveryRequest =
   | { goal: "advisories"; dependency: Dependency; pageToken?: string; filter?: "reviewed" | "malware" }
   | { goal: "tags" | "releases" | "repository" | "issues" | "commits" | "project"; owner: string; repo: string }
@@ -53,6 +66,8 @@ export type ScanContext = {
   emit: (event: SSEStreamEvent) => void;
   readMetadata: (request: MetadataRequest) => Promise<Result<unknown>>;
   callDiscovered: (request: DiscoveryRequest) => Promise<Result<unknown>>;
+  /** Optional bounded recursive GitHub tree reader. Falls back to root manifests when absent. */
+  listRepositoryTree?: (owner: string, repo: string) => Promise<Result<RepositoryTree>>;
   /** First advisory pages for several exact versions, in order. Null marks one that must be looked up alone. */
   lookUpGroup?: (dependencies: Dependency[]) => Promise<Result<unknown[]>>;
 };

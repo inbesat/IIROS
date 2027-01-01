@@ -3,17 +3,22 @@ import { NOT_FOUND } from "../mcp/io.ts";
 import { problemOf, type RepositoryProblem } from "../report/repository-problem.ts";
 import { packageKey } from "../schemas/ports.ts";
 import type { Dependency, Failure, ParsedInput, ScanContext } from "../schemas/ports.ts";
-import type { ScanRequest } from "../schemas/scan.ts";
+import type { DiscoverySummary, ScanRequest } from "../schemas/scan.ts";
 import { Collector, entriesOf, isObject, NPM_EXACT, pythonName, readJson, REGISTRY, resolveAlias, text,
   type Collected, type Filename, type Json } from "./collector.ts";
+import { planRepositoryTree, type DiscoveredManifest, type ManifestKind } from "./discovery.ts";
+import { parseCargoLock, parseCargoToml, parseComposerJson, parseComposerLock, parseCsproj, parseGemfile,
+  parseGemfileLock, parseGoMod, parseGoSum, parseGradle, parsePackagesConfig, parsePackagesLockJson,
+  parsePipfile, parsePomXml, parsePyprojectToml, parseSetupCfg } from "./ecosystems.ts";
 import { chooseLock, type LockCandidate } from "./lock-choice.ts";
 import { reconcile, type MergeNotes } from "./reconcile.ts";
 import { parsePipfileLock, parsePnpmLock, parsePoetryLock, parseUvLock, parseYarnLock } from "./lockfiles.ts";
+import { inferConfigReferences, inferJsImports, inferPythonImports } from "./static-inference.ts";
 
 /** unreadable names repository files that exist or may exist but could not be used. */
 export type ParsedRepository = ParsedInput & { unreadable?: string[]; merge?: MergeNotes;
   /** How the input was read. Warnings make the result incomplete, and notes do not. */
-  notes?: string[]; warnings?: string[] };
+  notes?: string[]; warnings?: string[]; discovery?: DiscoverySummary };
 
 /** No dependency file of a repository could be used. The problem is one of our own fixed reasons. */
 export class UnreadableRepository extends Error {
@@ -24,6 +29,7 @@ export class UnreadableRepository extends Error {
   }
 }
 const causeOf = ({ reason, message, detail }: Failure): RepositoryProblem => / exceeds \d+ MiB$/.test(message) ? "oversized" :
+  detail?.startsWith("rate limited") ? "rate_limited" :
   detail?.startsWith("access refused") ? "refused" : reason === "unavailable" || reason === "timeout" || reason === "budget" ? reason : "unclear";
 
 const ENTRY_LIMIT = 500;
@@ -178,16 +184,98 @@ const parsers: Record<Filename, (content: string) => Collected> = {
 };
 
 function finish(...parts: Pick<Collected, "dependencies" | "unsupported" | "invalid">[]): ParsedInput {
+  const rankConfidence = (d: Dependency) =>
+    d.confidence === "verified" ? 4 : d.confidence === "declared" ? 3 : d.confidence === "inferred" ? 2 : 1;
   const unique = new Map<string, Dependency>();
+  const extraPaths = new Map<string, Set<string>>();
   for (const dependency of parts.flatMap(p => p.dependencies)) {
     const key = packageKey(dependency);
     const known = unique.get(key);
-    if (!known || dependency.isDirect) unique.set(key, dependency);
+    if (!known) {
+      unique.set(key, dependency);
+    } else {
+      const winner = (dependency.isDirect && !known.isDirect) ||
+        (dependency.isDirect === known.isDirect && rankConfidence(dependency) > rankConfidence(known))
+        ? dependency : known;
+      const otherPath = (winner === dependency ? known : dependency).sourcePath ?? (winner === dependency ? known : dependency).sourceFile;
+      if (otherPath && otherPath !== (winner.sourcePath ?? winner.sourceFile)) {
+        const set = extraPaths.get(key) ?? new Set<string>();
+        set.add(otherPath);
+        extraPaths.set(key, set);
+      }
+      unique.set(key, winner);
+    }
   }
-  const all = [...unique.values()].sort((a, b) => Number(b.isDirect) - Number(a.isDirect));
+  const all = [...unique.entries()].map(([key, d]) => {
+    const also = extraPaths.get(key);
+    if (!also?.size) return d;
+    const suffix = ` (also in ${[...also].slice(0, 3).join(", ")}${also.size > 3 ? ` +${also.size - 3}` : ""})`;
+    return { ...d, evidence: ((d.evidence ?? d.sourcePath ?? d.sourceFile) + suffix).slice(0, 300) };
+  }).sort((a, b) => Number(b.isDirect) - Number(a.isDirect) || rankConfidence(b) - rankConfidence(a));
   const total = (field: "unsupported" | "invalid") => parts.reduce((sum, p) => sum + p[field], 0);
   return { dependencies: all.slice(0, ENTRY_LIMIT), skipped: { unsupported: total("unsupported"),
     invalid: total("invalid"), truncated: Math.max(0, all.length - ENTRY_LIMIT) } };
+}
+
+function parseManifestByKind(kind: ManifestKind, content: string, path: string): Collected {
+  let result: Collected;
+  switch (kind) {
+    case "package.json": result = parsePackageJson(content); break;
+    case "package-lock.json": result = parsePackageLock(content); break;
+    case "yarn.lock": result = parseYarnLock(content); break;
+    case "pnpm-lock.yaml": result = parsePnpmLock(content); break;
+    case "requirements.txt": result = parseRequirements(content); break;
+    case "poetry.lock": result = parsePoetryLock(content); break;
+    case "uv.lock": result = parseUvLock(content); break;
+    case "Pipfile.lock": result = parsePipfileLock(content); break;
+    case "pyproject.toml": return parsePyprojectToml(content, path);
+    case "Pipfile": return parsePipfile(content, path);
+    case "setup.cfg": return parseSetupCfg(content, path);
+    case "Cargo.toml": return parseCargoToml(content, path);
+    case "Cargo.lock": return parseCargoLock(content, path);
+    case "go.mod": return parseGoMod(content, path);
+    case "go.sum": return parseGoSum(content, path);
+    case "pom.xml": return parsePomXml(content, path);
+    case "build.gradle":
+    case "build.gradle.kts": return parseGradle(content, path);
+    case "csproj": return parseCsproj(content, path);
+    case "packages.config": return parsePackagesConfig(content, path);
+    case "packages.lock.json": return parsePackagesLockJson(content, path);
+    case "composer.json": return parseComposerJson(content, path);
+    case "composer.lock": return parseComposerLock(content, path);
+    case "Gemfile": return parseGemfile(content, path);
+    case "Gemfile.lock": return parseGemfileLock(content, path);
+  }
+  // Attach repo-relative sourcePath for nested JS/Python manifests while keeping canonical sourceFile.
+  for (const dep of result.dependencies) {
+    if (!dep.sourcePath) dep.sourcePath = path;
+  }
+  return result;
+}
+
+function discoveryCounts(dependencies: Dependency[]) {
+  const counts = { verified: 0, declared: 0, inferred: 0, unresolved: 0 };
+  for (const d of dependencies) {
+    const c = d.confidence ?? (d.versionSource === "lock" ? "verified"
+      : d.versionSource === "inferred" ? "inferred"
+      : d.versionSource === "unresolved" ? "unresolved" : "declared");
+    counts[c]++;
+  }
+  return counts;
+}
+
+const READ_CONCURRENCY = 6;
+async function mapBounded<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
+  const results = new Array<R>(items.length);
+  let next = 0;
+  const worker = async () => {
+    while (next < items.length) {
+      const idx = next++;
+      results[idx] = await fn(items[idx]);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+  return results;
 }
 
 function manifestNotes(manifest: Collected | null | undefined): string[] {
@@ -200,17 +288,16 @@ function parseText(filename: Filename, content: string): ParsedRepository {
   return { ...finish(part), notes: manifestNotes(part) };
 }
 
-async function parseRepository(url: string, ctx: ScanContext): Promise<ParsedRepository> {
+async function parseRootManifests(owner: string, repo: string, ref: string, ctx: ScanContext,
+  extra: { rateLimited?: boolean; defaultBranch?: string | null } = {}): Promise<ParsedRepository> {
   const unreadable: string[] = [];
   const causes: RepositoryProblem[] = [];
-  const [, owner, name] = new URL(url).pathname.split("/");
   /** Undefined means that the file does not exist, and null that it could not be used. */
   const read = async (filename: Filename): Promise<Collected | null | undefined> => {
-    const result = await ctx.readMetadata({ source: "raw.githubusercontent.com", owner,
-      repo: name.replace(/\.git$/, ""), ref: "HEAD", filename });
+    const result = await ctx.readMetadata({ source: "raw.githubusercontent.com", owner, repo, ref, filename });
     ctx.signal.throwIfAborted();
     if (!result.ok && result.message === NOT_FOUND) return undefined;
-    try { if (result.ok && typeof result.data === "string") return parsers[filename](result.data); } catch { /* Listed as unreadable. */ }
+    try { if (result.ok && typeof result.data === "string") return parseManifestByKind(filename, result.data, filename); } catch { /* Listed as unreadable. */ }
     causes.push(result.ok ? "malformed" : causeOf(result));
     return null;
   };
@@ -227,7 +314,10 @@ async function parseRepository(url: string, ctx: ScanContext): Promise<ParsedRep
   const notes: string[] = [];
   const warnings: string[] = [];
   const found: Collected[] = [];
+  const manifestPaths: string[] = [];
   for (const { file, candidates, manifest } of projects) {
+    if (manifest) manifestPaths.push(file);
+    for (const c of candidates) if (c.part) manifestPaths.push(c.file);
     const choice = chooseLock(candidates, manifest ?? null, file);
     if (manifest === null) unreadable.push(file);
     unreadable.push(...choice.unreadable);
@@ -236,8 +326,180 @@ async function parseRepository(url: string, ctx: ScanContext): Promise<ParsedRep
     if (choice.lock && manifest) reconcile(choice.lock, manifest, merge);
     found.push(...[choice.lock, manifest].filter(part => !!part));
   }
+  if (!found.length) {
+    if (extra.rateLimited && causes.length === 0) throw new UnreadableRepository("rate_limited");
+    throw new UnreadableRepository(problemOf(causes));
+  }
+  const finished = finish(...found);
+  const discovery: DiscoverySummary = {
+    mode: "manifest",
+    defaultBranch: extra.defaultBranch ?? null,
+    ...(extra.rateLimited && { rateLimited: true }),
+    detectedLanguages: [],
+    manifestPaths: [...new Set(manifestPaths)].sort(),
+    counts: discoveryCounts(finished.dependencies),
+  };
+  return { ...finished, unreadable: unreadable.sort(), merge, notes, warnings, discovery };
+}
+
+async function parseRepository(url: string, ctx: ScanContext): Promise<ParsedRepository> {
+  const [, owner, rawName] = new URL(url).pathname.split("/");
+  const repo = rawName.replace(/\.git$/, "");
+  if (!ctx.listRepositoryTree) return parseRootManifests(owner, repo, "HEAD", ctx);
+
+  const treeResult = await ctx.listRepositoryTree(owner, repo);
+  ctx.signal.throwIfAborted();
+  if (!treeResult.ok) {
+    const rateLimited = treeResult.detail?.startsWith("rate limited") ?? false;
+    return parseRootManifests(owner, repo, "HEAD", ctx, { rateLimited });
+  }
+  const tree = treeResult.data;
+  if (!tree.entries.length) throw new UnreadableRepository("empty");
+
+  const plan = planRepositoryTree(tree.entries);
+  const unreadable: string[] = [];
+  const causes: RepositoryProblem[] = [];
+  const merge: MergeNotes = new Map();
+  const notes: string[] = [];
+  const warnings: string[] = [];
+  if (tree.truncated) warnings.push("Repository tree was truncated by GitHub. Some nested manifests or files may not have been inspected.");
+  if (plan.manifestOverflow > 0) warnings.push(`${plan.manifestOverflow} additional manifest files exceeded the discovery limit and were skipped.`);
+
+  const readPath = async (path: string): Promise<string | null | undefined> => {
+    const result = await ctx.readMetadata({ source: "raw.githubusercontent.com", owner, repo, ref: tree.defaultBranch, path });
+    ctx.signal.throwIfAborted();
+    if (!result.ok && result.message === NOT_FOUND) return undefined;
+    if (result.ok && typeof result.data === "string") return result.data;
+    causes.push(result.ok ? "malformed" : causeOf(result));
+    return null;
+  };
+
+  // Phase A: fetch and parse discovered manifests recursively across nested directories.
+  const loaded = await mapBounded(plan.manifests, READ_CONCURRENCY, async (m: DiscoveredManifest) => {
+    const content = await readPath(m.path);
+    if (content === undefined || content === null) {
+      if (content === null) unreadable.push(m.path);
+      return { manifest: m, part: content };
+    }
+    try {
+      return { manifest: m, part: parseManifestByKind(m.kind, content, m.path) };
+    } catch {
+      causes.push("malformed");
+      unreadable.push(m.path);
+      return { manifest: m, part: null };
+    }
+  });
+
+  const manifestPaths: string[] = [];
+  const found: Collected[] = [];
+
+  // Group npm & Python lockfiles/manifests per directory so monorepos reconcile accurately.
+  const byDir = new Map<string, { manifest: DiscoveredManifest; part: Collected | null }[]>();
+  for (const item of loaded) {
+    if (item.part === undefined) continue;
+    if (item.part) manifestPaths.push(item.manifest.path);
+    const key = item.manifest.dir;
+    const list = byDir.get(key) ?? [];
+    list.push({ manifest: item.manifest, part: item.part });
+    byDir.set(key, list);
+  }
+
+  for (const [dir, items] of byDir) {
+    const where = dir ? ` in ${dir}` : "";
+    // npm per directory
+    const npmPkg = items.find(i => i.manifest.kind === "package.json");
+    const npmLocks: LockCandidate[] = items
+      .filter(i => i.manifest.ecosystem === "npm" && i.manifest.isLock)
+      .map(i => ({ file: i.manifest.kind as Filename, part: i.part }));
+    if (npmPkg || npmLocks.length) {
+      const choice = chooseLock(npmLocks, npmPkg?.part ?? null, "package.json");
+      notes.push(...choice.notes.map(n => where ? `${n} (${dir})` : n), ...manifestNotes(npmPkg?.part));
+      warnings.push(...choice.warnings.map(w => where ? `${w} (${dir})` : w));
+      if (choice.lock && npmPkg?.part) reconcile(choice.lock, npmPkg.part, merge);
+      found.push(...[choice.lock, npmPkg?.part].filter((p): p is Collected => !!p));
+    }
+
+    // Python per directory
+    const pyReqs = items.filter(i => i.manifest.kind === "requirements.txt" && i.part);
+    const pyOther = items.filter(i => ["pyproject.toml", "Pipfile", "setup.cfg"].includes(i.manifest.kind) && i.part);
+    const pyLocks: LockCandidate[] = items
+      .filter(i => i.manifest.ecosystem === "PyPI" && i.manifest.isLock)
+      .map(i => ({ file: i.manifest.kind as Filename, part: i.part }));
+    if (pyReqs.length || pyLocks.length || pyOther.length) {
+      const primaryReq = pyReqs[0]?.part ?? null;
+      if (pyLocks.length || primaryReq) {
+        const choice = chooseLock(pyLocks, primaryReq, "requirements.txt");
+        notes.push(...choice.notes.map(n => where ? `${n} (${dir})` : n));
+        warnings.push(...choice.warnings.map(w => where ? `${w} (${dir})` : w));
+        if (choice.lock && primaryReq) reconcile(choice.lock, primaryReq, merge);
+        found.push(...[choice.lock, primaryReq].filter((p): p is Collected => !!p));
+      }
+      for (const extra of [...pyReqs.slice(1), ...pyOther]) if (extra.part) found.push(extra.part);
+    }
+
+    // Other ecosystems: prefer lockfiles when present, keeping declared direct flags from manifests.
+    for (const eco of ["crates.io", "Go", "Maven", "NuGet", "Packagist", "RubyGems"] as const) {
+      const ecoItems = items.filter(i => i.manifest.ecosystem === eco && i.part);
+      if (!ecoItems.length) continue;
+      const locks = ecoItems.filter(i => i.manifest.isLock);
+      const manifests = ecoItems.filter(i => !i.manifest.isLock);
+      if (locks.length && manifests.length) {
+        const directNames = new Set(manifests.flatMap(m => m.part!.dependencies.map(d => d.name)));
+        for (const l of locks) {
+          for (const d of l.part!.dependencies) if (directNames.has(d.name)) d.isDirect = true;
+          found.push(l.part!);
+        }
+        // Keep declared entries not covered by lockfile (e.g. unresolved or range-only).
+        const lockedNames = new Set(locks.flatMap(l => l.part!.dependencies.map(d => d.name)));
+        for (const m of manifests) {
+          const extras = m.part!.dependencies.filter(d => !lockedNames.has(d.name));
+          if (extras.length) found.push({ ...m.part!, dependencies: extras });
+        }
+      } else {
+        for (const item of ecoItems) found.push(item.part!);
+      }
+    }
+  }
+
+  const hasManifestDeps = found.some(p => p.dependencies.length > 0);
+  let mode: DiscoverySummary["mode"] = "manifest";
+
+  // Phase B: manifest-free static dependency inference fallback when no manifest yielded dependencies.
+  if (!hasManifestDeps && plan.inferCandidates.length > 0) {
+    const inferredDeps: Dependency[] = [];
+    await mapBounded(plan.inferCandidates, READ_CONCURRENCY, async candidate => {
+      const content = await readPath(candidate.path);
+      if (typeof content !== "string") return;
+      if (candidate.kind === "python") inferredDeps.push(...inferPythonImports(content, candidate.path, plan.localPythonModules));
+      else if (candidate.kind === "js") inferredDeps.push(...inferJsImports(content, candidate.path));
+      else inferredDeps.push(...inferConfigReferences(content, candidate.path, candidate.kind));
+    });
+    if (inferredDeps.length > 0) {
+      mode = manifestPaths.length > 0 ? "hybrid" : "static_inference";
+      found.push({ dependencies: inferredDeps, unsupported: 0, invalid: 0, excluded: new Set(), rootNames: new Map() });
+      notes.push(`No manifest yielded dependencies. Static source analysis inspected up to ${plan.inferCandidates.length} files and inferred ${inferredDeps.length} potential references without executing repository code.`);
+      warnings.push("Inferred dependencies have no verified version and may not match exact registry package names.");
+    }
+  }
+
+  if (!found.some(p => p.dependencies.length > 0) && !manifestPaths.length) {
+    if (plan.unsupportedManifests.length > 0) throw new UnreadableRepository("unsupported_ecosystem");
+    if (causes.length > 0 && !plan.inferCandidates.length) throw new UnreadableRepository(problemOf(causes));
+    throw new UnreadableRepository("no_dependencies");
+  }
   if (!found.length) throw new UnreadableRepository(problemOf(causes));
-  return { ...finish(...found), unreadable: unreadable.sort(), merge, notes, warnings };
+
+  const finished = finish(...found);
+  const discovery: DiscoverySummary = {
+    mode,
+    defaultBranch: tree.defaultBranch,
+    ...(tree.truncated && { truncated: true }),
+    detectedLanguages: plan.languages,
+    manifestPaths: [...new Set(manifestPaths)].sort(),
+    ...(plan.unsupportedManifests.length > 0 && { unsupportedManifests: plan.unsupportedManifests }),
+    counts: discoveryCounts(finished.dependencies),
+  };
+  return { ...finished, unreadable: unreadable.sort(), merge, notes, warnings, discovery };
 }
 
 export async function parseInput(request: ScanRequest, ctx: ScanContext): Promise<ParsedRepository> {

@@ -1,4 +1,4 @@
-import { packageName, version as versionText } from "../mcp/io.ts";
+import { anyPackageName, packageName, version as versionText } from "../mcp/io.ts";
 import type { Dependency } from "../schemas/ports.ts";
 import type { ScanRequest } from "../schemas/scan.ts";
 
@@ -10,7 +10,8 @@ export type Collected = {
   /** Only from package.json. */
   packageManager?: "npm" | "yarn" | "pnpm" | "bun"; workspaces?: boolean; overridden?: number;
 };
-type Entry = Pick<Dependency, "ecosystem" | "name" | "version" | "declaredRange" | "isDirect" | "versionSource" | "declaration">;
+type Entry = Pick<Dependency, "ecosystem" | "name" | "version" | "declaredRange" | "isDirect" | "versionSource" | "declaration"
+  | "confidence" | "discoveryMethod" | "sourcePath" | "sourceLine" | "evidence">;
 export type Json = Record<string, unknown>;
 
 export const NPM_EXACT = /^=?v?(\d+\.\d+\.\d+(?:-[\w.-]+)?(?:\+[\w.-]+)?)$/;
@@ -33,8 +34,8 @@ export const pythonName = (name: string) => name.toLowerCase().replace(/[-_.]+/g
 
 export class Collector {
   readonly result: Collected = { dependencies: [], unsupported: 0, invalid: 0, excluded: new Set(), rootNames: new Map() };
-  readonly sourceFile: Filename;
-  constructor(sourceFile: Filename) { this.sourceFile = sourceFile; }
+  readonly sourceFile: string;
+  constructor(sourceFile: string) { this.sourceFile = sourceFile; }
 
   exclude(...names: string[]) {
     this.result.unsupported++;
@@ -42,11 +43,19 @@ export class Collector {
   }
 
   add(entry: Entry, rootNames: string[] = []) {
-    if ((entry.declaration?.length ?? 0) > 512 || !packageName.safeParse(entry.name).success || entry.name.startsWith("_") ||
+    const validName = entry.ecosystem === "npm" || entry.ecosystem === "PyPI"
+      ? packageName.safeParse(entry.name).success && !entry.name.startsWith("_")
+      : anyPackageName.safeParse(entry.name).success;
+    if ((entry.declaration?.length ?? 0) > 512 || !validName ||
         (entry.version !== null && !versionText.safeParse(entry.version).success) ||
         (entry.declaredRange?.length ?? 0) > 512) this.result.invalid++;
     else {
-      const dependency = { ...entry, sourceFile: this.sourceFile };
+      const confidence = entry.confidence ?? (entry.versionSource === "lock" ? "verified"
+        : entry.versionSource === "inferred" ? "inferred"
+        : entry.versionSource === "unresolved" ? "unresolved" : "declared");
+      const discoveryMethod = entry.discoveryMethod ?? (entry.versionSource === "lock" ? "lockfile"
+        : entry.versionSource === "replay" ? "replay" : "manifest");
+      const dependency: Dependency = { ...entry, confidence, discoveryMethod, sourceFile: this.sourceFile };
       this.result.dependencies.push(dependency);
       if (rootNames.length) this.result.rootNames.set(dependency, rootNames);
     }

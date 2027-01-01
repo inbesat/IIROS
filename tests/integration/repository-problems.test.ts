@@ -41,7 +41,7 @@ test("a failed request is never reported as an unsupported project", async () =>
   const offline = () => { throw new TypeError("network"); };
   await problem({ "*": offline }, "unavailable");
   await problem({ "*": status(503) }, "unavailable");
-  await problem({ "*": status(429) }, "unavailable");
+  await problem({ "*": status(429) }, "rate_limited");
   // One file could not be checked, so "nothing supported here" would be a guess.
   await problem({ "uv.lock": status(502) }, "unavailable");
   await problem({ "uv.lock": offline, "yarn.lock": missing }, "unavailable");

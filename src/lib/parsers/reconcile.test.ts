@@ -132,7 +132,7 @@ test("the report validates merged counts, file attribution and conflicts while r
   let advisoryTargets = 0;
   const scope = createContext(new AbortController().signal, () => {}, false, { get: async url => {
     const path = new URL(String(url));
-    if (path.hostname !== "raw.githubusercontent.com") registryReads++;
+    if (path.hostname === "registry.npmjs.org" || path.hostname === "pypi.org") registryReads++;
     const data = files[path.pathname.split("/").at(-1)!];
     return data ? new Response(data) : new Response("", { status: 404 });
   } });

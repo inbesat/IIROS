@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { packageKey } from "../../lib/schemas/ports.ts";
 import type { DependencyRiskReport, PackageFinding } from "../../lib/schemas/scan.ts";
 import type { Reviews } from "../scan/review-store.ts";
+import { DiscoverySummary } from "../scan/discovery-summary.tsx";
 import { type OpenEvidence, useEvidenceDrawer } from "./evidence-drawer.tsx";
 import { PackageBlocks } from "./package-blocks.tsx";
 import { countsOf, uniquePackages } from "../../lib/report/outcome.ts";
@@ -85,6 +86,7 @@ export function SimpleReport({ report: r, sample, reviews = "Off for sample repo
         </div>
       </div>
       {about}
+      <DiscoverySummary discovery={r.target.discovery} />
       <section id="findings" tabIndex={-1} aria-label="Findings" className="mt-8 max-w-6xl">
         {cards.length > 0 && (
           <>
