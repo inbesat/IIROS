@@ -10,7 +10,7 @@ const tools = [
 ];
 
 /** Shows how to connect a coding agent to this site's own MCP endpoint. */
-export function AgentSection({ locked }: { locked: boolean }) {
+export function AgentSection() {
   return (
     <section id="agents" tabIndex={-1} className="agents" aria-labelledby="agents-title">
       <div className="min-w-0">
@@ -20,7 +20,6 @@ export function AgentSection({ locked }: { locked: boolean }) {
           { label: "Claude Code", name: "command", before: "claude mcp add --transport http iisor " },
           { label: "Other clients, over Streamable HTTP", name: "address" },
         ]} />
-        {locked && <p className="mt-3">This site asks for a login. Add it in your client&apos;s secret store.</p>}
         <dl className="agent-tools">
           {tools.map(t => <div key={t.name}><dt>{t.name}</dt><dd>{t.text}</dd></div>)}
         </dl>

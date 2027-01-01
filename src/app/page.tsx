@@ -21,7 +21,7 @@ const samples = [
 export default async function Home({ searchParams }: { searchParams: Promise<{ sample?: string | string[] }> }) {
   const requested = (await searchParams).sample;
   if (requested === undefined) return (
-    <Scanner below={<AgentSection locked={!!process.env.DEMO_PASSWORD} />}>
+    <Scanner below={<AgentSection />}>
       <Brand className="ch-brand" />
       <HeroHeading>See what ACTUALLY changed!</HeroHeading>
       <p className="ch-lead">

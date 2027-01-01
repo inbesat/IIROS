@@ -6,7 +6,7 @@ The limit is three minutes. Rehearse on the final build before recording.
 
 ## Before recording
 
-1. Use Node.js 22.15 or newer. Off camera, set `PRODUCK_API_KEY`, `MODEL_ID` and one model key in `.env.local`. Leave `DEMO_PASSWORD` unset for the local recording.
+1. Use Node.js 22.15 or newer. Off camera, set `PRODUCK_API_KEY`, `MODEL_ID` and one model key in `.env.local`.
 2. Build and start the app off camera. In PowerShell, in the repository folder:
 
    ```powershell

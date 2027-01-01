@@ -43,9 +43,8 @@ The app is deployed on Render from `main`. The final branch reaches it only afte
 
 - [ ] After the merge, Render shows the latest `main` commit as live
 - [ ] The settings match [DEPLOYMENT.md](DEPLOYMENT.md#environment). Set `ALERTS_ENABLED` to `true` only to show the Discord preview
-- [ ] Set `DEMO_PASSWORD` and give it to the judges privately
 - [ ] Open the site a few minutes early. On the free plan it sleeps, and the first request can answer 503
-- [ ] Log in and complete the deployment checks, on a phone too. Nobody has done this for the final code yet
+- [ ] Complete the deployment checks, on a phone too. Nobody has done this for the final code yet
 - [ ] If the deployment is not shared, say so in the form and link the video instead
 
 ## 7. Sensitive files

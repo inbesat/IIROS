@@ -77,7 +77,6 @@ All of these are read on the server only.
 | `OPENAI_API_KEY` | OpenAI as the model provider. Ignored when a Groq key is set | Explanations follow fixed rules |
 | `PHANTOM_SINGLE_PROCESS` | Set to `1` in production to allow follow-up investigations and alert previews. Use it only when one long-lived process serves every request | Both features are off in production |
 | `ALERTS_ENABLED` | Set to `true` for Discord previews | No previews |
-| `DEMO_PASSWORD` | HTTP Basic login as `demo` on pages and APIs | Open access |
 
 Discord is preview only. Production has no sender and offers no approval button.
 
