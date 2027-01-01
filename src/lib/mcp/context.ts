@@ -79,15 +79,66 @@ export function createContext(signal: AbortSignal, send: (event: SSEStreamEvent)
     return true;
   }
   const cache = new Map<string, ReturnType<typeof discovery.parse>>();
+  // Scan-scoped authorization suppression. Never shared across scans or users.
+  const authSuppressed = new Map<string, "auth_failed" | "connect_required">();
+  const authVerified = new Set<string>();
+  const auth403Count = new Map<string, number>();
+  const probing = new Map<string, Promise<void>>();
+  const authNoticeSent = new Set<string>();
+  let skippedAuth = 0;
+  let skippedBudget = 0;
+  let cachedReads = 0;
+  const SHARED_AUTH_POLICIES = new Set(["managed", "oauth", "connected"]);
+  const sharedAuthScope = (p: Plan, d?: z.infer<typeof discovery>) =>
+    d?.authPolicy && SHARED_AUTH_POLICIES.has(d.authPolicy) ? p.provider + ":" + d.authPolicy : null;
+  const suppressionReason = (p: Plan, d?: z.infer<typeof discovery>) => {
+    if (p.route && authSuppressed.has(p.route)) return authSuppressed.get(p.route);
+    const shared = sharedAuthScope(p, d);
+    return shared ? authSuppressed.get(shared) : undefined;
+  };
+  const noticeLabel = (p: Plan) =>
+    p.goal === "list version tags of a repository" ? "GitHub version tags were"
+      : p.goal === "list software releases of a repository" ? "GitHub releases were"
+      : p.goal === "list public issues of a repository" ? "GitHub issues were"
+      : p.goal === "get public repository metadata" ? "GitHub repository metadata was"
+      : p.provider === "github" ? "GitHub evidence was"
+      : p.provider + " was";
+  const emitAuthNotice = (p: Plan, shared: string | null) => {
+    const key = shared ?? p.route ?? p.goal;
+    if (authNoticeSent.has(key)) return;
+    authNoticeSent.add(key);
+    const subject = shared === "github:managed" ? "GitHub routes requiring managed authorization were" : noticeLabel(p);
+    send({ type: "error", payload: {
+      message: `${subject} unavailable because authorization failed. Further equivalent lookups were skipped for this scan. Other evidence sources continued normally.`,
+      recoverable: true,
+    } });
+  };
+  const skipAuth = (p: Plan, cause: "auth_failed" | "connect_required") => {
+    skippedAuth++;
+    return failure("denied", cause === "connect_required" ? "account connection required" : "skipped after authorization failed");
+  };
+  const waitForProbe = (key: string) => {
+    const pending = probing.get(key);
+    if (!pending) return Promise.resolve();
+    let onAbort: (() => void) | undefined;
+    return new Promise<void>((resolve, reject) => {
+      if (lifetime.aborted) return reject(lifetime.reason);
+      onAbort = () => reject(lifetime.reason);
+      lifetime.addEventListener("abort", onAbort, { once: true });
+      void pending.then(() => resolve(), () => resolve());
+    }).finally(() => { if (onAbort) lifetime.removeEventListener("abort", onAbort); });
+  };
   function permitTool() {
-    if (!reserve()) return false;
+    if (!reserve()) { skippedBudget++; return false; }
     if (reserveTool()) return true;
+    skippedBudget++;
     note("Tool budget exhausted");
     return false;
   }
   function permitExecution(p: Plan) {
     if (!permitTool()) return false;
     if (p.provider !== "exa" || ++searches <= WEB_SEARCHES) return true;
+    skippedBudget++;
     note("Daily web search budget exhausted");
     return false;
   }
@@ -218,7 +269,7 @@ export function createContext(signal: AbortSignal, send: (event: SSEStreamEvent)
       lifetime.throwIfAborted();
       if (offline) return failure("denied");
       try { metadataURL(input); } catch { return failure("invalid"); }
-      if (!reserve()) return failure("budget");
+      if (!reserve()) { skippedBudget++; return failure("budget"); }
       const started = performance.now();
       const deadline = AbortSignal.any([lifetime, AbortSignal.timeout(8000)]);
       let ok = false;
@@ -252,7 +303,11 @@ export function createContext(signal: AbortSignal, send: (event: SSEStreamEvent)
       if (!hasProvider()) return failure("unavailable");
       try {
         if (!found(plans[0]) && !permitTool()) return failure("budget");
-        if (!await discover(plans[0])) return routeFailure(cache.get(plans[0].goal));
+        if (!await discover(plans[0])) {
+          const d = cache.get(plans[0].goal);
+          if (d?.auth === "connect_required") skippedAuth++;
+          return routeFailure(d);
+        }
         lifetime.throwIfAborted();
         if (!permitTool()) return failure("budget");
         return { ok: true, data: await executeGroup(plans) };
@@ -270,10 +325,35 @@ export function createContext(signal: AbortSignal, send: (event: SSEStreamEvent)
         gaps.add("Produck credentials unavailable");
         return failure("unavailable");
       }
+      let releaseProbe: (() => void) | undefined;
+      let probeKey: string | undefined;
       try {
         if (!found(p) && !permitTool()) return failure("budget");
-        if (!await discover(p)) return routeFailure(cache.get(p.goal));
+        if (!await discover(p)) {
+          const d = cache.get(p.goal);
+          if (d?.auth === "connect_required") {
+            if (p.route) authSuppressed.set(p.route, "connect_required");
+            skippedAuth++;
+          }
+          return routeFailure(d);
+        }
         lifetime.throwIfAborted();
+        const d = cache.get(p.goal);
+        const shared = sharedAuthScope(p, d);
+        const flightKey = shared ?? p.route!;
+        const initialReason = suppressionReason(p, d);
+        if (initialReason) return skipAuth(p, initialReason);
+        // Serialize calls for an unverified auth scope so concurrent workers do not trigger a wave of 401s.
+        while (!authVerified.has(flightKey) && probing.has(flightKey)) {
+          await waitForProbe(flightKey);
+          lifetime.throwIfAborted();
+          const afterWait = suppressionReason(p, d);
+          if (afterWait) return skipAuth(p, afterWait);
+        }
+        if (!authVerified.has(flightKey)) {
+          probeKey = flightKey;
+          probing.set(flightKey, new Promise<void>(resolve => { releaseProbe = resolve; }));
+        }
         if (!permitExecution(p)) return failure("budget");
         let result = await execute(p, false);
         const reducePage = result.status === 422 && p.args.query?.per_page === 10;
@@ -289,11 +369,33 @@ export function createContext(signal: AbortSignal, send: (event: SSEStreamEvent)
             retrySucceeded: true, timestamp: now(),
           } });
         }
-        if (result.ok) return { ok: true, data: result.data };
+        if (result.ok) {
+          authVerified.add(flightKey);
+          if (p.route) auth403Count.delete(p.route);
+          return { ok: true, data: result.data };
+        }
+        if (result.status === 401) {
+          if (p.route) authSuppressed.set(p.route, "auth_failed");
+          if (shared) authSuppressed.set(shared, "auth_failed");
+          emitAuthNotice(p, shared);
+        } else if (result.status === 403 && p.route) {
+          // A single 403 can be repository-specific; suppress only after repeated consecutive denials on the same route.
+          const count403 = (auth403Count.get(p.route) ?? 0) + 1;
+          auth403Count.set(p.route, count403);
+          if (count403 >= 2) {
+            authSuppressed.set(p.route, "auth_failed");
+            emitAuthNotice(p, null);
+          }
+        }
         return result.truncated ? failure("unavailable", "incomplete answer") : statusFailure(result.status);
       } catch (error) {
         lifetime.throwIfAborted();
         return error instanceof TimedOut ? failure("timeout") : error instanceof z.ZodError ? failure("unavailable", "unreadable answer") : failure("unavailable");
+      } finally {
+        if (probeKey && releaseProbe) {
+          probing.delete(probeKey);
+          releaseProbe();
+        }
       }
     },
   };
@@ -310,6 +412,9 @@ export function createContext(signal: AbortSignal, send: (event: SSEStreamEvent)
       failed: [...searches, ...executions, ...direct].filter(e => e.payload.status === "failed").length,
       recovered: executions.filter(e => e.payload.status === "error_retried").length,
       direct: direct.length, mediated: searches.length + executions.length,
+      ...(skippedAuth > 0 && { skippedAuth }),
+      ...(skippedBudget > 0 && { skippedBudget }),
+      ...(cachedReads > 0 && { cached: cachedReads }),
     };
     return ProduckTraceExport.parse({
       schemaVersion: "1.2", project: "PhantomSBOM", mcpServerUrl: endpoint, scanId, timestamp: now(),
@@ -325,6 +430,7 @@ export function createContext(signal: AbortSignal, send: (event: SSEStreamEvent)
   return { ctx, phase, trace, gaps, budget, hasProvider,
     budgetExhausted: () => budget.remaining <= 0 || allowance.remaining <= 0 || outOfTime(),
     reserveExplanation: reserve,
+    recordCacheHit() { cachedReads++; },
     recordExplanation(started: number, ok: boolean) {
       record({ type: "direct_call", payload: { id: crypto.randomUUID(), service: "other",
         purpose: "Model explanation", durationMs: duration(started), via: "direct", status: ok ? "success" : "failed" } });

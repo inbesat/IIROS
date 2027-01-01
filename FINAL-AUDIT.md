@@ -1,5 +1,30 @@
 # Final audit
 
+## Production stabilization pass, 1 January 2027
+
+On `fix/final-stabilization-iiros`, from `5fa34a9` (which includes PRs 31, 32, 33, 35 and 36). Nothing in this pass is on the deployed site until merged and redeployed.
+
+| Check | Result |
+| --- | --- |
+| Type check (`npm run typecheck`) | Pass |
+| ESLint (`npm run lint`) | Pass (0 errors, 9 pre-existing warnings in `private/`) |
+| Main tests (`tests` + `src`) | 590 of 590 (0 skipped) |
+| Evaluation tests (`eval/*.test.ts`) | 17 of 17 (0 skipped) |
+| Combined automated tests (`{tests,src,eval}/**/*.test.ts`) | 607 of 607 (0 skipped) |
+| Rescore of saved evaluation cases (`eval/run.ts --check`) | 100 of 100 (5 runs x 20 frozen releases) |
+| Production build (`npm run build`) | Pass |
+| Browser tests (`npm run test:ui`, `msedge` channel, 4 workers) | 94 of 95 (1 timeout flake in `intro.spec.ts:5`); `intro.spec.ts` passed 3 of 3 standalone. Runner exited cleanly with no leftover processes on ports 3100/3101 |
+| Fresh `npm ci` in isolated directory | Not re-run (no `package.json` or `package-lock.json` changes in this pass) |
+
+| Finding | Status | What changed | Proof |
+| --- | --- | --- | --- |
+| P0. Managed GitHub routes reported `auth_status: "ready"` (`auth_policy: "managed"`) and returned HTTP 401 (`composio_tool_failed`) on every package (33 tag 401s + 1 issue + 1 release in production `jsdom/jsdom` scan) | VERIFIED | `searchTemplate()` now returns `authPolicy`; `createContext()` serializes unverified auth scopes with a single-flight probe and suppresses subsequent executions for the scan after HTTP 401 (shared across matching `provider:managed` routes, leaving `public` GitHub routes, OSV, and Exa unaffected) or 2 consecutive HTTP 403s on a route. Suppressed calls spend zero execution budget and are tracked honestly in `activity.skippedAuth` | `tests/integration/auth-suppression.test.ts` (16/16), live Produck probe in `produck-check.md` |
+| P1. Default Public repository preset used `jsdom/jsdom` (217 entries, 210 calls, 86 incomplete) instead of the smaller demo repo `surikov/webaudiofont` | VERIFIED | Switched `LIVE_REPO_URL` to `https://github.com/surikov/webaudiofont` while keeping full URL input for `jsdom/jsdom` and other repos | `src/lib/agent/presets.ts`, `presets.test.ts`, `phase4.test.ts` |
+| P1. Production URL and active docs lagged behind the new Render deployment (`https://iiros-cn8x.onrender.com/`) and merged PRs | VERIFIED | Updated `README.md`, `DEPLOYMENT.md`, `SUBMISSION-CHECKLIST.md`, `demo/write-up.md`, and `produck-check.md` | Live `HEAD /` 200 OK and live MCP `check_package` check |
+| P1. Browser runner teardown on Windows | VERIFIED | Clean exit with zero listeners left on ports 3100/3101 after `npm run test:ui` | Port check via `Get-NetTCPConnection` |
+
+Scores, weights, thresholds and verdict rules did not change.
+
 ## Final cleanup, 1 January 2027
 
 On `fix/final-cleanup`, from `4650a50`, the merged `main`. Nothing here is on the deployed site until this branch is merged.

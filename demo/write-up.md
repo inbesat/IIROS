@@ -36,7 +36,9 @@ For a flagged release, the server also searches the web through Exa, another Pro
 
 Package registry metadata comes from direct calls to npm and PyPI. The report labels both kinds, so you can see which data came from where. Every scan can be downloaded as a trace.
 
-GitHub tags, releases and global advisories need an account connection in Produck, which we have not made. The report lists them as gaps.
+GitHub tags, releases and global advisories depend on Produck's managed GitHub authorization, which has returned `connect_required` or HTTP 401 (`composio_tool_failed`) when unconfigured. After an authorization failure, IIROS suppresses redundant equivalent requests for the rest of that scan, records skipped calls separately from executed ones, and lists the missing evidence as gaps while OSV, Exa and direct registry checks continue normally.
+
+The deployed demo is live at https://iiros-cn8x.onrender.com/ (MCP endpoint: `https://iiros-cn8x.onrender.com/api/mcp`). The default Public repository preset scans `https://github.com/surikov/webaudiofont` (a smaller real public repository), while any supported public GitHub URL (such as `jsdom/jsdom`) can still be pasted into the repository field.
 
 ## Why it is more than an advisory lookup
 
